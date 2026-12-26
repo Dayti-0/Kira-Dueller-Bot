@@ -11,6 +11,12 @@ enum class Scene {
     /** L'adversaire s'enfuit dès qu'il est au contact, mange, puis revient. */
     RUNNER,
 
+    /** L'adversaire court sans s'arrêter et ne se bat jamais. */
+    FUGITIVE,
+
+    /** L'adversaire recule en gardant ses distances, et lance sa canne sans arrêt. */
+    KITER,
+
     /** L'adversaire se bat à l'arc comme d'habitude : ce sont les flèches du joueur qui comptent. */
     TARGET,
 

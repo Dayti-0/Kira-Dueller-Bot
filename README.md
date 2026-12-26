@@ -29,6 +29,8 @@ Kira joue huit modes, chacun avec sa propre façon de combattre.
 | **Bow** | Court et saute entre ses tirs, garde ses distances, et contourne les murs pour trouver une ligne de tir. |
 | **Blitz** | Se sert de ce que contient le kit choisi : potions, pommes, canne ou arc. |
 
+À l'épée, il coupe la route à un adversaire qui fuit ou qui le tient à distance, et le coince contre un mur.
+
 Quel que soit le mode, il esquive les flèches tirées de loin, évite le feu au sol, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées.
 
 Entre deux combats, il peut aussi :

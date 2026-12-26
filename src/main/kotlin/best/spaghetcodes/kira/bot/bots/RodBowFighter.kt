@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Strategy
 import best.spaghetcodes.kira.bot.features.ArrowDodge
 import best.spaghetcodes.kira.bot.features.BowShooter
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
@@ -36,6 +37,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected val parry = SwordParry(params.parryHold, params.parryCooldownMs, params.parryJumpCd)
     private val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrowDodge = ArrowDodge(bow)
+    private val chase = Chase()
 
     /** Début réel du combat, une fois le joueur en état de bouger. */
     protected var fightStartedAt = 0L
@@ -94,7 +96,11 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
+        chase.observe(player, opponent, distance)
         if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        val turnsAway = EntityUtils.entityFacingAway(player, opponent)
+        if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
+        if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return
 
         updateJump(player, distance)
         Movement.startForward()
@@ -103,8 +109,8 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         updateParry(player, distance)
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
-        if (rod.tryCast(player, opponent, distance, isBowThreat)) return
-        val turnsAway = EntityUtils.entityFacingAway(player, opponent)
+        // La canne repousserait un peu plus celui qui refuse déjà le contact
+        if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, isBowThreat)) return
         if (tryBow(player, distance, turnsAway)) return
         strafe(player, distance, turnsAway)
     }
@@ -136,7 +142,12 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         val now = now()
         if (isBusy() || Mouse.isRightDown || distance < params.bowMinUseDist) return false
 
-        val reserve = if (now - fightStartedAt < params.reserveTightMs) params.earlyReserve else params.midReserve
+        val reserve = when {
+            // C'est pour lui que les dernières flèches étaient gardées
+            chase.isKeptAway -> 0
+            now - fightStartedAt < params.reserveTightMs -> params.earlyReserve
+            else -> params.midReserve
+        }
         if (Inventory.count("arrow") <= reserve) return false
         // Un adversaire arrêté à cette distance se prend mieux avec la canne
         if (opponentWatch.isStill && distance in rodParams.rodMidInstant) return false
@@ -155,7 +166,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
             shoot { reactiveShotAt = now() }
             return true
         }
-        val isFreeShot = if (turnsAway) distance <= 30f else distance in 28f..33f
+        val isFreeShot = if (turnsAway || chase.isKeptAway) distance <= 30f else distance in 28f..33f
         if (isFreeShot) shoot {}
         return isFreeShot
     }

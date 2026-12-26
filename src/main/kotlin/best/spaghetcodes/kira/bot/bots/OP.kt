@@ -7,6 +7,7 @@ import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
 import best.spaghetcodes.kira.bot.features.ArrowDodge
 import best.spaghetcodes.kira.bot.features.BowShooter
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
@@ -46,6 +47,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val bow = BowShooter()
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
     private val arrowDodge = ArrowDodge(bow)
+    private val chase = Chase()
 
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
     private val potion = Script()
@@ -94,12 +96,14 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
+        chase.observe(player, opponent, distance)
         if (!opponentWatch.isBusy) shotsWhileBusy = 0
         if (player.isPotionActive(Potion.moveSpeed) && player.isPotionActive(Potion.regeneration)) canStrafe = true
         if (now() - match.startedAt >= OPENING_MS) canStrafe = true
 
         if (!player.isSprinting) Movement.startSprinting()
         if (potion.isRunning || meal.isRunning) {
+            chase.stop()
             Mouse.stopClicking()
             Strafe.stop()
             return
@@ -119,8 +123,11 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
             if (needsRegeneration(player)) return potion.run { throwAtFeet(SPLASH_REGENERATION) }
             if (shootBusyOpponent(player, opponent, distance)) return
         }
-        if (rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
+        if (chase.isKeptAway && !areHandsTaken() && tryBow(distance, turnsAway)) return
+        if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
+        // La canne repousserait un peu plus celui qui refuse déjà le contact
+        if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
         if (!areHandsTaken() && tryBow(distance, turnsAway)) return
         strafe(player, distance, turnsAway)
     }
@@ -220,7 +227,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     }
 
     private fun tryBow(distance: Float, turnsAway: Boolean): Boolean {
-        val isInRange = if (turnsAway) distance in 10f..30f else distance in 28f..33f
+        val isInRange = if (turnsAway || chase.isKeptAway) distance in 10f..30f else distance in 28f..33f
         if (!isInRange || !hasArrow() || now() - potionAt <= 5000) return false
         bow.shoot()
         return true

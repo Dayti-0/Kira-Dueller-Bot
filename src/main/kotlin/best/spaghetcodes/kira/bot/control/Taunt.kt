@@ -3,7 +3,6 @@ package best.spaghetcodes.kira.bot.control
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.pause
-import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
@@ -26,7 +25,7 @@ class Taunt {
     /** À appeler une fois par tick, après la stratégie. */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         // S'accroupir ralentit : pas pendant l'esquive d'une flèche, ni quand il revient se battre
-        if (gesture.isRunning && (Aim.heldYaw != null || distance < RetreatDetector.CLOSE)) stop()
+        if (gesture.isRunning && (Movement.isDashing || distance < RetreatDetector.CLOSE)) stop()
         if (!retreat.hasStarted(distance, isLeaving(player, opponent)) || !Kira.settings.tauntSneak) return
         if (Clock.now() - tauntedAt < PAUSE_MS || RandomUtils.randomIntInRange(1, 100) > CHANCE) return
         tauntedAt = Clock.now()

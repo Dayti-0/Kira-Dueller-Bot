@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [camera, camera-optifine, menu, epee, duels-1, duels-2, situations-1, situations-2, arc, enchainement, options, reconnexion, limites]
+        part: [camera, camera-optifine, menu, epee, duels-1, duels-2, situations-1, situations-2, situations-3, arc, enchainement, options, reconnexion, limites]
 
     steps:
       - name: Récupérer le code

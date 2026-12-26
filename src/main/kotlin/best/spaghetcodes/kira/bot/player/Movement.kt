@@ -25,6 +25,9 @@ object Movement {
     val isJumping: Boolean get() = Keys.isHeld(Key.JUMP)
     val isSprinting: Boolean get() = Keys.isHeld(Key.SPRINT)
 
+    /** Un élan est en cours, par exemple pour éviter une flèche : rien ne doit le ralentir. */
+    var isDashing = false
+
     /** Pendant un [wTap], attend la fin du geste. */
     fun startForward() {
         wantsForward = true
@@ -113,6 +116,7 @@ object Movement {
         releaseJump()
         stopSprinting()
         stopSneaking()
+        isDashing = false
     }
 
     /** Change de côté tout seul, à un intervalle tiré dans [minMs]..[maxMs]. */

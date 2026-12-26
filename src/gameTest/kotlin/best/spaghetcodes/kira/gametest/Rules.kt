@@ -10,6 +10,9 @@ import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
 import net.minecraft.world.WorldServer
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sign
+import kotlin.math.sin
 
 /**
  * Un duel d'Hypixel : son équipement, son terrain et sa façon de gagner.
@@ -92,6 +95,12 @@ enum class Rules(
     /** Le bout du terrain le plus loin de [player]. */
     fun farEnd(player: EntityPlayerMP): Vec3 =
         Vec3(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + if (player.posZ > center.z) -FAR_END else FAR_END)
+
+    /** Blocs libres jusqu'au mur depuis cet endroit, dans une direction en radians. */
+    fun roomFrom(x: Double, z: Double, heading: Double): Double {
+        fun toWall(offset: Double, half: Int, step: Double) = if (step == 0.0) Double.MAX_VALUE else (half - 1 - offset * sign(step)) / abs(step)
+        return minOf(toWall(x - center.x - 0.5, HALF_WIDTH, cos(heading)), toWall(z - center.z - 0.5, HALF_LENGTH, sin(heading)))
+    }
 
     /** Le bord de la marche de [setStep], du côté où commence le joueur. */
     val stepEdge: Int

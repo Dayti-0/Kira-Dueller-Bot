@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot.bots
 
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Strategy
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -23,6 +24,7 @@ import kotlin.math.abs
 class Boxing(match: Match, values: ParamValues) : Strategy(match) {
 
     private val params = BoxingParams(values)
+    private val chase = Chase()
 
     // Sauts
     private var isRushing = true
@@ -47,6 +49,8 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!player.isSprinting) Movement.startSprinting()
         Mouse.startClicking()
+        chase.observe(player, opponent, distance)
+        if (chase.tick(player, opponent, distance, canRun = true)) return
 
         val isComboing = match.combo >= 2 || now() < comboUntil
         val isRecovering = now() - match.lastHitTakenAt < params.kbRecoveryMs
