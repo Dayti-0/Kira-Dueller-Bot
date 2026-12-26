@@ -1,0 +1,61 @@
+package best.spaghetcodes.kira.gametest
+
+import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.Bot
+import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.core.mc
+import kotlin.math.abs
+
+/** Trois duels filmés par la caméra cinématique : au corps à corps, au bord du vide et de loin. */
+suspend fun Steps.cinematicCamera() {
+    Kira.settings.cinematicCamera = true
+    pause(500)
+    hasOwnView("Tant que le bot est arrêté, le joueur garde sa vue et son viseur")
+    startBot(BotMode.CLASSIC)
+    listOf(BotMode.CLASSIC, BotMode.SUMO, BotMode.BOW).forEach { filmed(it) }
+    Bot.stop()
+    pause(500)
+    hasOwnView("Il les retrouve dès que le bot s'arrête")
+    Kira.settings.cinematicCamera = false
+}
+
+private suspend fun Steps.hasOwnView(what: String) {
+    FilmProbe.start()
+    pause(500)
+    val farthest = FilmProbe.stop().maxOf { it.distance }
+    val isOwn = mc.gameSettings.thirdPersonView == 0 && farthest < 1 && FilmProbe.crosshairs > 0
+    Report.check(what, isOwn, "filmé à %.1f bloc de sa tête, ${FilmProbe.crosshairs} images avec viseur".format(farthest))
+}
+
+/** Joue un duel, et vérifie ce qu'on en a vu. */
+private suspend fun Steps.filmed(mode: BotMode) {
+    val name = mode.displayName
+    FilmProbe.start()
+    val duel = duelIn(mode)
+    val frames = FilmProbe.stop()
+    val fight = frames.filter { it.isFight }
+    if (duel == null || fight.isEmpty()) return
+
+    Report.check("$name : aucun viseur à l'écran", FilmProbe.crosshairs == 0, "${FilmProbe.crosshairs} images sur ${frames.size}")
+    // Le jeu ne dessine aucun joueur sur les deux premières images d'un monde
+    val facing = shareOf(frames) { it.isFacingCamera }
+    Report.check("$name : les pseudos et les particules font face à la caméra", facing >= 98, "$facing % du temps")
+    Report.check("$name : elle n'entre pas dans les murs", frames.none { it.isInBlock })
+
+    val player = shareOf(frames) { it.player != null }
+    val both = shareOf(fight) { it.player != null && it.opponent != null }
+    Report.check("$name : le joueur est toujours en entier dans l'image", player >= 95, "$player % du temps")
+    Report.check("$name : l'adversaire aussi pendant le combat", both >= 80, "$both % du temps")
+    val size = middleOf(fight.mapNotNull { frame -> frame.player?.let { it.endInclusive - it.start } }) * 100
+    Report.check("$name : elle filme d'assez près", size > 15, "%.0f %% de la hauteur de l'image, à %.1f blocs".format(size, middleOf(fight.map { it.distance })))
+
+    val pairs = frames.zipWithNext()
+    val cuts = pairs.count { (a, b) -> a.camera.distanceTo(b.camera) > 2 && a.feet.distanceTo(b.feet) < 2 }
+    val turns = pairs.map { (a, b) -> abs(FilmProbe.turn(a.yaw, b.yaw)) / ((b.time - a.time) / 1e9) }.sorted()
+    val fastest = turns[turns.size * 95 / 100]
+    Report.check("$name : elle bouge en douceur", cuts <= 2 && fastest < 60, "$cuts changements de plan, et moins de %.0f degrés par seconde".format(fastest))
+}
+
+private fun shareOf(frames: List<FilmProbe.Frame>, condition: (FilmProbe.Frame) -> Boolean) = frames.count(condition) * 100 / frames.size
+
+private fun middleOf(values: List<Double>) = values.sorted().getOrElse(values.size / 2) { 0.0 }

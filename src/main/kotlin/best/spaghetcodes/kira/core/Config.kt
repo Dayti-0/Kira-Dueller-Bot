@@ -89,6 +89,7 @@ class Config(private val file: File) : Settings {
     override var hudDetails by saved(DISPLAY, "overlay_details", defaults.hudDetails)
     override var oldSword by saved(DISPLAY, "old_sword", defaults.oldSword)
     override var cinematicCamera by saved(GENERAL, "mode_camera", defaults.cinematicCamera)
+    override var cameraDistance by saved(DISPLAY, "camera_distance", defaults.cameraDistance)
     override var interfaceScale by saved(DISPLAY, "interface_scale", defaults.interfaceScale)
     override var interfaceAnimations by saved(DISPLAY, "interface_animations", defaults.interfaceAnimations)
 

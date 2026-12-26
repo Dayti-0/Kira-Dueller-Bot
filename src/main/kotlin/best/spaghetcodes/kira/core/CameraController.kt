@@ -1,73 +1,132 @@
 package best.spaghetcodes.kira.core
 
 import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.Bot
+import best.spaghetcodes.kira.core.CameraDirector.Actor
+import net.minecraft.block.material.Material
 import net.minecraft.client.renderer.GlStateManager
 import net.minecraft.entity.Entity
+import net.minecraft.init.Blocks
+import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
+import net.minecraftforge.client.GuiIngameForge
+import net.minecraftforge.client.event.DrawBlockHighlightEvent
 import net.minecraftforge.client.event.EntityViewRenderEvent
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 import net.minecraftforge.fml.common.gameevent.TickEvent
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Caméra cinématique : filme le combat de côté, d'un peu plus haut et de plus loin.
+ * Caméra cinématique : filme le bot pendant qu'il joue, comme un spectateur le ferait.
  *
- * Avant, elle passait par une modification du code de Minecraft que le .jar publié n'arrivait pas à
- * appliquer : seule la distance changeait. Tout passe maintenant par l'évènement prévu par Forge.
+ * [CameraDirector] décide d'où elle filme, et cet objet l'applique au jeu. Seule l'image change : le joueur garde
+ * son regard, sa visée et ce qu'il envoie au serveur. Il retrouve sa vue et son viseur dès que le bot s'arrête.
  */
 object CameraController {
 
     private const val BEHIND_PLAYER = 1
-    private const val YAW_OFFSET = 90f
-    private const val PITCH = 12f
-    private const val DISTANCE = 12.0
-    private const val HEIGHT = 0.6
-    private const val WALL_MARGIN = 0.4
+    private const val TICKS_PER_SECOND = 20
 
-    /** Distance déjà appliquée par Minecraft en troisième personne. */
-    private const val VANILLA_DISTANCE = 4.0
+    /** Ce que la caméra remplace, à remettre ensuite. */
+    private class OwnView(val perspective: Int, val hasCrosshair: Boolean)
 
-    /** Vue choisie par le joueur, à remettre quand la caméra est désactivée. */
-    private var previousView: Int? = null
+    private val director = CameraDirector(::isSolid)
+    private var ownView: OwnView? = null
+
+    /** L'heure du jeu, en ticks. C'est d'après elle qu'il place les joueurs : avec une autre horloge, l'image tremblerait. */
+    private var ticks = 0
+    private var filmedAt = 0.0
+
+    /** La dernière image filmée, ou null si le joueur a sa propre vue. */
+    @JvmStatic
+    var view: View? = null
+        private set
+
+    private val isFilming: Boolean
+        get() = ownView != null && mc.gameSettings.thirdPersonView == BEHIND_PLAYER
 
     @SubscribeEvent
     fun onClientTick(event: TickEvent.ClientTickEvent) {
         if (event.phase != TickEvent.Phase.END) return
-        if (Kira.settings.cinematicCamera && mc.theWorld != null) {
-            if (previousView == null) previousView = mc.gameSettings.thirdPersonView
-            mc.gameSettings.thirdPersonView = BEHIND_PLAYER
-        } else {
-            previousView?.let { mc.gameSettings.thirdPersonView = it }
-            previousView = null
+        ticks++
+        if (Kira.settings.cinematicCamera && Bot.isRunning && mc.theWorld != null) start() else stop()
+    }
+
+    private fun start() {
+        if (ownView == null) {
+            ownView = OwnView(mc.gameSettings.thirdPersonView, GuiIngameForge.renderCrosshairs)
+            director.restart()
         }
+        mc.gameSettings.thirdPersonView = BEHIND_PLAYER
+        GuiIngameForge.renderCrosshairs = false
+    }
+
+    private fun stop() {
+        val ownView = ownView ?: return
+        mc.gameSettings.thirdPersonView = ownView.perspective
+        GuiIngameForge.renderCrosshairs = ownView.hasCrosshair
+        this.ownView = null
+        view = null
     }
 
     @SubscribeEvent
     fun onCameraSetup(event: EntityViewRenderEvent.CameraSetup) {
-        if (previousView == null || mc.gameSettings.thirdPersonView != BEHIND_PLAYER) return
-        event.yaw += YAW_OFFSET
-        event.pitch = PITCH
-        val distance = freeDistance(event.entity, event.yaw, event.renderPartialTicks)
-        GlStateManager.translate(0.0, -HEIGHT, VANILLA_DISTANCE - distance)
+        val player = mc.thePlayer
+        if (!isFilming || event.entity !== player) {
+            view = null
+            return
+        }
+        val moment = event.renderPartialTicks
+        val opponent = Bot.match?.opponent?.takeIf { it.isEntityAlive && it.worldObj === player.worldObj }
+        val now = ticks + moment
+        director.aspect = mc.displayWidth.toDouble() / mc.displayHeight
+        director.distanceScale = Kira.settings.cameraDistance.toDouble()
+        val view = director.film(
+            player.asActor(moment), opponent?.asActor(moment), player.rotationYaw.toDouble(), (now - filmedAt) / TICKS_PER_SECOND
+        )
+        filmedAt = now
+        this.view = view
+
+        event.yaw = (view.yaw % 360).toFloat() + 180
+        event.pitch = view.pitch.toFloat()
+        event.roll = 0f
+        // Repart de zéro : ni le balancement de la marche, ni les secousses des coups reçus. Le jeu place ensuite tout
+        // le reste autour des yeux du joueur
+        val eyes = view.see(player.placeAt(moment).up(player.eyeHeight.toDouble()))
+        GlStateManager.loadIdentity()
+        GlStateManager.translate(eyes.x, eyes.y, -eyes.z)
+        // Le jeu ne refait la liste de ce qui est visible que si le joueur bouge ou tourne la tête
+        mc.renderGlobal.setDisplayListEntitiesDirty()
     }
 
-    /** Recul possible sans passer derrière un mur. */
-    private fun freeDistance(entity: Entity, cameraYaw: Float, partialTicks: Double): Double {
-        val eye = Vec3(
-            entity.prevPosX + (entity.posX - entity.prevPosX) * partialTicks,
-            entity.prevPosY + (entity.posY - entity.prevPosY) * partialTicks + entity.eyeHeight,
-            entity.prevPosZ + (entity.posZ - entity.prevPosZ) * partialTicks
-        )
-        // cameraYaw contient déjà le demi-tour de Minecraft : il pointe de la cible vers la caméra
-        val yaw = Math.toRadians(cameraYaw.toDouble())
-        val pitch = Math.toRadians(PITCH.toDouble())
-        val camera = eye.addVector(
-            -sin(yaw) * cos(pitch) * DISTANCE,
-            sin(pitch) * DISTANCE + HEIGHT,
-            cos(yaw) * cos(pitch) * DISTANCE
-        )
-        val hit = mc.theWorld?.rayTraceBlocks(eye, camera)?.hitVec ?: return DISTANCE
-        return (hit.distanceTo(eye) - WALL_MARGIN).coerceIn(1.0, DISTANCE)
+    /** Le jeu élargit l'image quand le joueur court, et la resserre quand il bande son arc. Pas ici. */
+    @SubscribeEvent
+    fun onFieldOfView(event: EntityViewRenderEvent.FOVModifier) {
+        if (isFilming) event.fov = CameraDirector.FIELD_OF_VIEW.toFloat()
+    }
+
+    /** Le contour noir du bloc visé n'a pas plus de sens que le viseur, vu d'ailleurs. */
+    @SubscribeEvent
+    fun onBlockOutline(event: DrawBlockHighlightEvent) {
+        if (isFilming) event.isCanceled = true
+    }
+
+    private fun Entity.asActor(moment: Double) = Actor(placeAt(moment), height.toDouble())
+
+    /** Où le jeu dessine ce joueur entre deux ticks. */
+    private fun Entity.placeAt(moment: Double) = Point(
+        lastTickPosX + (posX - lastTickPosX) * moment,
+        lastTickPosY + (posY - lastTickPosY) * moment,
+        lastTickPosZ + (posZ - lastTickPosZ) * moment
+    )
+
+    /** Vrai si un bloc boucherait la vue. Les barrières invisibles qui entourent les arènes laissent passer la caméra. */
+    private fun isSolid(point: Point): Boolean {
+        val world = mc.theWorld ?: return false
+        val pos = BlockPos(point.x, point.y, point.z)
+        val state = world.getBlockState(pos)
+        val block = state.block
+        if (block.material === Material.air || block === Blocks.barrier) return false
+        val box = block.getCollisionBoundingBox(world, pos, state) ?: return false
+        return box.isVecInside(Vec3(point.x, point.y, point.z))
     }
 }

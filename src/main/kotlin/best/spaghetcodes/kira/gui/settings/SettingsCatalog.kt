@@ -129,7 +129,11 @@ object SettingsCatalog {
             HudPosition { it.showStatsOverlay }
         ),
         SettingsSection("sword", Icon.SWORD, Switch(Settings::oldSword)),
-        SettingsSection("camera", Icon.CAMERA, Switch(Settings::cinematicCamera)),
+        SettingsSection(
+            "camera", Icon.CAMERA,
+            Switch(Settings::cinematicCamera),
+            decimalSlider(Settings::cameraDistance, ValueScale.steps(0.6f, 1.6f, 0.1f), ValueUnit.SCALE) { it.cinematicCamera }
+        ),
         SettingsSection(
             "menu", Icon.MONITOR,
             Choice(

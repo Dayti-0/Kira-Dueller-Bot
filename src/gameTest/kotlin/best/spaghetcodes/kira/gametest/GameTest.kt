@@ -24,7 +24,7 @@ class GameTest {
     fun init(event: FMLInitializationEvent) {
         takeEntityZero()
         FakeHypixel.registerWorlds()
-        listOf(FakeHypixel, Camera, SwordStudio, Scenario).forEach(MinecraftForge.EVENT_BUS::register)
+        listOf(FakeHypixel, Camera, FilmProbe, SwordStudio, Scenario).forEach(MinecraftForge.EVENT_BUS::register)
     }
 
     @Mod.EventHandler

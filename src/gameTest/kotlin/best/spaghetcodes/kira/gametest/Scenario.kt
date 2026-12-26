@@ -32,6 +32,7 @@ object Scenario {
             Chapter("Commandes") { commands() }
         ),
         "epee" to listOf(Chapter("Épée comme en 1.7") { oldSword() }),
+        "camera" to listOf(Chapter("Caméra cinématique") { cinematicCamera() }),
         "duels-1" to listOf(Chapter("Un duel par mode") { duels(BotMode.CLASSIC, BotMode.CLASSIC_V2, BotMode.OP, BotMode.COMBO) }),
         "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ) }),
         "situations-1" to listOf(
@@ -49,7 +50,6 @@ object Scenario {
             Chapter("Bow derrière un mur") { bowAroundWall() }
         ),
         "options" to listOf(
-            Chapter("Caméra cinématique") { cinematicCamera() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
             Chapter("Partie jouée à la main") { ownGame() }

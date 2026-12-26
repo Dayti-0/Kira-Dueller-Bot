@@ -6,9 +6,11 @@
     "MixinModList"
   ],
   "client": [
+    "MixinActiveRenderInfo",
     "MixinItemRenderer",
     "MixinLayerHeldItem",
-    "MixinModelBiped"
+    "MixinModelBiped",
+    "MixinRenderManager"
   ],
   "injectors": {
     "defaultRequire": 1

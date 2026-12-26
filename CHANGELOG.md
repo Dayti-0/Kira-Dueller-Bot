@@ -19,6 +19,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Accélération progressive.** En solo comme sur tous les serveurs, les clics commencent doucement puis atteignent la cadence réglée. Une courte pause garde une partie de la vitesse. La page « Combat » en montre la courbe et permet de désactiver cette accélération.
 - **Diagnostic.** Le mod vérifie ce qui empêche le plus souvent le bot de marcher, et prépare un rapport à copier.
 - **Affichage en jeu.** Il se déplace à la souris, change de taille et peut n'afficher que l'essentiel.
+- **Caméra cinématique.** Entièrement refaite. Elle garde les deux joueurs dans l'image, de plus près, tourne lentement autour d'eux et évite les murs. Quand l'adversaire est loin, elle filme par-dessus l'épaule du bot. Le viseur disparaît, et le joueur retrouve sa vue dès que le bot s'arrête. Sa distance se règle.
 - **Commande `/kira`.** Elle sait aussi démarrer ou arrêter le bot, choisir un mode et donner les résultats.
 - **Rotation.** Autant de modes que voulu, dans l'ordre choisi, au lieu de trois.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
