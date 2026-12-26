@@ -252,7 +252,7 @@ kira.section.camera=Caméra
 kira.setting.cinematicCamera=Caméra cinématique
 kira.setting.cinematicCamera.info=Filme le bot pendant qu'il joue, sans viseur. Vous retrouvez votre vue dès qu'il s'arrête.
 kira.setting.cameraDistance=Distance de la caméra
-kira.setting.cameraDistance.info=Elle recule d'elle-même s'il le faut pour garder les deux joueurs dans l'image.
+kira.setting.cameraDistance.info=Elle recule d'elle-même quand l'adversaire s'éloigne.
 
 kira.section.menu=Menu et chat
 kira.setting.interfaceScale=Taille du menu

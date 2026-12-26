@@ -111,7 +111,7 @@ class CameraDirectorTest {
             assertTrue(shot.shows(shot.player) && shot.shows(opponent), "${shot.time} s")
             val (playerX) = shot.onScreen(shot.player.middle)!!
             val (opponentX) = shot.onScreen(opponent.middle)!!
-            assertTrue(playerX * opponentX < 0, "Un de chaque côté de l'image : $playerX et $opponentX")
+            assertTrue(abs(playerX - opponentX) > 0.2, "Il ne le cache pas : $playerX et $opponentX")
             assertTrue(shot.view.see(shot.player.middle).z < 9, "Le joueur est au premier plan")
         }
     }

@@ -120,7 +120,7 @@ enum class Rules(
         for (x in -HALF_WIDTH..HALF_WIDTH) for (z in -HALF_LENGTH..HALF_LENGTH) {
             if (abs(x) == HALF_WIDTH || abs(z) == HALF_LENGTH) for (y in 0..4) world.setBlockState(center.add(x, y, z), stone, NO_UPDATE)
         }
-        decorate(world)
+        if (System.getProperty("kira.essai") == "camera") decorate(world)
     }
 
     /** Provisoire : des collines et des arbres, pour filmer autre chose qu'un terrain nu. */

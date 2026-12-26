@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [camera]
+        part: [camera, menu, epee, duels-1, duels-2, situations-1, situations-2, arc, enchainement, options, reconnexion, limites]
 
     steps:
       - name: Récupérer le code
@@ -154,7 +154,7 @@ jobs:
           key: minecraft-1.8.9-forge-2318
 
       - name: Jouer
-        run: .github/scripts/film-provisoire.sh mods/kira-mod/*.jar mods/kira-essai/*.jar ${{ matrix.part }}
+        run: .github/scripts/${{ matrix.part == 'camera' && 'film-provisoire' || 'essai-en-jeu' }}.sh mods/kira-mod/*.jar mods/kira-essai/*.jar ${{ matrix.part }}
 
       - name: Publier les images et les journaux
         if: always()

@@ -94,7 +94,10 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     private var lastTarget = Point(0.0, 0.0, 0.0)
     private var untilChoice = 0.0
     private var hiddenFor = 0.0
-    private var sinceCut = 0.0
+    private var untilCut = 0.0
+
+    /** Vrai si un mur plaque la caméra contre le joueur, ou le cache. */
+    private var isCramped = false
 
     /** Dans les bords de cette part de l'image, mesurée à un bloc de la caméra, tout le monde est bien visible. */
     private val frameTop = tan(Math.toRadians(FIELD_OF_VIEW / 2)) * SAFE_PART
@@ -116,13 +119,12 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     fun film(player: Actor, opponent: Actor?, lookYaw: Double, seconds: Double): View {
         val dt = seconds.coerceIn(0.0, LONGEST_STEP)
         val target = focusOn(player, opponent)
-        val before = lastFeet
-        if (before == null || (player.feet - before).length > TELEPORT) startBehind(target, lookYaw)
+        if (hasTeleported(player, seconds)) startBehind(target, if (opponent == null) lookYaw else overShoulder(lookYaw, player, opponent))
         lastFeet = player.feet
 
         follow(target, dt)
         aimYaw += turn * ORBIT_SPEED * dt
-        sinceCut += dt
+        untilCut -= dt
         untilChoice -= dt
         if (untilChoice <= 0) {
             untilChoice = CHOICE_EVERY
@@ -131,30 +133,47 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         yaw.follow(aimYaw, YAW_SECONDS, dt, YAW_SPEED)
         pitch.follow(aimPitch, YAW_SECONDS, dt, YAW_SPEED)
 
+        val view = shoot(player, opponent, dt)
+        return if (isCramped && untilCut <= 0 && cut(player, opponent, target)) shoot(player, opponent, 0.0) else view
+    }
+
+    private fun shoot(player: Actor, opponent: Actor?, dt: Double): View {
         val atFocus = View(Point(focusX.value, focusY.value, focusZ.value), yaw.value, pitch.value)
         val wanted = distanceFor(player, opponent, atFocus)
         distance.follow(wanted, if (wanted > distance.value) AWAY_SECONDS else CLOSER_SECONDS, dt)
-        return outOfWalls(player, keepInFrame(player, atFocus.backed(distance.value)), dt)
+        return outOfWalls(player, keepInFrame(player, opponent, atFocus.backed(distance.value)), dt)
     }
 
     /** Recule de [distance] blocs ce qui est au milieu de la part visible. */
     private fun View.backed(distance: Double) = moved(0.0, -frameMiddle * distance, -distance)
 
-    private fun startBehind(target: Point, lookYaw: Double) {
-        focusX.set(target.x)
-        focusY.set(target.y)
-        focusZ.set(target.z)
+    /** Le jeu fait glisser un joueur téléporté jusqu'à sa nouvelle place, en un vingtième de seconde. */
+    private fun hasTeleported(player: Actor, seconds: Double): Boolean {
+        val move = (player.feet - (lastFeet ?: return true)).length
+        return move > TELEPORT || move > 0.5 + TELEPORT_SPEED * seconds
+    }
+
+    private fun startBehind(target: Point, angle: Double) {
+        jumpTo(target)
         speedX.set(0.0)
         speedZ.set(0.0)
-        yaw.set(lookYaw)
+        yaw.set(angle)
         pitch.set(PITCH)
         distance.set(START_DISTANCE)
         room.set(1.0)
-        aimYaw = lookYaw
+        aimYaw = angle
         haste = 1.0
         lastTarget = target
         untilChoice = 0.0
-        sinceCut = CUT_EVERY
+        untilCut = 0.0
+        hiddenFor = 0.0
+        isCramped = false
+    }
+
+    private fun jumpTo(target: Point) {
+        focusX.set(target.x)
+        focusY.set(target.y)
+        focusZ.set(target.z)
     }
 
     /** Entre les deux joueurs, sans trop s'éloigner du nôtre. */
@@ -187,46 +206,54 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         }.coerceAtMost(FARTHEST * distanceScale)
     }
 
-    /** Choisit d'où filmer : là où l'on voit bien les deux joueurs, en bougeant le moins possible. */
+    /** Une façon de filmer : son angle, la place qu'elle laisse à la caméra, en blocs, et ce qu'on peut lui reprocher. */
+    private class Shot(val yaw: Double, val pitch: Double, val room: Double, val flaws: Double)
+
+    private fun shotFrom(yaw: Double, pitch: Double, player: Actor, opponent: Actor?, target: Point): Shot {
+        // Là où ils seront dans un instant : la caméra met du temps à tourner
+        val ahead = Point(speedX.value, 0.0, speedZ.value) * LOOK_AHEAD
+        val away = maxOf(distance.value, SOLO_DISTANCE)
+        val camera = View(target + ahead, yaw, pitch).backed(away).position
+        val clear = clearShare(player.head + ahead, camera)
+        var flaws = 3 * (1 - clear) + abs(pitch - PITCH) / 60
+        if (opponent != null) {
+            if (gapBetween(player, opponent) < NEAR_FIGHT) flaws += 1 - clearShare(opponent.head + ahead, camera)
+            flaws += abs(overShoulder(yaw, player, opponent) - yaw) / 90
+        }
+        return Shot(yaw, pitch, clear * (camera - player.head - ahead).length, flaws)
+    }
+
+    /** Des façons de filmer, tout autour des joueurs. */
+    private fun shots(player: Actor, opponent: Actor?, target: Point) =
+        PITCHES.flatMap { pitch -> (-9..9).map { shotFrom(yaw.value + it * 20, pitch, player, opponent, target) } }
+
+    /** Tourne vers l'angle d'où l'on voit bien les deux joueurs, en bougeant le moins possible. */
     private fun chooseAngle(player: Actor, opponent: Actor?, target: Point) {
         val aimed = aimYaw
         if (opponent != null) aimYaw = overShoulder(aimYaw, player, opponent)
         aimPitch = PITCH
-
-        // Là où ils seront dans un instant : la caméra met du temps à tourner
-        val ahead = Point(speedX.value, 0.0, speedZ.value) * LOOK_AHEAD
-        val away = maxOf(distance.value, SOLO_DISTANCE)
-        val isNear = opponent != null && gapBetween(player, opponent) < NEAR_FIGHT
-
-        fun flaws(yaw: Double, pitch: Double): Double {
-            val camera = View(target + ahead, yaw, pitch).backed(away).position
-            val hidden = 3 * (1 - clearShare(player.head + ahead, camera))
-            if (opponent == null) return hidden
-            val opponentHidden = if (isNear) 1 - clearShare(opponent.head + ahead, camera) else 0.0
-            return hidden + opponentHidden + abs(overShoulder(yaw, player, opponent) - yaw) / 90
-        }
-
-        if (flaws(aimYaw, aimPitch) > 0.05) {
-            // Plaquée contre un mur, la caméra change de plan au lieu de tourner
-            val isStuck = room.value * distance.value < TOO_CLOSE && sinceCut >= CUT_EVERY
-            var fewest = Double.MAX_VALUE
-            for (pitch in PITCHES) for (step in -9..9) {
-                val yaw = yaw.value + step * 20
-                val flaws = flaws(yaw, pitch) + abs(pitch - PITCH) / 60 + if (isStuck) 0.0 else abs(step) / 9.0
-                if (flaws >= fewest) continue
-                fewest = flaws
-                aimYaw = yaw
-                aimPitch = pitch
-            }
-            if (isStuck) {
-                yaw.set(aimYaw)
-                pitch.set(aimPitch)
-                room.set(1.0)
-                hiddenFor = PATIENCE
-                sinceCut = 0.0
-            }
+        if (shotFrom(aimYaw, aimPitch, player, opponent, target).flaws > 0.05) {
+            val best = shots(player, opponent, target).minByOrNull { it.flaws + abs(it.yaw - yaw.value) / 180 }!!
+            aimYaw = best.yaw
+            aimPitch = best.pitch
         }
         if (aimYaw != aimed) turn = sign(aimYaw - aimed)
+    }
+
+    /** Change de plan d'un coup, s'il y en a un bon : mieux vaut cela que filmer le joueur de trop près. */
+    private fun cut(player: Actor, opponent: Actor?, target: Point): Boolean {
+        val best = shots(player, opponent, target).filter { it.room > GOOD_ROOM }.minByOrNull { it.flaws + abs(it.yaw - yaw.value) / 360 }
+        untilCut = if (best == null) CHOICE_EVERY else CUT_EVERY
+        if (best == null) return false
+        aimYaw = best.yaw
+        aimPitch = best.pitch
+        yaw.set(aimYaw)
+        pitch.set(aimPitch)
+        jumpTo(target)
+        distance.set(distanceFor(player, opponent, View(target, aimYaw, aimPitch)))
+        room.set(1.0)
+        hiddenFor = 0.0
+        return true
     }
 
     /**
@@ -248,15 +275,12 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     }
 
     /** Le joueur ne sort jamais de l'image, même projeté d'un coup : le jeu ne dessine que les alentours de ce qu'il voit. */
-    private fun keepInFrame(player: Actor, view: View): View {
-        val seen = view.see(player.middle)
-        val depth = maxOf(seen.z, 1.0)
-        val x = seen.x / depth / frameSide
-        val y = (seen.y / depth - frameMiddle) / frameTop
-        val strain = maxOf(abs(x), abs(y))
-        haste = strain.coerceIn(1.0, EDGE).let { it * it }
-        if (strain <= EDGE) return view
-        val moved = view.moved(beyondEdge(x) * frameSide * depth, beyondEdge(y) * frameTop * depth, 0.0)
+    private fun keepInFrame(player: Actor, opponent: Actor?, view: View): View {
+        val place = placeOf(player, view)
+        val others = opponent?.takeIf { gapBetween(player, it) < NEAR_FIGHT }?.let { placeOf(it, view).strain } ?: 0.0
+        haste = maxOf(place.strain, others).coerceIn(1.0, EDGE).let { it * it }
+        if (place.strain <= EDGE) return view
+        val moved = view.moved(place.excessX * frameSide, place.excessY * frameTop, 0.0)
         val move = moved.position - view.position
         focusX.value += move.x
         focusY.value += move.y
@@ -264,7 +288,19 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         return moved
     }
 
-    private fun beyondEdge(place: Double) = place - place.coerceIn(-EDGE, EDGE)
+    /** Où quelqu'un est dans l'image. De -1 à 1, il est dans la part où l'on voit bien. */
+    private class Place(val x: Double, val bottom: Double, val top: Double, private val depth: Double) {
+        val strain = maxOf(abs(x), -bottom, top)
+        val excessX = (x - x.coerceIn(-EDGE, EDGE)) * depth
+        val excessY = (minOf(bottom + EDGE, 0.0) + maxOf(top - EDGE, 0.0)) * depth
+    }
+
+    private fun placeOf(actor: Actor, view: View): Place {
+        fun height(point: Point) = view.see(point).let { (it.y / maxOf(it.z, 1.0) - frameMiddle) / frameTop }
+        val middle = view.see(actor.middle)
+        val depth = maxOf(middle.z, 1.0)
+        return Place(middle.x / depth / frameSide, height(actor.feet), height(actor.head), depth)
+    }
 
     /**
      * Rapproche la caméra de la tête du joueur s'il y a un mur entre les deux, puis la laisse repartir doucement. Un
@@ -273,14 +309,17 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     private fun outOfWalls(player: Actor, view: View, dt: Double): View {
         val way = view.position - player.head
         val clear = LENS.minOf { (x, y) -> clearShare(player.head, view.moved(x, y, 0.0).position) }
+        val isTooClose = clear * way.length < TOO_CLOSE
         if (clear >= room.value) {
             hiddenFor = 0.0
             room.follow(clear, ROOM_SECONDS, dt)
         } else {
             hiddenFor += dt
-            val isPassing = (room.value - clear) * way.length > 1 && hiddenFor < PATIENCE && !isSolid(player.head + way * room.value)
-            if (!isPassing) room.set(clear)
+            // Collée au joueur, elle ne montrerait plus rien : elle attend plus longtemps
+            val isPassing = (room.value - clear) * way.length > 1 && hiddenFor < if (isTooClose) LONG_PATIENCE else PATIENCE
+            if (!isPassing || isSolid(player.head + way * room.value)) room.set(clear)
         }
+        isCramped = room.value * way.length < TOO_CLOSE || isTooClose && hiddenFor > PATIENCE
         return view.at(player.head + way * room.value)
     }
 
@@ -314,10 +353,12 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         private const val FARTHEST = 10.0
         private const val START_DISTANCE = 3.5
         private const val TOO_CLOSE = 2.0
+        private const val GOOD_ROOM = 3.0
         private const val REACH = 3.5
         private const val HIGHEST_RISE = 1.5
         private const val NEAR_FIGHT = 12.0
         private const val TELEPORT = 8.0
+        private const val TELEPORT_SPEED = 70.0
         private const val WALL_MARGIN = 0.3
         private const val STEP = 0.25
         private val LENS = listOf(0.0 to 0.0, 0.15 to 0.15, 0.15 to -0.15, -0.15 to 0.15, -0.15 to -0.15)
@@ -339,6 +380,7 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         private const val ROOM_SECONDS = 0.9
         private const val LOOK_AHEAD = 0.3
         private const val PATIENCE = 0.3
+        private const val LONG_PATIENCE = 1.5
         private const val CUT_EVERY = 1.0
         private const val CHOICE_EVERY = 0.05
         private const val LONGEST_STEP = 0.1
