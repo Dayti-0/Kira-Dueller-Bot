@@ -24,14 +24,17 @@ import net.minecraftforge.fml.common.gameevent.TickEvent
 object CameraController {
 
     private const val BEHIND_PLAYER = 1
-    private const val NANOS_PER_SECOND = 1e9
+    private const val TICKS_PER_SECOND = 20
 
     /** Ce que la caméra remplace, à remettre ensuite. */
     private class OwnView(val perspective: Int, val hasCrosshair: Boolean)
 
     private val director = CameraDirector(::isSolid)
     private var ownView: OwnView? = null
-    private var filmedAt = 0L
+
+    /** L'heure du jeu, en ticks. C'est d'après elle qu'il place les joueurs : avec une autre horloge, l'image tremblerait. */
+    private var ticks = 0
+    private var filmedAt = 0.0
 
     /** La dernière image filmée, ou null si le joueur a sa propre vue. */
     @JvmStatic
@@ -44,6 +47,7 @@ object CameraController {
     @SubscribeEvent
     fun onClientTick(event: TickEvent.ClientTickEvent) {
         if (event.phase != TickEvent.Phase.END) return
+        ticks++
         if (Kira.settings.cinematicCamera && Bot.isRunning && mc.theWorld != null) start() else stop()
     }
 
@@ -70,11 +74,11 @@ object CameraController {
         if (!isFilming || event.entity !== player) return
         val moment = event.renderPartialTicks
         val opponent = Bot.match?.opponent?.takeIf { it.isEntityAlive && it.worldObj === player.worldObj }
-        val now = System.nanoTime()
+        val now = ticks + moment
         director.aspect = mc.displayWidth.toDouble() / mc.displayHeight
         director.distanceScale = Kira.settings.cameraDistance.toDouble()
         val view = director.film(
-            player.asActor(moment), opponent?.asActor(moment), player.rotationYaw.toDouble(), (now - filmedAt) / NANOS_PER_SECOND
+            player.asActor(moment), opponent?.asActor(moment), player.rotationYaw.toDouble(), (now - filmedAt) / TICKS_PER_SECOND
         )
         filmedAt = now
         this.view = view
