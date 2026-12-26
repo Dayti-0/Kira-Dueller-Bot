@@ -93,7 +93,7 @@ class PreviewTest {
             val host = FakeHost(folder.root).apply { settings.cinematicCamera = isOn }
             val menu = MenuRobot(host, WIDTH, HEIGHT, SCALE, atlas)
             menu.open("display")
-            menu.find("Distance de la caméra")
+            menu.find(if (isOn) "Distance de la caméra" else "Caméra cinématique")
             menu.moveTo(5f, 5f)
             save(name, menu.canvas.list)
         }
