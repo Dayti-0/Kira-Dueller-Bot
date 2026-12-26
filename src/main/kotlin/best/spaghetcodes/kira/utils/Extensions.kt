@@ -2,8 +2,13 @@ package best.spaghetcodes.kira.utils
 
 import net.minecraft.entity.Entity
 import net.minecraft.util.Vec3
+import kotlin.math.atan2
 
 object Extensions {
+
+    /** Cap, comme l'angle de Minecraft, de celui qui regarde dans cette direction. */
+    val Vec3.yaw: Float
+        get() = Math.toDegrees(atan2(zCoord, xCoord)).toFloat() - 90f
 
     fun Vec3.scale(factor: Double): Vec3 = Vec3(xCoord * factor, yCoord * factor, zCoord * factor)
 

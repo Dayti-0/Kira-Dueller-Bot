@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.pause
@@ -27,6 +28,7 @@ import net.minecraft.potion.Potion
 class Combo(match: Match, values: ParamValues) : Strategy(match) {
 
     private val params = ComboParams(values)
+    private val chase = Chase()
 
     /** Potion, pomme, perle ou armure : une seule chose à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
@@ -51,6 +53,7 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!player.isSprinting) Movement.startSprinting()
+        chase.observe(player, opponent, distance)
         if (!action.isRunning && now() >= retryAt) act(player, opponent, distance)
 
         if (action.isRunning) {
@@ -60,6 +63,7 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
             if (distance < 10f) Mouse.startClicking() else Mouse.stopClicking()
             Movement.startForward()
         }
+        if (chase.tick(player, opponent, distance, canRun = !action.isRunning)) return
         jump(player, distance)
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
     }

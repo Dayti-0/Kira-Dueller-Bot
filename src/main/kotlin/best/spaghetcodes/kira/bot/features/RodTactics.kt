@@ -87,8 +87,8 @@ class RodTactics(
     fun tryCast(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isBowThreat: Boolean): Boolean {
         val now = Clock.now()
         val isReentry = now < reentryUntil
-        val areHandsTaken = bow.isBusy || isBusy || (Mouse.isRightDown && !Bot.isBlocking)
-        if (areHandsTaken && !isReentry) return false
+        val areHandsTaken = bow.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
+        if (isBusy || areHandsTaken && !isReentry) return false
         if (distance <= params.rodBanMeleeDist || !Inventory.has("rod")) return false
 
         val rodSeen = opponentWatch.usedRodWithin(2500)
@@ -104,7 +104,7 @@ class RodTactics(
         val interruptsBow = isBowThreat && distance <= 10f
         val isUseful = rodSeen || distance <= params.rodMainMax || distance in params.rodIntercept
         val shouldCast = interruptsBow ||
-            (antiSpamOver && isMidRange && !bow.isBusy && !isBusy) ||
+            (antiSpamOver && isMidRange && !bow.isBusy) ||
             (antiSpamOver && isUseful && !EntityUtils.entityFacingAway(player, opponent) && (rod.isReady || isReentry))
         if (shouldCast) cast(opponent, distance)
         return shouldCast

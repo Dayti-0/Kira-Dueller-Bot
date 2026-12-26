@@ -90,7 +90,7 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false): Duel? {
         "$name : ${if (duel.won == true) "gagné" else "perdu"} en ${duel.seconds} s, " +
             "vie restante %.1f contre %.1f, ".format(health, rivalHealth) +
             "${duel.swordHits} coups d'épée (dont ${duel.silentHits} après la canne) contre ${duel.hitsTaken}, " +
-            "canne ${duel.rodHits} sur ${duel.rods}, flèches ${duel.arrowHits} sur ${duel.arrows}, " +
+            "canne ${duel.rodHits} sur ${duel.rods} (usée de ${duel.rodWear}), flèches ${duel.arrowHits} sur ${duel.arrows}, " +
             "${duel.pearls} perles, ${duel.potions} potions jetées, ${duel.consumed} consommées, ${frames / ticks} images par seconde"
     )
     // Le jeu n'est pas averti des coups qui suivent la canne
@@ -118,13 +118,23 @@ private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 
 /** Chaque mode a ses objets, et le bot doit s'en servir. */
 private fun tools(mode: BotMode, duel: Duel) = when (mode) {
-    BotMode.CLASSIC, BotMode.CLASSIC_V2 -> Report.check("${mode.displayName} : il lance la canne", duel.rods > 0, duel.rods)
-    BotMode.OP -> Report.check("OP : il jette ses potions", duel.potions >= 2, duel.potions)
+    BotMode.CLASSIC, BotMode.CLASSIC_V2 -> {
+        Report.check("${mode.displayName} : il lance la canne", duel.rods > 0, duel.rods)
+        rodWear(mode, duel)
+    }
+    BotMode.OP -> {
+        Report.check("OP : il jette ses potions", duel.potions >= 2, duel.potions)
+        rodWear(mode, duel)
+    }
     BotMode.COMBO -> Report.check("Combo : il boit sa potion et mange une pomme", duel.consumed >= 2, duel.consumed)
     BotMode.BOW -> Report.check("Bow : il tire à l'arc et touche", duel.arrowHits > 0, "${duel.arrowHits} sur ${duel.arrows}")
     BotMode.BLITZ -> Report.check("Blitz : il se sert de son arc", duel.arrows > 0, duel.arrows)
     BotMode.SUMO, BotMode.BOXING -> true
 }
+
+/** Ramener l'hameçon d'un clic use la canne, jusqu'à la casser. Reprendre l'épée le fait disparaître sans l'user. */
+private fun rodWear(mode: BotMode, duel: Duel) =
+    Report.check("${mode.displayName} : sa canne ne s'use presque pas", duel.rodWear <= 3, "${duel.rodWear} sur 64 pour ${duel.rods} lancers")
 
 /** Le faux Hypixel tourne en solo : la cadence doit y monter peu à peu, puis se maintenir. */
 private fun acceleration(paces: List<Int>) {

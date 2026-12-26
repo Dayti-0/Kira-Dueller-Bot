@@ -3,13 +3,13 @@ package best.spaghetcodes.kira.bot.features
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.Extensions.yaw
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import kotlin.math.abs
-import kotlin.math.atan2
 
 /**
  * Se tourne vers une direction, y court et saute une fois.
@@ -29,11 +29,12 @@ class Dash {
 
     /** Remplace l'élan en cours, s'il y en a un. */
     fun start(player: EntityPlayer, direction: Vec3) {
-        heading = Math.toDegrees(atan2(direction.zCoord, direction.xCoord)).toFloat() - 90f
+        heading = direction.yaw
         startedAt = Clock.now()
         hasJumped = false
         hasTakenOff = false
         isActive = true
+        Movement.isDashing = true
         tick(player)
     }
 
@@ -60,6 +61,7 @@ class Dash {
     fun stop() {
         if (!isActive) return
         isActive = false
+        Movement.isDashing = false
         Aim.heldYaw = null
         Strafe.stop()
         Movement.stopForward()

@@ -42,6 +42,7 @@ object Scenario {
             Chapter("Adversaire qui fuit") { taunts() },
             Chapter("Feu au sol") { fire() }
         ),
+        "situations-3" to listOf(Chapter("Adversaire qui refuse le contact") { evaders() }),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },

@@ -102,6 +102,18 @@ suspend fun Steps.taunts() {
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
 }
 
+/** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
+suspend fun Steps.evaders() {
+    scene(BotMode.CLASSIC_V2, Scene.FUGITIVE, seconds = 75) { it.swordHits >= 12 }?.let {
+        Report.check("Il rattrape un adversaire qui court sans s'arrêter", it.swordHits >= 6, "${it.swordHits} coups d'épée en ${it.seconds} s")
+    }
+    scene(BotMode.CLASSIC_V2, Scene.KITER, seconds = 75) { it.swordHits >= 12 }?.let {
+        val detail = "${it.swordHits} coups d'épée en ${it.seconds} s, touché par ${it.hooksTaken} hameçons sur ${it.hooksFaced}"
+        Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
+        Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
+    }
+}
+
 /** Ce que le bot mesure de ses flèches doit correspondre à ce qui se passe sur le serveur. */
 suspend fun Steps.arrowMeasures() {
     class Seen(val time: Long, val shot: ArrowShot, val pass: ArrowFlight.Pass)

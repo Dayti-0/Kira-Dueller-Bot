@@ -15,6 +15,7 @@ import net.minecraft.world.Teleporter
 import net.minecraft.world.WorldServer
 import net.minecraftforge.common.DimensionManager
 import net.minecraftforge.event.entity.EntityJoinWorldEvent
+import net.minecraftforge.event.entity.living.LivingAttackEvent
 import net.minecraftforge.event.entity.living.LivingDeathEvent
 import net.minecraftforge.event.entity.living.LivingHurtEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
@@ -169,6 +170,14 @@ object FakeHypixel {
         override fun placeInExistingPortal(entityIn: Entity, rotationYaw: Float) = true
         override fun makePortal(entityIn: Entity) = true
         override fun removeStalePortalLocations(worldTime: Long) {}
+    }
+
+    /** Le jeu d'origine ignore les coups sans dégâts entre joueurs. Hypixel, non : la canne repousse. */
+    @SubscribeEvent
+    fun onAttack(event: LivingAttackEvent) {
+        if (event.entity.worldObj.isRemote || event.entity !is EntityPlayerMP || event.ammount != 0f) return
+        event.isCanceled = true
+        event.entityLiving.attackEntityFrom(event.source, Rival.HARMLESS_DAMAGE)
     }
 
     @SubscribeEvent

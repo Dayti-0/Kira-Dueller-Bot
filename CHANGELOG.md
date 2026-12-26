@@ -32,6 +32,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine. À moins de 14 blocs, il ne se détourne pas.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
+- Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches.
+- La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.

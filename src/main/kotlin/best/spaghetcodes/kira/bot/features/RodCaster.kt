@@ -50,6 +50,7 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         val flight = Aim.flightMs
         pause(flight..flight + 50)
         Inventory.select("sword")
+        yield(SWAP_BACK_MS)
     }
 
     /** À appeler à chaque passage : devine si le dernier lancer a touché. */
@@ -70,6 +71,12 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
     private companion object {
         /** Le jeu ne lit les clics qu'une fois par tick. */
         const val CLICK_MS = 50L
+
+        /**
+         * Temps minimal passé l'épée en main. Si le serveur n'a pas le temps de la voir, l'hameçon reste lancé :
+         * le clic suivant le ramène au lieu de le relancer, et use la canne jusqu'à la casser.
+         */
+        const val SWAP_BACK_MS = 100L
 
         val HIT_WINDOW_MS = 80L..420L
         const val MISS_AFTER_MS = 480L

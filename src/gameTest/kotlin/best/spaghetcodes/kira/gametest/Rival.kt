@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.gametest.Fighter.Point
 import com.mojang.authlib.GameProfile
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.entity.player.EntityPlayerMP
+import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.init.Items
 import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
@@ -44,6 +45,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
     private val random = Random()
     private val fighter = Fighter(random)
+    private val evader = Evader(random) { from, heading -> rules.roomFrom(from.x, from.z, heading) }
     private var drawIn = 0
 
     private var motion = Vec3(0.0, 0.0, 0.0)
@@ -76,6 +78,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         when {
             target == null || scene == Scene.WALL -> rest()
             scene == Scene.RUNNER -> runAway(target)
+            scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             else -> fight(target)
         }
         onUpdateEntity()
@@ -134,6 +137,25 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         }
     }
 
+    private fun avoid(target: EntityPlayerMP) {
+        val me = Point(posX, posY, posZ)
+        val chaser = Point(target.posX, target.posY, target.posZ)
+        val isKiting = scene == Scene.KITER
+        if (isKiting) evader.kite(me, chaser) else evader.run(me, chaser)
+        rotationYaw = evader.yaw
+        rotationYawHead = evader.yaw
+        rotationPitch = evader.pitch
+        moveForward = evader.forward
+        moveStrafing = evader.strafe
+        isSprinting = moveForward > 0
+        setJumping(!isKiting)
+        if (!isKiting || !evader.isCasting) return
+        if (heldItem?.item !== Items.fishing_rod) hold(Items.fishing_rod)
+        fishEntity?.setDead()
+        worldObj.spawnEntityInWorld(EntityFishHook(worldObj, this))
+        swingItem()
+    }
+
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
@@ -184,8 +206,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     companion object {
         const val NAME = "Rival"
 
+        /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
+        const val HARMLESS_DAMAGE = 0.0001f
+
         private const val SPEED_UNIT = 8000.0
-        private const val HARMLESS_DAMAGE = 0.0001f
         private const val USING_ITEM_PACE = 0.2f
         private const val SPRINT_HIT_SLOWDOWN = 0.6
         private const val FULL_DRAW_TICKS = 21

@@ -85,6 +85,16 @@ class Duel(
     @Volatile var potions = 0
         private set
 
+    /** Usure de sa canne : elle casse au-delà de 64. */
+    @Volatile var rodWear = 0
+        private set
+
+    /** Hameçons lancés par l'adversaire, et ceux qui ont touché le joueur. */
+    @Volatile var hooksFaced = 0
+        private set
+    @Volatile var hooksTaken = 0
+        private set
+
     /** Fois où le joueur a bloqué à l'épée. */
     @Volatile var blocks = 0
         private set
@@ -256,6 +266,7 @@ class Duel(
             stopTicks = 0
         }
         longestStop = maxOf(longestStop, ++stopTicks)
+        for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
     }
 
     /** De loin, le feu s'allume sur le chemin du joueur ; de près, sous ses pieds. Comme avec un vrai briquet. */
@@ -329,7 +340,7 @@ class Duel(
         val isVulnerable = victim.hurtResistantTime == victim.maxHurtResistantTime && lastFullHits[victim] != fightTicks
         if (isVulnerable) lastFullHits[victim] = fightTicks
         when {
-            victim === player -> if (isVulnerable) hitsTaken++
+            victim === player -> if (isVulnerable) if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
@@ -351,7 +362,7 @@ class Duel(
             } else {
                 arrowsFaced += ArrowFaced(entity, distance)
             }
-            is EntityFishHook -> if (entity.angler === player) rods++
+            is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
             is EntityPotion -> if (entity.thrower === player) potions++
         }
