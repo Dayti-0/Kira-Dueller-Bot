@@ -33,7 +33,6 @@ private suspend fun Steps.filmed(mode: BotMode) {
     FilmProbe.start()
     val duel = duelIn(mode)
     val frames = FilmProbe.stop()
-    FilmProbe.dump(name.lowercase(), checkNotNull(FakeHypixel.duel).rules)
     val fight = frames.filter { it.isFight }
     if (duel == null || fight.isEmpty()) return
 
