@@ -33,6 +33,7 @@ private suspend fun Steps.filmed(mode: BotMode) {
     FilmProbe.start()
     val duel = duelIn(mode)
     val frames = FilmProbe.stop()
+    FilmProbe.dump(name.lowercase())
     val fight = frames.filter { it.hasOpponent }
     if (duel == null || fight.isEmpty()) return
 

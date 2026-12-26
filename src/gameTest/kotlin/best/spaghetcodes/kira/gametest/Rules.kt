@@ -120,6 +120,35 @@ enum class Rules(
         for (x in -HALF_WIDTH..HALF_WIDTH) for (z in -HALF_LENGTH..HALF_LENGTH) {
             if (abs(x) == HALF_WIDTH || abs(z) == HALF_LENGTH) for (y in 0..4) world.setBlockState(center.add(x, y, z), stone, NO_UPDATE)
         }
+        decorate(world)
+    }
+
+    /** Provisoire : des collines et des arbres, pour filmer autre chose qu'un terrain nu. */
+    private fun decorate(world: WorldServer) {
+        val random = java.util.Random(7)
+        for (x in 1 - HALF_WIDTH until HALF_WIDTH) for (z in 1 - HALF_LENGTH until HALF_LENGTH) {
+            val slope = abs(x) - 8 + 1.5 * kotlin.math.sin(z / 4.0) + kotlin.math.cos(x / 3.0 + z / 5.0)
+            val height = (slope / 2).toInt().coerceIn(0, 4)
+            for (y in 0 until height) {
+                world.setBlockState(center.add(x, y, z), (if (y == height - 1) Blocks.grass else Blocks.dirt).defaultState, NO_UPDATE)
+            }
+            if (random.nextInt(6) == 0) {
+                val plant = when (random.nextInt(6)) {
+                    0 -> Blocks.red_flower.defaultState
+                    1 -> Blocks.yellow_flower.defaultState
+                    else -> Blocks.tallgrass.getStateFromMeta(1)
+                }
+                world.setBlockState(center.add(x, height, z), plant, NO_UPDATE)
+            }
+        }
+        repeat(34) {
+            val x = (if (it % 2 == 0) 1 else -1) * (6 + random.nextInt(11))
+            val z = random.nextInt(2 * HALF_LENGTH - 6) - HALF_LENGTH + 3
+            var y = 0
+            while (world.getBlockState(center.add(x, y, z)).block.let { block -> block === Blocks.grass || block === Blocks.dirt }) y++
+            world.setBlockState(center.add(x, y, z), Blocks.air.defaultState, NO_UPDATE)
+            net.minecraft.world.gen.feature.WorldGenTrees(true).generate(world, random, center.add(x, y, z))
+        }
     }
 
     companion object {

@@ -52,7 +52,12 @@ object FilmProbe {
     private val viewport = BufferUtils.createIntBuffer(16)
     private val onScreen = BufferUtils.createFloatBuffer(3)
 
+    private val raw = ArrayList<String>()
+
+    fun dump(name: String) = java.io.File(Report.folder, "film-$name.csv").writeText(raw.joinToString("\n"))
+
     fun start() {
+        raw.clear()
         frames.clear()
         crosshairs = 0
         isRecording = true
@@ -81,6 +86,14 @@ object FilmProbe {
         // La troisième ligne de la matrice est la direction opposée au regard
         val yaw = Math.toDegrees(atan2(model.get(2).toDouble(), -model.get(10).toDouble()))
         val opponent = Bot.match?.opponent
+        val pitch = best.spaghetcodes.kira.core.CameraController.view?.pitch ?: player.rotationPitch.toDouble()
+        val there = opponent?.placeAt(event.partialTicks)
+        raw += listOf(
+            camera.xCoord, camera.yCoord, camera.zCoord, yaw, pitch, player.rotationYaw.toDouble(), origin.xCoord, origin.yCoord, origin.zCoord,
+            there?.xCoord, there?.yCoord, there?.zCoord,
+            heightsOf(player, origin, event.partialTicks)?.start, heightsOf(player, origin, event.partialTicks)?.endInclusive,
+            opponent?.let { heightsOf(it, origin, event.partialTicks) }?.start, opponent?.let { heightsOf(it, origin, event.partialTicks) }?.endInclusive
+        ).joinToString(",", prefix = "${System.currentTimeMillis()},") { if (it == null) "" else "%.3f".format(java.util.Locale.ROOT, it) }
         frames += Frame(
             time = System.nanoTime(),
             camera = camera,
