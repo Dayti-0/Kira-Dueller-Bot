@@ -37,7 +37,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.
-- **OP** : la seconde potion de régénération est gardée pour quand la vie baisse. Le bot ne reste plus immobile quand l'adversaire mange.
+- **OP** : la seconde potion de régénération est gardée pour quand la vie baisse. Le bot ne reste plus immobile quand l'adversaire mange : il mange aussi une pomme, pour rester à égalité. Il s'en passe si sa potion agit encore plus de dix secondes, car la pomme en effacerait le reste. En danger, il mange toujours.
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
 - **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.

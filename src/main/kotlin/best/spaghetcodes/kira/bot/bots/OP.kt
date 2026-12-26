@@ -186,9 +186,17 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
     private fun shouldEat(player: EntityPlayer, distance: Float): Boolean {
         if (now() - mealAt < 4500 || now() - potionAt < 3500 || !Inventory.has("apple")) return false
-        // L'adversaire est occupé et assez loin : c'est le moment, même sans urgence
-        if (opponentWatch.isBusy && distance >= 3f && player.health + player.absorptionAmount <= 14f) return true
+        // Il se soigne aussi : manger garde l'égalité, même sans urgence
+        val hasTime = opponentWatch.isBusy && distance >= 3f && player.health + player.absorptionAmount <= 14f
+        if (hasTime && !isPotionStillUseful(player)) return true
+        // En danger, manger passe avant tout
         return player.health < if (now() - regenAt < 30_000) 8f else 10f
+    }
+
+    /** Une pomme remplace la régénération de la potion : tout ce qui en restait serait perdu. */
+    private fun isPotionStillUseful(player: EntityPlayer): Boolean {
+        val effect = player.getActivePotionEffect(Potion.regeneration) ?: return false
+        return effect.amplifier == 0 && effect.duration > LONG_REGEN_TICKS
     }
 
     private fun eat(opponent: EntityPlayer, distance: Float) = meal.run {
@@ -270,6 +278,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
         /** En dessous, l'adversaire arriverait pendant le lancer. */
         const val OPENING_REGEN_DISTANCE = 19.5f
+
+        /** Dix secondes : cinq points de vie encore à venir. */
+        const val LONG_REGEN_TICKS = 200
 
         /** Au-dessus, la régénération serait gaspillée. */
         const val REGEN_HEALTH = 16f
