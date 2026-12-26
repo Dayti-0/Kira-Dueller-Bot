@@ -8,6 +8,7 @@ set -euo pipefail
 folder=$PWD/essai-en-jeu
 mkdir -p "$folder/mods"
 cp "$1" "$2" "$folder/mods/"
+[ ! -f optifine/OptiFine.jar ] || cp optifine/OptiFine.jar "$folder/mods/"
 
 # Réglages légers : ici, c'est le processeur qui dessine. Et le jeu ne doit pas se mettre en pause tout seul.
 # L'adversaire, lui, ne bouge que si le monde est chargé 32 blocs autour de lui : il faut voir assez loin
@@ -16,9 +17,9 @@ lang:fr_FR
 guiScale:2
 showInventoryAchievementHint:false
 chatHeightUnfocused:0.2
-renderDistance:8
+renderDistance:5
 fancyGraphics:true
-renderClouds:true
+renderClouds:false
 ao:2
 particles:0
 mipmapLevels:0
@@ -39,7 +40,7 @@ launcher=(
 export LIBGL_ALWAYS_SOFTWARE=1 folder
 timeout --kill-after=30s 28m xvfb-run --auto-servernum --server-args="-screen 0 1600x1000x24" \
   bash -c 'openbox &
-    ffmpeg -nostdin -loglevel warning -f x11grab -draw_mouse 0 -framerate 30 -video_size 1600x1000 -i "$DISPLAY" -c:v libx264 -preset ultrafast -crf 20 -pix_fmt yuv420p "$folder/ecran.mkv" > "$folder/ffmpeg.log" 2>&1 &
+    ffmpeg -nostdin -loglevel warning -f x11grab -draw_mouse 0 -framerate 60 -video_size 1280x720 -i "$DISPLAY+161,160" -c:v libx264 -preset ultrafast -crf 20 -pix_fmt yuv420p "$folder/ecran.mkv" > "$folder/ffmpeg.log" 2>&1 &
     recorder=$!
     date +%s.%N > "$folder/debut.txt"
     (sleep 45; while ! id=$(xdotool search --onlyvisible --name Minecraft | tail -1) || [ -z "$id" ]; do sleep 3; done; sleep 5; xwininfo -id "$id" > "$folder/fenetre.txt" 2>&1) &

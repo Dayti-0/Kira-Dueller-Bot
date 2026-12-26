@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [camera, menu, epee, duels-1, duels-2, situations-1, situations-2, arc, enchainement, options, reconnexion, limites]
+        part: [camera, camera-optifine, menu, epee, duels-1, duels-2, situations-1, situations-2, arc, enchainement, options, reconnexion, limites]
 
     steps:
       - name: Récupérer le code
@@ -153,8 +153,19 @@ jobs:
           path: ~/.minecraft
           key: minecraft-1.8.9-forge-2318
 
+      - name: Récupérer OptiFine
+        if: matrix.part == 'camera-optifine'
+        run: |
+          mkdir -p optifine
+          for attempt in 1 2 3 4 5 6; do
+            link=$(curl -fsSL "https://optifine.net/adloadx?f=OptiFine_1.8.9_HD_U_M5.jar" | grep -oE "downloadx\?f=OptiFine_1.8.9_HD_U_M5.jar&x=[0-9a-f]+" | head -1) || true
+            if [ -n "$link" ] && curl -fsSL -o optifine/OptiFine.jar "https://optifine.net/$link" && unzip -tq optifine/OptiFine.jar; then break; fi
+            rm -f optifine/OptiFine.jar; sleep 8
+          done
+          ls -l optifine/OptiFine.jar
+
       - name: Jouer
-        run: .github/scripts/${{ matrix.part == 'camera' && 'film-provisoire' || 'essai-en-jeu' }}.sh mods/kira-mod/*.jar mods/kira-essai/*.jar ${{ matrix.part }}
+        run: .github/scripts/${{ startsWith(matrix.part, 'camera') && 'film-provisoire' || 'essai-en-jeu' }}.sh mods/kira-mod/*.jar mods/kira-essai/*.jar ${{ startsWith(matrix.part, 'camera') && 'camera' || matrix.part }}
 
       - name: Publier les images et les journaux
         if: always()

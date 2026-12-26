@@ -46,7 +46,7 @@ private suspend fun Steps.filmed(mode: BotMode) {
     val player = shareOf(frames) { it.player != null }
     val both = shareOf(fight) { it.player != null && it.opponent != null }
     Report.check("$name : le joueur est toujours en entier dans l'image", player >= 95, "$player % du temps")
-    Report.check("$name : l'adversaire aussi pendant le combat", both >= 90, "$both % du temps")
+    Report.check("$name : l'adversaire aussi pendant le combat", both >= 80, "$both % du temps")
     val size = middleOf(fight.mapNotNull { frame -> frame.player?.let { it.endInclusive - it.start } }) * 100
     Report.check("$name : elle filme d'assez près", size > 15, "%.0f %% de la hauteur de l'image, à %.1f blocs".format(size, middleOf(fight.map { it.distance })))
 

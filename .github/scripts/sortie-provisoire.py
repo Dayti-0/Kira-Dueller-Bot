@@ -28,7 +28,7 @@ for path in sorted(glob.glob(os.path.join(folder, "essai", "film-*.csv"))):
     first, last = (float(lines[i].split(",")[0]) / 1000 - start for i in (0, -1))
     subprocess.run([
         "ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", "%.2f" % max(0, first), "-t", "%.2f" % (last - first), "-i", video,
-        "-vf", "crop=1280:720:%d:%d" % (x, y), "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "2500k", "-bufsize", "5000k",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "3500k", "-bufsize", "7000k",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(out, name + ".mp4")
     ])
 for path in sorted(glob.glob(os.path.join(folder, "essai", "film-*.blocks"))):

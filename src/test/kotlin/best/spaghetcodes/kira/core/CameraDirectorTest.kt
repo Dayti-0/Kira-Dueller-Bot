@@ -144,12 +144,28 @@ class CameraDirectorTest {
     }
 
     @Test
-    fun `it starts again behind the player after a teleport`() {
-        val shots = film(10, { Point(if (it < 5) 0.0 else 300.0, 64.0, 0.0) })
-        for (start in listOf(shots.first(), shots.first { it.time >= 5 })) {
-            assertEquals(0.0, start.view.yaw, 0.2)
-            assertTrue((start.view.position - start.player.middle).length < 4)
+    fun `it does not press against a player under a tree`() {
+        // Un tronc, et des feuilles à ras de tête
+        fun isSolid(point: Point): Boolean {
+            val isTrunk = abs(point.x) < 0.5 && abs(point.z) < 0.5
+            val isLeaf = point.y > 2 && abs(point.x) < 2.5 && abs(point.z) < 2.5
+            return point.y < 0 || point.y < 6 && (isTrunk || isLeaf)
         }
-        assertTrue((shots.last().view.position - shots.last().player.middle).length > 5, "Puis elle recule")
+        val shots = film(60, { Point(1.5 * cos(it / 2), 0.0, 1.5 * sin(it / 2)) }, isSolid = ::isSolid).filter { it.time > 2 }
+        val tooClose = shots.share { (it.view.position - it.player.head).length < 2 }
+        assertTrue(tooClose < 0.02, "Collée au joueur %.0f %% du temps".format(tooClose * 100))
+    }
+
+    @Test
+    fun `it starts again behind the player after a teleport`() {
+        // Le jeu fait glisser le joueur jusqu'à sa nouvelle place, pendant un tick
+        for (distance in listOf(6.0, 300.0)) {
+            val shots = film(10, { Point(0.0, 64.0, distance * ((it - 5) * 20).coerceIn(0.0, 1.0)) }, fps = 200)
+            for (start in listOf(shots.first(), shots.first { it.time >= 5.05 })) {
+                assertEquals(0.0, start.view.yaw, 0.2)
+                assertTrue((start.view.position - start.player.middle).length < 4)
+            }
+            assertTrue((shots.last().view.position - shots.last().player.middle).length > 5, "Puis elle recule")
+        }
     }
 }

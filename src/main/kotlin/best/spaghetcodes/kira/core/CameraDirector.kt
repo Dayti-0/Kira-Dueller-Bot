@@ -150,7 +150,7 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     /** Le jeu fait glisser un joueur téléporté jusqu'à sa nouvelle place, en un vingtième de seconde. */
     private fun hasTeleported(player: Actor, seconds: Double): Boolean {
         val move = (player.feet - (lastFeet ?: return true)).length
-        return move > TELEPORT || move > 0.5 + TELEPORT_SPEED * seconds
+        return move > TELEPORT || move > TELEPORT_SPEED * seconds
     }
 
     private fun startBehind(target: Point, angle: Double) {

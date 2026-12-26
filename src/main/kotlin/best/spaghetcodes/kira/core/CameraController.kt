@@ -71,7 +71,10 @@ object CameraController {
     @SubscribeEvent
     fun onCameraSetup(event: EntityViewRenderEvent.CameraSetup) {
         val player = mc.thePlayer
-        if (!isFilming || event.entity !== player) return
+        if (!isFilming || event.entity !== player) {
+            view = null
+            return
+        }
         val moment = event.renderPartialTicks
         val opponent = Bot.match?.opponent?.takeIf { it.isEntityAlive && it.worldObj === player.worldObj }
         val now = ticks + moment
@@ -83,7 +86,7 @@ object CameraController {
         filmedAt = now
         this.view = view
 
-        event.yaw = view.yaw.toFloat() + 180
+        event.yaw = (view.yaw % 360).toFloat() + 180
         event.pitch = view.pitch.toFloat()
         event.roll = 0f
         // Repart de zéro : ni le balancement de la marche, ni les secousses des coups reçus. Le jeu place ensuite tout
