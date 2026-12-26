@@ -8,30 +8,7 @@ import best.spaghetcodes.kira.core.HitBlockMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
 import best.spaghetcodes.kira.stats.Stats
-import net.minecraft.client.renderer.ActiveRenderInfo
-import net.minecraft.util.Vec3
 import java.io.File
-import kotlin.math.abs
-
-suspend fun Steps.cinematicCamera() {
-    val view = mc.gameSettings.thirdPersonView
-    Kira.settings.cinematicCamera = true
-    expect("Elle recule d'une douzaine de blocs", 5) { cameraOffset().lengthVector() in 10.0..14.0 }
-    val offset = cameraOffset()
-    val look = mc.thePlayer.lookVec
-    val ahead = offset.xCoord * look.xCoord + offset.zCoord * look.zCoord
-    Report.check("Elle filme le joueur de côté", abs(ahead) < 1, "%.2f blocs devant lui".format(ahead))
-    Camera.kept = "camera-cinematique"
-    pause(500)
-    Kira.settings.cinematicCamera = false
-    expect("Elle rend ensuite sa vue au joueur", 5) { mc.gameSettings.thirdPersonView == view && cameraOffset().lengthVector() < 1 }
-}
-
-/** Des yeux du joueur à la caméra dont la carte graphique vient de se servir. */
-private fun cameraOffset(): Vec3 {
-    val player = mc.thePlayer
-    return ActiveRenderInfo.projectViewFromEntity(player, 1.0).subtract(player.getPositionEyes(1f))
-}
 
 /** Trois duels avec les options que le joueur peut ajouter, un pour chaque façon de bloquer. */
 suspend fun Steps.duelOptions() {

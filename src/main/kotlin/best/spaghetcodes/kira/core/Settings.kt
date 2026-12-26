@@ -76,6 +76,7 @@ interface Settings {
     var hudDetails: Boolean
     var oldSword: Boolean
     var cinematicCamera: Boolean
+    var cameraDistance: Float
     var interfaceScale: Int
     var interfaceAnimations: Boolean
 
@@ -197,6 +198,7 @@ open class DefaultSettings : Settings {
     override var hudDetails = true
     override var oldSword = true
     override var cinematicCamera = false
+    override var cameraDistance = 1f
     override var interfaceScale = 0
     override var interfaceAnimations = true
 
