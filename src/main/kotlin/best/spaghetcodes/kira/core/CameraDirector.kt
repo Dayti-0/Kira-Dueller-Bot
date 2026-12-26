@@ -100,6 +100,9 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     private val frameTop = tan(Math.toRadians(FIELD_OF_VIEW / 2)) * SAFE_PART
     private val frameSide get() = frameTop * aspect
 
+    /** Hauteur du milieu de cette part, un peu au-dessus de celui de l'image : le bas est pris par la barre d'objets. */
+    private val frameMiddle = tan(Math.toRadians(FIELD_OF_VIEW / 2)) * LIFT
+
     /** Oublie tout : la prochaine image commence dans le dos du joueur, puis la caméra recule. */
     fun restart() {
         lastFeet = null
@@ -131,8 +134,11 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         val atFocus = View(Point(focusX.value, focusY.value, focusZ.value), yaw.value, pitch.value)
         val wanted = distanceFor(player, opponent, atFocus)
         distance.follow(wanted, if (wanted > distance.value) AWAY_SECONDS else CLOSER_SECONDS, dt)
-        return outOfWalls(player, keepInFrame(player, atFocus.moved(0.0, 0.0, -distance.value)), dt)
+        return outOfWalls(player, keepInFrame(player, atFocus.backed(distance.value)), dt)
     }
+
+    /** Recule de [distance] blocs ce qui est au milieu de la part visible. */
+    private fun View.backed(distance: Double) = moved(0.0, -frameMiddle * distance, -distance)
 
     private fun startBehind(target: Point, lookYaw: Double) {
         focusX.set(target.x)
@@ -193,7 +199,7 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         val isNear = opponent != null && gapBetween(player, opponent) < NEAR_FIGHT
 
         fun flaws(yaw: Double, pitch: Double): Double {
-            val camera = View(target + ahead, yaw, pitch).moved(0.0, 0.0, -away).position
+            val camera = View(target + ahead, yaw, pitch).backed(away).position
             val hidden = 3 * (1 - clearShare(player.head + ahead, camera))
             if (opponent == null) return hidden
             val opponentHidden = if (isNear) 1 - clearShare(opponent.head + ahead, camera) else 0.0
@@ -206,7 +212,7 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
             var fewest = Double.MAX_VALUE
             for (pitch in PITCHES) for (step in -9..9) {
                 val yaw = yaw.value + step * 20
-                val flaws = flaws(yaw, pitch) + (pitch - PITCH) / 60 + if (isStuck) 0.0 else abs(step) / 9.0
+                val flaws = flaws(yaw, pitch) + abs(pitch - PITCH) / 60 + if (isStuck) 0.0 else abs(step) / 9.0
                 if (flaws >= fewest) continue
                 fewest = flaws
                 aimYaw = yaw
@@ -245,18 +251,20 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
     private fun keepInFrame(player: Actor, view: View): View {
         val seen = view.see(player.middle)
         val depth = maxOf(seen.z, 1.0)
-        val strain = maxOf(abs(seen.x) / frameSide, abs(seen.y) / frameTop) / depth
+        val x = seen.x / depth / frameSide
+        val y = (seen.y / depth - frameMiddle) / frameTop
+        val strain = maxOf(abs(x), abs(y))
         haste = strain.coerceIn(1.0, EDGE).let { it * it }
         if (strain <= EDGE) return view
-        val x = seen.x.coerceIn(-frameSide * EDGE * depth, frameSide * EDGE * depth)
-        val y = seen.y.coerceIn(-frameTop * EDGE * depth, frameTop * EDGE * depth)
-        val moved = view.moved(seen.x - x, seen.y - y, 0.0)
+        val moved = view.moved(beyondEdge(x) * frameSide * depth, beyondEdge(y) * frameTop * depth, 0.0)
         val move = moved.position - view.position
         focusX.value += move.x
         focusY.value += move.y
         focusZ.value += move.z
         return moved
     }
+
+    private fun beyondEdge(place: Double) = place - place.coerceIn(-EDGE, EDGE)
 
     /**
      * Rapproche la caméra de la tête du joueur s'il y a un mur entre les deux, puis la laisse repartir doucement. Un
@@ -298,12 +306,13 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
 
         private const val SAFE_PART = 0.62
         private const val EDGE = 1.4
+        private const val LIFT = 0.12
 
         // Distances, en blocs
         private const val SOLO_DISTANCE = 5.2
         private const val DUEL_DISTANCE = 6.0
         private const val FARTHEST = 10.0
-        private const val START_DISTANCE = 2.2
+        private const val START_DISTANCE = 3.5
         private const val TOO_CLOSE = 2.0
         private const val REACH = 3.5
         private const val HIGHEST_RISE = 1.5
@@ -315,7 +324,7 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
 
         // Angles, en degrés
         private const val PITCH = 17.0
-        private val PITCHES = listOf(PITCH, 34.0, 55.0)
+        private val PITCHES = listOf(PITCH, 5.0, 34.0, 55.0)
         private const val NARROWEST = 35.0
         private const val ORBIT_SPEED = 7.0
         private const val YAW_SPEED = 45.0

@@ -33,12 +33,14 @@ private suspend fun Steps.filmed(mode: BotMode) {
     FilmProbe.start()
     val duel = duelIn(mode)
     val frames = FilmProbe.stop()
-    FilmProbe.dump(name.lowercase())
-    val fight = frames.filter { it.hasOpponent }
+    FilmProbe.dump(name.lowercase(), checkNotNull(FakeHypixel.duel).rules)
+    val fight = frames.filter { it.isFight }
     if (duel == null || fight.isEmpty()) return
 
     Report.check("$name : aucun viseur à l'écran", FilmProbe.crosshairs == 0, "${FilmProbe.crosshairs} images sur ${frames.size}")
-    Report.check("$name : les pseudos et les particules font face à la caméra", frames.all { it.isFacingCamera })
+    // Le jeu ne dessine aucun joueur sur les deux premières images d'un monde
+    val facing = shareOf(frames) { it.isFacingCamera }
+    Report.check("$name : les pseudos et les particules font face à la caméra", facing >= 98, "$facing % du temps")
     Report.check("$name : elle n'entre pas dans les murs", frames.none { it.isInBlock })
 
     val player = shareOf(frames) { it.player != null }
@@ -49,10 +51,10 @@ private suspend fun Steps.filmed(mode: BotMode) {
     Report.check("$name : elle filme d'assez près", size > 15, "%.0f %% de la hauteur de l'image, à %.1f blocs".format(size, middleOf(fight.map { it.distance })))
 
     val pairs = frames.zipWithNext()
-    val cuts = pairs.count { (a, b) -> a.camera.distanceTo(b.camera) > 2 }
+    val cuts = pairs.count { (a, b) -> a.camera.distanceTo(b.camera) > 2 && a.feet.distanceTo(b.feet) < 2 }
     val turns = pairs.map { (a, b) -> abs(FilmProbe.turn(a.yaw, b.yaw)) / ((b.time - a.time) / 1e9) }.sorted()
     val fastest = turns[turns.size * 95 / 100]
-    Report.check("$name : elle bouge en douceur", cuts <= 4 && fastest < 60, "$cuts sauts, et moins de %.0f degrés par seconde".format(fastest))
+    Report.check("$name : elle bouge en douceur", cuts <= 2 && fastest < 60, "$cuts changements de plan, et moins de %.0f degrés par seconde".format(fastest))
 }
 
 private fun shareOf(frames: List<FilmProbe.Frame>, condition: (FilmProbe.Frame) -> Boolean) = frames.count(condition) * 100 / frames.size

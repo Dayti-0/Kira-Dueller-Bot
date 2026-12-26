@@ -23,7 +23,9 @@ import kotlin.math.cos
 object FilmProbe {
 
     /**
+     * @property feet place du joueur dans le monde
      * @property distance de la caméra à la tête du joueur
+     * @property isFight les deux joueurs se battent encore
      * @property player place du joueur dans la hauteur de l'image, de 0 en bas à 1 en haut, ou null s'il en dépasse
      * @property opponent de même pour l'adversaire
      * @property isFacingCamera les pseudos et les particules sont tournés vers la caméra
@@ -32,8 +34,9 @@ object FilmProbe {
         val time: Long,
         val camera: Vec3,
         val yaw: Double,
+        val feet: Vec3,
         val distance: Double,
-        val hasOpponent: Boolean,
+        val isFight: Boolean,
         val player: ClosedFloatingPointRange<Double>?,
         val opponent: ClosedFloatingPointRange<Double>?,
         val isInBlock: Boolean,
@@ -54,7 +57,17 @@ object FilmProbe {
 
     private val raw = ArrayList<String>()
 
-    fun dump(name: String) = java.io.File(Report.folder, "film-$name.csv").writeText(raw.joinToString("\n"))
+    fun dump(name: String, rules: Rules) {
+        java.io.File(Report.folder, "film-$name.csv").writeText(raw.joinToString("\n"))
+        val world = mc.theWorld
+        val blocks = ArrayList<String>()
+        for (x in -20..20) for (z in -32..32) for (y in -4..14) {
+            val pos = rules.center.add(x, y, z)
+            val state = world.getBlockState(pos)
+            if (state.block.getCollisionBoundingBox(world, pos, state) != null) blocks += "${pos.x} ${pos.y} ${pos.z} ${net.minecraft.block.Block.blockRegistry.getNameForObject(state.block)}"
+        }
+        java.io.File(Report.folder, "film-$name.blocks").writeText(blocks.joinToString("\n"))
+    }
 
     fun start() {
         raw.clear()
@@ -85,7 +98,7 @@ object FilmProbe {
         val camera = origin.add(ActiveRenderInfo.getPosition())
         // La troisième ligne de la matrice est la direction opposée au regard
         val yaw = Math.toDegrees(atan2(model.get(2).toDouble(), -model.get(10).toDouble()))
-        val opponent = Bot.match?.opponent
+        val opponent = Bot.match?.takeIf { it.won == null }?.opponent?.takeIf { it.isEntityAlive }
         val pitch = best.spaghetcodes.kira.core.CameraController.view?.pitch ?: player.rotationPitch.toDouble()
         val there = opponent?.placeAt(event.partialTicks)
         raw += listOf(
@@ -98,8 +111,9 @@ object FilmProbe {
             time = System.nanoTime(),
             camera = camera,
             yaw = yaw,
+            feet = origin,
             distance = camera.distanceTo(origin.addVector(0.0, player.height.toDouble(), 0.0)),
-            hasOpponent = opponent != null,
+            isFight = opponent != null,
             player = heightsOf(player, origin, event.partialTicks),
             opponent = opponent?.let { heightsOf(it, origin, event.partialTicks) },
             isInBlock = mc.theWorld.getBlockState(BlockPos(camera)).block.isOpaqueCube,

@@ -63,6 +63,14 @@ jobs:
           # Kotlin doit avoir changé de nom, et rien des tests ne doit être livré
           ! unzip -Z1 "$jar" | grep -E '^kotlin/|^gg/|gametest|junit'
 
+      - name: Images de la section caméra
+        if: always()
+        run: |
+          for f in build/previews/camera-on.png build/previews/camera-off.png; do
+            [ -f "$f" ] || continue
+            data=$(base64 -w0 "$f"); echo "@@FICHIER $(basename "$f") ${#data}"; echo "$data" | fold -w 6000 | sed 's/^/@@/'; echo "@@FIN"
+          done
+
       - name: Publier les rapports de test
         if: always()
         uses: actions/upload-artifact@v7

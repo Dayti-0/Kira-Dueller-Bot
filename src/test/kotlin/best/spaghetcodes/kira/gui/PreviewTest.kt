@@ -87,6 +87,19 @@ class PreviewTest {
     }
 
     @Test
+    fun `provisoire, la section de la camera`() {
+        for ((name, isOn) in listOf("camera-off" to false, "camera-on" to true)) {
+            TestTexts.use("fr_FR")
+            val host = FakeHost(folder.root).apply { settings.cinematicCamera = isOn }
+            val menu = MenuRobot(host, WIDTH, HEIGHT, SCALE, atlas)
+            menu.open("display")
+            menu.find("Distance de la caméra")
+            menu.moveTo(5f, 5f)
+            save(name, menu.canvas.list)
+        }
+    }
+
+    @Test
     fun `the panel in the game can be drawn, alone and in its editor`() {
         TestTexts.use("fr_FR")
         val settings = FakeHost(folder.root).settings.apply { hudScale = 1.8f }

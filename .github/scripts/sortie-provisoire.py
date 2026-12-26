@@ -31,6 +31,9 @@ for path in sorted(glob.glob(os.path.join(folder, "essai", "film-*.csv"))):
         "-vf", "crop=1280:720:%d:%d" % (x, y), "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "2500k", "-bufsize", "5000k",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(out, name + ".mp4")
     ])
+for path in sorted(glob.glob(os.path.join(folder, "essai", "film-*.blocks"))):
+    with gzip.open(os.path.join(out, os.path.basename(path) + ".gz"), "wt") as f:
+        f.write(open(path).read())
 for path in sorted(glob.glob(os.path.join(folder, "essai", "*.png"))):
     name = os.path.basename(path)[:-4]
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", path, "-q:v", "4", os.path.join(out, name + ".jpg")])

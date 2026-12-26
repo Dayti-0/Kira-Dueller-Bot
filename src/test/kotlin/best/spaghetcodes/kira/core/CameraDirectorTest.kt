@@ -148,8 +148,8 @@ class CameraDirectorTest {
         val shots = film(10, { Point(if (it < 5) 0.0 else 300.0, 64.0, 0.0) })
         for (start in listOf(shots.first(), shots.first { it.time >= 5 })) {
             assertEquals(0.0, start.view.yaw, 0.2)
-            assertTrue((start.view.position - start.player.middle).length < 3)
+            assertTrue((start.view.position - start.player.middle).length < 4)
         }
-        assertTrue((shots.last().view.position - shots.last().player.middle).length > 4, "Puis elle recule")
+        assertTrue((shots.last().view.position - shots.last().player.middle).length > 5, "Puis elle recule")
     }
 }

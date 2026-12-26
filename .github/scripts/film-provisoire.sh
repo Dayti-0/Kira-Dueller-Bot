@@ -13,6 +13,9 @@ cp "$1" "$2" "$folder/mods/"
 # L'adversaire, lui, ne bouge que si le monde est chargé 32 blocs autour de lui : il faut voir assez loin
 cat > "$folder/options.txt" <<'OPTIONS'
 lang:fr_FR
+guiScale:2
+showInventoryAchievementHint:false
+chatHeightUnfocused:0.2
 renderDistance:8
 fancyGraphics:true
 renderClouds:true
