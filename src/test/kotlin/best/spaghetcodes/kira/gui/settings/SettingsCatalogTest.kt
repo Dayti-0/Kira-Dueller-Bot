@@ -97,7 +97,7 @@ class SettingsCatalogTest {
         SettingsCatalog.fit(settings)
         assertEquals(15, settings.rqNoGame)
         assertEquals(25, settings.maxCPS)
-        assertEquals(0.6f, settings.hudScale)
+        assertEquals(0.5f, settings.hudScale)
         assertEquals(63, settings.maxDistanceLook)
     }
 

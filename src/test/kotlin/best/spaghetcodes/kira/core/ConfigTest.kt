@@ -1,10 +1,13 @@
 package best.spaghetcodes.kira.core
 
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.gui.hud.HudPanel
+import best.spaghetcodes.kira.gui.settings.SettingsCatalog
 import best.spaghetcodes.kira.utils.Background
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -101,6 +104,7 @@ class ConfigTest {
         load().apply {
             mode = BotMode.BOXING
             hudX = 0.25f
+            hudScale = 1.3f
             ggMessage = "« bien joué » à \"tous\""
             rotation = listOf(BotMode.BOW, BotMode.SUMO)
             interfaceScale = -1
@@ -111,9 +115,30 @@ class ConfigTest {
         val config = load()
         assertEquals(BotMode.BOXING, config.mode)
         assertEquals(0.25f, config.hudX)
+        assertEquals(1.3f, config.hudScale, 0.001f)
         assertEquals("« bien joué » à \"tous\"", config.ggMessage)
         assertEquals(listOf(BotMode.SUMO, BotMode.BOW), config.rotation)
         assertEquals(-1, config.interfaceScale)
+    }
+
+    @Test
+    fun `the display keeps the size it had when 120 percent was not yet called 100`() {
+        for ((saved, percent) in listOf(0.6f to 50, 1.1f to 92, 1.2f to 100, 1.5f to 125, 2f to 167)) {
+            file.writeText("[display]\n\toverlay_scale = $saved\n")
+            // Au premier lancement, puis au suivant
+            repeat(2) {
+                val config = load().also(SettingsCatalog::fit)
+                assertEquals(percent, (config.hudScale * 100).roundToInt())
+                assertEquals(saved, HudPanel.scale(854, 480, config), 0.001f)
+            }
+        }
+    }
+
+    @Test
+    fun `a display whose size was never chosen takes the new one`() {
+        file.writeText("[display]\n\toverlay_scale = 1.0\n")
+        repeat(2) { assertEquals(1f, load().hudScale) }
+        assertEquals(HudPanel.NORMAL_SCALE, HudPanel.scale(854, 480, load()))
     }
 
     @Test

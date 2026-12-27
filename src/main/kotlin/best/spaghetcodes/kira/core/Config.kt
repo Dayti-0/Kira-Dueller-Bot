@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.core
 
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.gui.hud.HudPanel
 import best.spaghetcodes.kira.utils.Background
 import best.spaghetcodes.kira.utils.SafeFiles
 import java.io.File
@@ -88,7 +89,15 @@ class Config(private val file: File) : Settings {
     override var showStatsOverlay by saved(GENERAL, "show_stats_overlay", defaults.showStatsOverlay)
     override var hudX by saved(DISPLAY, "overlay_x", defaults.hudX)
     override var hudY by saved(DISPLAY, "overlay_y", defaults.hudY)
-    override var hudScale by saved(DISPLAY, "overlay_scale", defaults.hudScale)
+
+    /** Le fichier garde l'échelle réelle du panneau : 1.2 y vaut 100 %. */
+    private var overlayScale by saved(DISPLAY, "overlay_scale", defaults.hudScale * HudPanel.NORMAL_SCALE)
+    override var hudScale = overlayScale / HudPanel.NORMAL_SCALE
+        set(value) {
+            field = value
+            overlayScale = value * HudPanel.NORMAL_SCALE
+        }
+
     override var hudDetails by saved(DISPLAY, "overlay_details", defaults.hudDetails)
     override var oldSword by saved(DISPLAY, "old_sword", defaults.oldSword)
     override var cinematicCamera by saved(GENERAL, "mode_camera", defaults.cinematicCamera)
@@ -103,6 +112,8 @@ class Config(private val file: File) : Settings {
     init {
         // Dans la version 1, le mode choisi pouvait ne pas faire partie de la rotation
         if (mode !in playedModes) mode = playedModes.first()
+        // 1 était la valeur d'origine, écrite même sans avoir été choisie : elle laisse place à la nouvelle
+        if (overlayScale == 1f) hudScale = defaults.hudScale
         save()
     }
 

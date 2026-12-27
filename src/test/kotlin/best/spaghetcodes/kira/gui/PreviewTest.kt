@@ -89,7 +89,7 @@ class PreviewTest {
     @Test
     fun `the panel in the game can be drawn, alone and in its editor`() {
         TestTexts.use("fr_FR")
-        val settings = FakeHost(folder.root).settings.apply { hudScale = 1.8f }
+        val settings = FakeHost(folder.root).settings.apply { hudScale = 1.5f }
         val scale = HudPanel.scale(WIDTH, HEIGHT, settings)
         val panel = Canvas(atlas)
         fun drawPanel() {

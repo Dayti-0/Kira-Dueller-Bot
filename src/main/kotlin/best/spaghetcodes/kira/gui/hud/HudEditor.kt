@@ -94,7 +94,7 @@ class HudEditor(private val ui: Ui, private val settings: Settings, private val 
 
     private companion object {
         const val SNAP_DISTANCE = 8f
-        const val MIN_SCALE = 0.6f
+        const val MIN_SCALE = 0.5f
         const val MAX_SCALE = 2f
     }
 }
