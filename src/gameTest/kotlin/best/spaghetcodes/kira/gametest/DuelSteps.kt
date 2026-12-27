@@ -188,6 +188,8 @@ private fun acceleration(paces: List<Int>) {
 suspend fun Steps.startBot(mode: BotMode) {
     GameMenuHost.chooseMode(mode)
     if (Bot.isRunning) return
+    // L'écran « Chargement du terrain », en arrivant au lobby, avalerait la touche
+    expect("Rien ne cache le jeu", 5) { mc.currentScreen == null }
     RealInput.press("semicolon")
     expect("La touche « ; » met le bot en marche", 5) { Bot.isRunning }
 }
