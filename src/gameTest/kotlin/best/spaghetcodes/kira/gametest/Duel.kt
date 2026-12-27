@@ -46,6 +46,7 @@ class Duel(
     /** Une flèche tirée sur le joueur. */
     class ArrowFaced(val arrow: EntityArrow, val distance: Double) {
         @Volatile var isHit = false
+        @Volatile var isParried = false
         val isOver: Boolean
             get() = isHit || arrow.isDead || arrow.ticksExisted > 40
     }
@@ -123,7 +124,7 @@ class Duel(
     @Volatile var longestStop = 0
         private set
 
-    /** Ticks passés tout près d'un adversaire tourné vers le joueur, et ceux où le joueur regardait ailleurs. */
+    /** Ticks passés presque à portée d'un adversaire tourné vers le joueur, et ceux où le joueur regardait ailleurs. */
     @Volatile var facedTicks = 0
         private set
     @Volatile var lookAwayTicks = 0
@@ -319,7 +320,7 @@ class Duel(
             stopTicks = 0
         }
         longestStop = maxOf(longestStop, ++stopTicks)
-        if (distance <= 8 && angleBetween(rival, player) < 45) {
+        if (distance <= 4.5 && angleBetween(rival, player) < 45) {
             facedTicks++
             if (angleBetween(player, rival) > 45) lookAwayTicks++
         }
@@ -399,7 +400,10 @@ class Duel(
         }
         if (event.source.entity is EntityPlayer) count(victim, event.source.sourceOfDamage)
         val arrow = event.source.sourceOfDamage
-        if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.isHit = true
+        if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.let {
+            it.isHit = true
+            it.isParried = player.isBlocking
+        }
         if (rules.isHarmless || scene != null) event.ammount = 0f
         // Un seul coup suffit : presque mort, il tiendrait l'adversaire à distance avec sa canne
         if (isRigged) event.ammount *= if (victim === player) 20f else 0.1f

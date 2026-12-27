@@ -15,13 +15,9 @@ class ClassicV2(match: Match, values: ParamValues) : RodBowFighter(match, values
     private val noJumpDist = values["antiJumpZoneDist"].toFloat()
     private val firstJumpDelayMs = values["startupJumpDelayMs"].toInt()
     private val jumpPauseMs = values["continuousJumpMinIntervalMs"].toLong()
-    private val parryCloseCancelDist = values["parryCloseCancelDist"].toFloat()
-    private val parryDelayMs = values["allowParryDelayMs"].toLong()
-    private val readsDrawnBow = values["bowDrawParryEnabled"] > 0
 
     private var readyTicks = 0
     private var isStarted = false
-    private var bowUsed = false
 
     // Sauts
     private var isJumping = false
@@ -116,23 +112,14 @@ class ClassicV2(match: Match, values: ParamValues) : RodBowFighter(match, values
         closingJumpAt = now()
     }
 
-    override fun canHop(): Boolean = now() - jumpedAt >= jumpPauseMs
-
-    override fun onHop() {
-        jumpedAt = now()
-    }
+    private fun canHop(): Boolean = now() - jumpedAt >= jumpPauseMs
 
     private fun hop(holdMs: IntRange) {
         Movement.singleJump(RandomUtils.randomIntInRange(holdMs))
         jumpedAt = now()
     }
 
-    override fun shouldParry(distance: Float): Boolean =
-        bowUsed && now() >= fightStartedAt + parryDelayMs &&
-            (distance >= parryCloseCancelDist || (readsDrawnBow && opponentWatch.isDrawingBow))
-
     override fun onBowDrawn() {
-        bowUsed = true
         isJumping = false
         Movement.releaseJump()
     }

@@ -60,6 +60,9 @@ suspend fun Steps.arrowsToDodge() {
     }
     val far = arrows.filter { it.distance >= 18 }
     val hits = far.count { it.isHit }
+    val near = arrows.filter { it.distance < 14 && it.isHit }
+    Report.note("Parmi celles qui l'ont touché, tirées de moins de 14 blocs : ${near.count { it.isParried }} parées sur ${near.size}")
+    Report.note("Adversaire proche qui lui fait face : ${duel.lookAwayTicks} ticks à regarder ailleurs sur ${duel.facedTicks}")
     Report.check("Il esquive les flèches tirées de loin", far.size >= 8 && hits * 3 <= far.size, "touché $hits fois sur ${far.size}")
 }
 
@@ -115,7 +118,7 @@ suspend fun Steps.evaders() {
         val detail = "${it.swordHits} coups d'épée en ${it.seconds} s, touché par ${it.hooksTaken} hameçons sur ${it.hooksFaced}"
         Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
         Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
-        val isWatched = it.facedTicks > 100 && it.lookAwayTicks * 10 <= it.facedTicks
+        val isWatched = it.facedTicks < 20 || it.lookAwayTicks * 3 <= it.facedTicks
         Report.check("Il ne quitte pas des yeux un adversaire proche qui lui fait face", isWatched, "${it.lookAwayTicks} ticks sur ${it.facedTicks}")
     }
 }

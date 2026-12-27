@@ -22,13 +22,6 @@ class ClassicParams(v: ParamValues) {
     val earlyReserve by v.int
     val midReserve by v.int
 
-    // Parade à l'épée
-    val parryCloseCancelDist by v.float
-    val parryCooldownMs by v.int
-    val parryHold = v.ints("parryHoldMinMs", "parryHoldMaxMs")
-    val parryJumpCd by v.int
-    val allowParryDelayMs by v.int
-
     companion object {
 
         val CLASSIC = paramSpace("classic_tuner.json") {
@@ -53,24 +46,16 @@ class ClassicParams(v: ParamValues) {
             param("rodMidInstantMin", 4.5, 6.5, 0.05, 5.5)
             param("rodMidInstantMax", 6, 8, 0.05, 7)
             param("farThreshold", 9, 13, 0.1, 11)
-            param("parryMinDist", 9, 15, 0.2, 12)
-            param("parryCloseCancelDist", 10, 16, 0.2, 12)
-            param("parryCooldownMs", 700, 1100, 10, 900)
-            param("parryHoldMinMs", 520, 760, 10, 650)
-            param("parryHoldMaxMs", 780, 1100, 10, 980)
-            param("parryJumpCd", 400, 800, 10, 580)
 
             fixed("openVolleyMax", 2)
             fixed("earlyReserve", 3)
             fixed("midReserve", 2)
             fixedRodTimings()
-            fixed("allowParryDelayMs", 2800)
         }
 
         val CLASSIC_V2 = paramSpace("classicv2_tuner.json") {
             param("bowCancelCloseDist", 6, 8, 0.1, 6.8)
             param("bowMinUseDist", 7, 10, 0.1, 8.9)
-            param("bowDrawParryEnabled", 0, 1, 1, 1)
             param("openSpacingMin", 650, 850, 10, 750)
             param("openSpacingMax", 850, 920, 10, 900)
             param("openShotMinDist", 9.5, 11, 0.1, 10.1)
@@ -101,12 +86,6 @@ class ClassicParams(v: ParamValues) {
             param("rodAntiSpamMidActiveMax", 400, 640, 10, 430)
             param("rodAntiSpamFarActiveMin", 320, 520, 10, 400)
             param("rodAntiSpamFarActiveMax", 420, 700, 10, 560)
-            param("parryCloseCancelDist", 11, 19, 0.2, 15)
-            param("parryCooldownMs", 600, 1200, 10, 900)
-            param("parryHoldMinMs", 520, 820, 10, 650)
-            param("parryHoldMaxMs", 820, 1200, 10, 980)
-            param("parryJumpCd", 400, 800, 10, 580)
-            param("allowParryDelayMs", 2000, 3600, 50, 2800)
             param("antiJumpZoneDist", 8, 8.4, 0.05, 8.15)
             param("startupJumpDelayMs", 255, 270, 5, 260)
             param("continuousJumpMinIntervalMs", 180, 210, 5, 190)

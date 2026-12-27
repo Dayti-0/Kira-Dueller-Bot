@@ -18,7 +18,10 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
 
     private val opponentLife = OpponentLife()
     private val recovery = Recovery()
-    private var isHolding = false
+
+    /** Le bot se tient à l'écart en ce moment. */
+    var isHolding = false
+        private set
     private var side = Side.random()
 
     /** À appeler à chaque passage. Vrai si la stratégie ne doit rien faire d'autre. */

@@ -2,7 +2,7 @@ package best.spaghetcodes.kira.bot.bots
 
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Strategy
-import best.spaghetcodes.kira.bot.features.ArrowDodge
+import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
@@ -27,7 +27,7 @@ import net.minecraft.entity.player.EntityPlayer
  * ne les pare à l'épée que s'il n'a ni le temps ni la place de les éviter.
  *
  * [Classic] et [ClassicV2] partagent tout le combat et ne diffèrent que par leurs réglages, leur
- * début de partie, leurs sauts et le moment de parer.
+ * début de partie et leurs sauts.
  */
 abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -35,14 +35,14 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     private val rodParams = RodParams(values)
     protected val opponentWatch = OpponentWatch(values)
     protected val bow = BowShooter()
-    protected val parry = SwordParry(params.parryHold, params.parryCooldownMs, params.parryJumpCd)
+    protected val parry = SwordParry()
     private val rod = RodTactics(rodParams, opponentWatch, bow)
-    private val arrowDodge = ArrowDodge(bow)
+    private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
     private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Début réel du combat, une fois le joueur en état de bouger. */
-    protected var fightStartedAt = 0L
+    private var fightStartedAt = 0L
 
     protected var hurtAt = 0L
         private set
@@ -63,8 +63,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected abstract fun updateJump(player: EntityPlayer, distance: Float)
 
     protected abstract fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float)
-
-    protected abstract fun shouldParry(distance: Float): Boolean
 
     /** Vrai si l'adversaire bande ou va sans doute bander son arc. */
     protected open val isBowThreat: Boolean
@@ -99,7 +97,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
-        if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
@@ -109,7 +107,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         Movement.startForward()
         if (distance < 1.5f && !isBusy() && !Inventory.isHolding("sword")) Inventory.select("sword")
         if (bow.isDrawing && distance < params.bowCancelCloseDist) bow.cancel()
-        updateParry(player, distance)
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
         // La canne repousserait un peu plus celui qui refuse déjà le contact
@@ -120,24 +117,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
     protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy
-
-    // --- Parade
-
-    private fun updateParry(player: EntityPlayer, distance: Float) {
-        when {
-            parry.isActive -> if (
-                distance >= params.parryCloseCancelDist && player.onGround && now() - hurtAt > 260 && canHop()
-            ) {
-                if (parry.hop()) onHop()
-            }
-            arrowDodge.isCornered && isBowThreat && shouldParry(distance) && !isBusy() && parry.isReady &&
-                Inventory.isHolding("sword") && WorldUtils.isPathClear(player, distance) -> parry.start()
-        }
-    }
-
-    protected open fun canHop(): Boolean = true
-
-    protected open fun onHop() {}
 
     // --- Arc
 
@@ -163,7 +142,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
             shoot { openVolleyShots++; openShotAt = now() }
             return true
         }
-        val isReply = isBowThreat && distance >= 12f && now - reactiveShotAt >= params.reactiveCdMs &&
+        val isReply = isBowThreat && distance >= REPLY_DISTANCE && now - reactiveShotAt >= params.reactiveCdMs &&
             WorldUtils.isPathClear(player, distance)
         if (isReply) {
             shoot { reactiveShotAt = now() }
@@ -183,10 +162,14 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     private fun strafe(player: EntityPlayer, distance: Float, turnsAway: Boolean) {
         when {
-            parry.isActive -> Strafe.towards(parry.side)
             turnsAway -> Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
             distance < Strafe.MIN_DISTANCE -> Strafe.stop()
             else -> Strafe.wander()
         }
+    }
+
+    private companion object {
+        /** De plus près, sa flèche arrive avant que le bot ait fini de bander son arc : autant l'esquiver. */
+        const val REPLY_DISTANCE = 18f
     }
 }

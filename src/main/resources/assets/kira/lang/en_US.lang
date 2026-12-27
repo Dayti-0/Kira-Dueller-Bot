@@ -358,7 +358,6 @@ kira.param.reactiveCdMs=Time between two shots in reply (ms)
 kira.param.reserveTightMs=Start of the fight when arrows are saved (ms)
 kira.param.earlyReserve=Arrows kept at the start of the fight
 kira.param.midReserve=Arrows kept afterwards
-kira.param.bowDrawParryEnabled=Parry when the opponent draws the bow (0 or 1)
 
 kira.param.stillFrameThreshold=Speed of a motionless opponent (blocks per tick)
 kira.param.stillFramesNeeded=Time to consider them motionless (ticks)
@@ -378,13 +377,6 @@ kira.param.rodAntiSpamMidPassive=Rod pause at mid range, passive (ms)
 kira.param.rodAntiSpamFarPassive=Rod pause from afar, passive (ms)
 kira.param.rodAntiSpamMidActive=Rod pause at mid range, aggressive (ms)
 kira.param.rodAntiSpamFarActive=Rod pause from afar, aggressive (ms)
-
-kira.param.parryMinDist=Distance to parry arrows (blocks)
-kira.param.parryCloseCancelDist=Distance to stop parrying (blocks)
-kira.param.parryCooldownMs=Time between two parries (ms)
-kira.param.parryHold=Duration of a parry (ms)
-kira.param.parryJumpCd=Time between two jumps while parrying (ms)
-kira.param.allowParryDelayMs=Start of the fight without parrying (ms)
 
 kira.param.antiJumpZoneDist=Distance to stop jumping (blocks)
 kira.param.startupJumpDelayMs=Wait before the first jump (ms)

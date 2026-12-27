@@ -358,7 +358,6 @@ kira.param.reactiveCdMs=Temps entre deux tirs en réponse (ms)
 kira.param.reserveTightMs=Début de combat où économiser les flèches (ms)
 kira.param.earlyReserve=Flèches gardées en début de combat
 kira.param.midReserve=Flèches gardées ensuite
-kira.param.bowDrawParryEnabled=Parer quand l'adversaire bande l'arc (0 ou 1)
 
 kira.param.stillFrameThreshold=Vitesse d'un adversaire immobile (blocs par tick)
 kira.param.stillFramesNeeded=Temps pour le croire immobile (ticks)
@@ -378,13 +377,6 @@ kira.param.rodAntiSpamMidPassive=Pause de canne à mi-distance, passif (ms)
 kira.param.rodAntiSpamFarPassive=Pause de canne de loin, passif (ms)
 kira.param.rodAntiSpamMidActive=Pause de canne à mi-distance, agressif (ms)
 kira.param.rodAntiSpamFarActive=Pause de canne de loin, agressif (ms)
-
-kira.param.parryMinDist=Distance pour parer les flèches (blocs)
-kira.param.parryCloseCancelDist=Distance pour cesser de parer (blocs)
-kira.param.parryCooldownMs=Temps entre deux parades (ms)
-kira.param.parryHold=Durée d'une parade (ms)
-kira.param.parryJumpCd=Temps entre deux sauts en parant (ms)
-kira.param.allowParryDelayMs=Début du combat sans parade (ms)
 
 kira.param.antiJumpZoneDist=Distance où ne plus sauter (blocs)
 kira.param.startupJumpDelayMs=Attente avant le premier saut (ms)
