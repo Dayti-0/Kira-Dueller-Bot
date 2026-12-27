@@ -38,14 +38,18 @@ object WorldUtils {
         !player.onGround && FEET_OFFSETS.none { (x, z) -> !isVoid(player.posX + x, player.posY, player.posZ + z) }
 
     /** Vrai s'il y a la place de sauter sur [distance] blocs dans cette direction : ni mur, ni vide. */
-    fun hasRoom(player: EntityPlayer, direction: Vec3, distance: Int): Boolean {
+    fun hasRoom(player: EntityPlayer, direction: Vec3, distance: Int): Boolean = roomTowards(player, direction, distance) >= distance
+
+    /** Blocs que le joueur peut faire en sautant dans cette direction avant un mur ou le vide, [max] au plus. */
+    fun roomTowards(player: EntityPlayer, direction: Vec3, max: Int): Double {
         val body = player.entityBoundingBox
         val aboveStep = AxisAlignedBB(body.minX, body.minY + 1.0, body.minZ, body.maxX, body.maxY, body.maxZ)
         // Tous les demi-blocs, à peu près la largeur du joueur
-        return (1..distance * 2).all {
+        val blocked = (1..max * 2).firstOrNull {
             val ahead = aboveStep.offset(direction.xCoord * it / 2, 0.0, direction.zCoord * it / 2)
-            mc.theWorld.getCollidingBoundingBoxes(player, ahead).isEmpty() && !isVoidTowards(player, direction, it / 2f)
+            mc.theWorld.getCollidingBoundingBoxes(player, ahead).isNotEmpty() || isVoidTowards(player, direction, it / 2f)
         }
+        return if (blocked == null) max.toDouble() else (blocked - 1) / 2.0
     }
 
     /** Vrai si rien n'arrête une flèche entre ces deux points. Elle traverse l'herbe et les fleurs. */
