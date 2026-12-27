@@ -26,6 +26,23 @@ class SettingsTest {
     }
 
     @Test
+    fun `several modes make a rotation, and choosing another one ends it`() {
+        assertEquals(listOf(BotMode.CLASSIC), settings.playedModes)
+        settings.playedModes = listOf(BotMode.CLASSIC, BotMode.OP)
+        assertEquals(true to "Classic,OP", settings.enableModeRotation to settings.rotationModes)
+
+        settings.choose(BotMode.OP)
+        assertEquals(BotMode.OP, settings.mode)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.OP), settings.playedModes)
+
+        settings.choose(BotMode.SUMO)
+        assertEquals(BotMode.SUMO, settings.mode)
+        assertEquals(listOf(BotMode.SUMO), settings.playedModes)
+        // Les modes cochés avant restent dans la page « Automatisation »
+        assertEquals(false to "Classic,OP", settings.enableModeRotation to settings.rotationModes)
+    }
+
+    @Test
     fun `minimum and maximum can be swapped without any harm`() {
         settings.minCPS = 14
         settings.maxCPS = 10

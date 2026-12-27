@@ -57,8 +57,7 @@ object KiraCommand : CommandBase() {
             Chat.warn("kira.msg.modes", BotMode.values().joinToString(", ") { it.displayName }, always = true)
             return
         }
-        Kira.changeMode(mode)
-        Bot.onModeChosen()
+        Bot.chooseMode(mode)
         Chat.info("kira.msg.mode", mode.displayName, always = true)
     }
 

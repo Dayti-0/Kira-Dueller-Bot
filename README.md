@@ -35,7 +35,8 @@ Quel que soit le mode, il esquive les flèches tirées de loin, évite le feu au
 
 Entre deux combats, il peut aussi :
 
-- **enchaîner les parties**, changer de mode au bout de quelques duels, et se reconnecter si le serveur redémarre ;
+- **enchaîner les parties**, et se reconnecter si le serveur redémarre ;
+- **changer de mode** entre ceux que vous cochez à l'accueil, en restant plus longtemps là où il débute ou perd ;
 - **s'arrêter tout seul** après un nombre de parties, un temps de jeu ou 15 défaites de suite ;
 - **apprendre** : à chaque partie il essaie des réglages proches de ceux d'origine, et revient plus souvent à ceux qui gagnent ;
 - **compter les résultats**, y compris ceux de vos propres duels si vous le demandez.
@@ -67,7 +68,7 @@ Depuis la version 2.0, aucun autre mod n'est nécessaire.
 
 Les deux touches se changent dans les commandes de Minecraft, catégorie « ! Kira Dueller ».
 
-Connectez-vous à Hypixel, choisissez un mode, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
+Connectez-vous à Hypixel, choisissez un mode ou cochez-en plusieurs, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
 
 ## Le menu
 

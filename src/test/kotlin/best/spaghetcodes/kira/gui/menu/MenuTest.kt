@@ -45,6 +45,51 @@ class MenuTest {
         assertEquals(BotMode.SUMO, settings.mode)
     }
 
+    /** Clique sur le rond, en haut à droite de la tuile de [mode]. */
+    private fun tick(mode: BotMode) {
+        val step = menu.find("OP").x - menu.find("ClassicV2").x
+        val name = menu.find(mode.displayName)
+        menu.click(name.x + step - 79f, name.centerY - 7f)
+    }
+
+    @Test
+    fun `several modes can be ticked, and a click on another tile plays it alone`() {
+        tick(BotMode.OP)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.OP), settings.playedModes)
+        assertEquals(BotMode.CLASSIC, settings.mode)
+        assertEquals(1, settings.saves)
+
+        menu.click("OP")
+        assertEquals(BotMode.OP, settings.mode)
+        assertEquals(2, settings.playedModes.size)
+
+        menu.click("Sumo")
+        assertEquals(BotMode.SUMO, settings.mode)
+        assertEquals(listOf(BotMode.SUMO), settings.playedModes)
+    }
+
+    @Test
+    fun `the bot leaves a mode that is no longer ticked, and keeps at least one`() {
+        tick(BotMode.OP)
+        tick(BotMode.CLASSIC)
+        assertEquals(BotMode.OP, settings.mode)
+        repeat(2) {
+            assertEquals(listOf(BotMode.OP), settings.playedModes)
+            tick(BotMode.OP)
+        }
+    }
+
+    @Test
+    fun `the home page tells how to play several modes, then leads to the rotation`() {
+        assertTrue(tr("kira.home.tickHint") in menu.screen)
+        tick(BotMode.OP)
+        assertFalse(tr("kira.home.tickHint") in menu.screen)
+        settings.smartRotation = false
+        menu.frame()
+        menu.click(tr("kira.home.fixedRotation"))
+        assertEquals("automation", menu.window.page.id)
+    }
+
     @Test
     fun `the sidebar opens every page`() {
         for (page in menu.window.pages) {
@@ -119,6 +164,7 @@ class MenuTest {
     fun `a setting can go back to its original value`() {
         settings.sendAutoGG = false
         menu.open("automation")
+        menu.find(tr("kira.setting.sendAutoGG.info"))
         val row = menu.find(tr("kira.setting.sendAutoGG"))
         val right = menu.canvas.width - 30f - 24f - 18f
         menu.click(right - 36f - 19f, row.centerY + 9f)

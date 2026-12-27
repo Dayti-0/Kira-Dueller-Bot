@@ -21,7 +21,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Affichage en jeu.** Il se déplace à la souris, change de taille et peut n'afficher que l'essentiel.
 - **Caméra cinématique.** Entièrement refaite. Elle garde les deux joueurs dans l'image, de plus près, tourne lentement autour d'eux et évite les murs. Quand l'adversaire est loin, elle filme par-dessus l'épaule du bot. Le viseur disparaît, et le joueur retrouve sa vue dès que le bot s'arrête. Sa distance se règle.
 - **Commande `/kira`.** Elle sait aussi démarrer ou arrêter le bot, choisir un mode et donner les résultats.
-- **Rotation.** Autant de modes que voulu, dans l'ordre choisi, au lieu de trois.
+- **Plusieurs modes à la fois.** Cochez ceux que vous voulez sur la page d'accueil, le bot en change tout seul. Il reste plus longtemps là où il débute ou perd, et moins là où il gagne déjà. Il change aussi après trois défaites de suite, et attend dix minutes avant de revenir dans un mode sans adversaire. Un ordre fixe reste possible, avec autant de modes que voulu au lieu de trois.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
 - **Prédiction.** Tous les réglages de ce mode du « Hit & Block » sont maintenant dans le menu.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
@@ -56,6 +56,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Le bot ne se reconnectait pas quand le serveur coupait la connexion sans donner de raison.
 - Le jeu pouvait se figer quand l'arrêt automatique quittait un monde solo.
 - Des gestes prévus pendant un combat se poursuivaient dans le suivant.
+- Un mode choisi en plein combat n'était pas toujours respecté : avec la feuille de papier, l'ancien repartait.
 - Des réglages pouvaient se perdre si le jeu se fermait pendant leur enregistrement.
 - L'apprentissage notait une partie d'après le bilan de toute la session. Chaque partie compte maintenant pour elle-même.
 

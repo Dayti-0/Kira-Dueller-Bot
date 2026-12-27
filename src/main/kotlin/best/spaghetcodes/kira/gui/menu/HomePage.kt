@@ -10,6 +10,7 @@ import best.spaghetcodes.kira.gui.render.fade
 import best.spaghetcodes.kira.gui.render.mix
 import best.spaghetcodes.kira.gui.ui.ButtonKind
 import best.spaghetcodes.kira.gui.ui.Theme
+import best.spaghetcodes.kira.gui.ui.Ui
 import best.spaghetcodes.kira.gui.ui.button
 import best.spaghetcodes.kira.gui.ui.buttonWidth
 import best.spaghetcodes.kira.stats.GameRecord
@@ -18,7 +19,7 @@ import best.spaghetcodes.kira.utils.Format
 import best.spaghetcodes.kira.utils.tr
 
 /** Accueil : ce que fait le bot, la session en cours et le choix du mode. */
-class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
+class HomePage(private val openStats: () -> Unit, private val openRotation: () -> Unit) : Page("home", Icon.HOME) {
 
     override fun draw(menu: MenuContext, column: Box, top: Float): Float {
         var y = top
@@ -37,6 +38,7 @@ class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
         }
         y += TILE_HEIGHT + SECTION_GAP
 
+        rotationHint(menu, column, y)
         y = heading(menu, column, y, tr("kira.home.modes"))
         val modes = BotMode.values()
         for (line in modes.toList().chunked(MODES_PER_ROW)) {
@@ -89,10 +91,25 @@ class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
         else -> tr("kira.phase.lobby")
     }
 
+    /** Dit comment jouer plusieurs modes, ou mène aux réglages de la rotation quand elle est en marche. */
+    private fun rotationHint(menu: MenuContext, column: Box, top: Float) {
+        val settings = menu.settings
+        if (settings.playedModes.size > 1) {
+            val label = tr(if (settings.smartRotation) "kira.home.smartRotation" else "kira.home.fixedRotation")
+            if (headingLink(menu, column, top, "home.rotation", label)) openRotation()
+        } else {
+            menu.canvas.text(tr("kira.home.tickHint"), column.right, top + 9f, Theme.SMALL, Theme.TEXT_FAINT, Align.RIGHT)
+        }
+    }
+
+    /** Un clic sur la tuile choisit le mode. Le rond du coin l'ajoute à ceux entre lesquels le bot change. */
     private fun modeTile(menu: MenuContext, box: Box, mode: BotMode) {
         val canvas = menu.canvas
         val ui = menu.ui
         val isChosen = menu.settings.mode == mode
+        // Le rond avant la tuile : le premier touché garde le clic
+        val corner = Box(box.right - 26f, box.y, 26f, 26f)
+        val tickTouch = ui.touch("home.mode.$mode.tick", corner)
         val touch = ui.touch("home.mode.$mode", box)
         val chosen = ui.animate("home.mode.$mode.chosen", isChosen)
         val hover = ui.animate("home.mode.$mode.hover", touch.isHovered)
@@ -106,7 +123,7 @@ class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
         val total = Stats.total(mode.displayName)
         val textX = badge.right + 11f
         val room = box.right - textX - 8f
-        canvas.text(mode.displayName, textX, box.centerY - 8f, Theme.LABEL, Theme.TEXT, maxWidth = room)
+        canvas.text(mode.displayName, textX, box.centerY - 8f, Theme.LABEL, Theme.TEXT, maxWidth = corner.x + 5f - textX)
         val rate = total.winRate
         if (rate == null) {
             canvas.text(tr("kira.home.neverPlayed"), textX, box.centerY + 9f, Theme.SMALL, Theme.TEXT_FAINT, maxWidth = room)
@@ -115,12 +132,39 @@ class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
             val meter = Box(textX + 38f, box.centerY + 7f, room - 42f, 4f)
             canvas.roundRect(meter, 2f, Theme.WIN_TRACK)
             canvas.roundRect(meter.left(meter.width * rate), 2f, Theme.WIN)
-            if (touch.isHovered) ui.tooltip(tr("kira.home.record", total.wins, total.losses))
+            if (touch.isHovered && !tickTouch.isHovered) ui.tooltip(tr("kira.home.record", total.wins, total.losses))
         }
         if (touch.isClicked && !isChosen) {
             ui.clickSound()
             menu.host.chooseMode(mode)
         }
+        tick(menu, corner, mode, tickTouch)
+    }
+
+    /** Le rond qui ajoute ou retire un mode. Il en reste toujours au moins un. */
+    private fun tick(menu: MenuContext, corner: Box, mode: BotMode, touch: Ui.Touch) {
+        val canvas = menu.canvas
+        val ui = menu.ui
+        val modes = menu.settings.playedModes
+        val isTicked = mode in modes
+        val canChange = !isTicked || modes.size > 1
+        val ticked = ui.animate("home.mode.$mode.ticked", isTicked)
+        val hover = ui.animate("home.mode.$mode.tick.hover", touch.isHovered && canChange)
+        val x = corner.centerX
+        val y = corner.centerY
+        canvas.outline(Box(x - 6.5f, y - 6.5f, 13f, 13f), 6.5f, mix(Theme.TEXT_FAINT.fade(0.55f), Theme.TEXT, hover))
+        if (ticked > 0f) {
+            canvas.circle(x, y, 6.5f, Theme.ACCENT_TOP.fade(ticked))
+            canvas.icon(Icon.CHECK, x, y, 9f, Theme.ON_ACCENT.fade(ticked))
+        }
+        val explanation = if (!isTicked) "kira.home.tick" else if (canChange) "kira.home.untick" else "kira.home.lastTick"
+        if (touch.isHovered) ui.tooltip(tr(explanation))
+        if (!touch.isClicked || !canChange) return
+        ui.clickSound()
+        val played = if (isTicked) modes - mode else modes + mode
+        menu.settings.playedModes = played
+        menu.settingChanged()
+        if (menu.settings.mode !in played) menu.host.chooseMode(played.first())
     }
 
     private fun recentGames(menu: MenuContext, column: Box, top: Float): Float {
@@ -135,13 +179,18 @@ class HomePage(private val openStats: () -> Unit) : Page("home", Icon.HOME) {
         games.forEachIndexed { i, game ->
             GameRow.draw(menu, Box(box.x, box.y + 6f + i * GameRow.HEIGHT, box.width, GameRow.HEIGHT), game, isLast = i == games.lastIndex)
         }
-        val label = tr("kira.home.allGames")
-        val link = Box(column.right - menu.canvas.textWidth(label, Theme.SMALL) - 22f, top - HEADING_HEIGHT, menu.canvas.textWidth(label, Theme.SMALL) + 22f, 20f)
-        val hover = menu.ui.animate("home.all.hover", menu.ui.isHovered(link))
-        menu.canvas.text(label, link.right - 16f, top - HEADING_HEIGHT + 9f, Theme.SMALL, mix(Theme.TEXT_SOFT, Theme.TEXT, hover), Align.RIGHT)
-        menu.canvas.icon(Icon.CARET_RIGHT, link.right - 6f, top - HEADING_HEIGHT + 9f, 11f, mix(Theme.TEXT_SOFT, Theme.TEXT, hover))
-        if (menu.ui.isClicked("home.all", link)) openStats()
+        if (headingLink(menu, column, top - HEADING_HEIGHT, "home.all", tr("kira.home.allGames"))) openStats()
         return box.bottom
+    }
+
+    /** Lien à droite du titre d'une section. Vrai si on vient de cliquer dessus. */
+    private fun headingLink(menu: MenuContext, column: Box, top: Float, id: String, label: String): Boolean {
+        val width = menu.canvas.textWidth(label, Theme.SMALL) + 22f
+        val link = Box(column.right - width, top, width, 20f)
+        val color = mix(Theme.TEXT_SOFT, Theme.TEXT, menu.ui.animate("$id.hover", menu.ui.isHovered(link)))
+        menu.canvas.text(label, link.right - 16f, top + 9f, Theme.SMALL, color, Align.RIGHT)
+        menu.canvas.icon(Icon.CARET_RIGHT, link.right - 6f, top + 9f, 11f, color)
+        return menu.ui.isClicked(id, link)
     }
 
     private companion object {

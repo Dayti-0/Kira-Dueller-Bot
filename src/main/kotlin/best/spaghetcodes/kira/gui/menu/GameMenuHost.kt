@@ -48,10 +48,7 @@ object GameMenuHost : MenuHost {
 
     override fun toggleBot() = Bot.toggle()
 
-    override fun chooseMode(mode: BotMode) {
-        Kira.changeMode(mode)
-        Bot.onModeChosen()
-    }
+    override fun chooseMode(mode: BotMode) = Bot.chooseMode(mode)
 
     override fun openHudEditor() = Screens.openHudEditor()
 

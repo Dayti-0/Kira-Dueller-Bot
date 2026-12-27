@@ -215,7 +215,7 @@ object SettingRows {
         return box.x
     }
 
-    /** Les modes portent le numéro de leur tour. Un clic en ajoute un à la fin, ou le retire. */
+    /** Joués dans l'ordre, les modes portent le numéro de leur tour. Un clic en ajoute un à la fin, ou le retire. */
     private fun rotation(menu: MenuContext, row: Box, top: Float): Float {
         val canvas = menu.canvas
         val ui = menu.ui
@@ -233,7 +233,11 @@ object SettingRows {
             canvas.roundRect(chip, Theme.SMALL_RADIUS, mix(mix(Theme.FIELD, Theme.TRACK, hover * 0.5f), Theme.TRACK, chosen))
             if (turn >= 0) {
                 canvas.circle(chip.x + 17f, chip.centerY, 9f, Theme.ACCENT_TOP.fade(chosen))
-                canvas.text("${turn + 1}", chip.x + 17f, chip.centerY, Theme.SMALL, Theme.ON_ACCENT, Align.CENTER)
+                if (menu.settings.smartRotation) {
+                    canvas.icon(Icon.CHECK, chip.x + 17f, chip.centerY, 11f, Theme.ON_ACCENT)
+                } else {
+                    canvas.text("${turn + 1}", chip.x + 17f, chip.centerY, Theme.SMALL, Theme.ON_ACCENT, Align.CENTER)
+                }
             } else {
                 canvas.icon(mode.icon, chip.x + 17f, chip.centerY, 14f, Theme.TEXT_FAINT)
             }

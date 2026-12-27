@@ -82,7 +82,7 @@ class FakeHost(private val folder: File) : MenuHost {
     }
 
     override fun chooseMode(mode: BotMode) {
-        settings.mode = mode
+        settings.choose(mode)
     }
 
     override fun openHudEditor() {

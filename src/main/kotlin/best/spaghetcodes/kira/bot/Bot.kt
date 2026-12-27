@@ -102,7 +102,7 @@ object Bot {
 
     private val flow = MatchFlow(Clock::now)
     private val queue = QueueController(Tasks.session, Clock::now, QueueGame)
-    private val rotation = ModeRotation(Clock::now)
+    private val rotation = ModeRotation(Stats::recentGames, Clock::now)
     private val autoStop = AutoStop(Clock::now)
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
@@ -182,8 +182,10 @@ object Bot {
         if (reason != null) Chat.warn(reason, always = true)
     }
 
-    /** Le joueur a choisi un autre mode. Un combat en cours se termine avec l'ancien. */
-    fun onModeChosen() {
+    /** Le joueur choisit un mode. Un combat en cours se termine avec l'ancien. */
+    fun chooseMode(mode: BotMode) {
+        settings.choose(mode)
+        settings.save()
         rotation.reset()
         if (isRunning && phase != Phase.PLAYING) queue.requestNewMode(RandomUtils.randomIntInRange(300, 500))
     }
@@ -349,7 +351,7 @@ object Bot {
         attackedId = NOBODY
         if (!isRunning) return
         queue.onMatchStarted()
-        rotation.onMatchStarted()
+        rotation.onMatchStarted(settings.mode)
         Celebration.cancel()
         if (settings.sendStartMessage) say(settings.startMessage, settings.startMessageDelay)
         beginFight()
@@ -383,10 +385,13 @@ object Bot {
         if (reason != null) return leaveAndStop(reason)
 
         LobbyMovement.start(mode.lobbyWalk)
-        val switch = rotation.onMatchEnded(settings)
+        val delay = if (match.won == false) settings.requeueDelayAfterLossMs else settings.requeueDelayMs
+        val pause = maxOf(delay, Celebration.remainingMs())
+        // Le joueur a choisi un autre mode pendant le combat
+        if (match.mode != settings.mode) return queue.requestNewMode(pause)
+        val switch = rotation.onMatchEnded(settings, match.won)
         if (switch != null) return changeMode(switch, Celebration.remainingMs())
-        val pause = if (match.won == false) settings.requeueDelayAfterLossMs else settings.requeueDelayMs
-        queue.request(maxOf(pause, Celebration.remainingMs()), byCommand = settings.requeue == RequeueMode.FAST)
+        queue.request(pause, byCommand = settings.requeue == RequeueMode.FAST)
     }
 
     /** Termine le duel en cours : arrête le combat, prévient la stratégie et enregistre le résultat. */
@@ -464,6 +469,7 @@ object Bot {
         Kira.changeMode(switch.mode)
         val message = when (switch.reason) {
             ModeRotation.Reason.GAMES_PLAYED -> "kira.msg.rotation.games"
+            ModeRotation.Reason.LOSSES -> "kira.msg.rotation.losses"
             ModeRotation.Reason.NO_OPPONENT -> "kira.msg.rotation.noOpponent"
         }
         KiraLog.info(tr(message, switch.mode.displayName))

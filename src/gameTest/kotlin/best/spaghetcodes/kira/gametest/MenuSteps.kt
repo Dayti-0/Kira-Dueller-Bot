@@ -23,6 +23,14 @@ suspend fun Steps.menu() {
         compare("menu-$page")
     }
 
+    val mode = settings.mode
+    mirror.tick(BotMode.OP)
+    expect("Un clic sur son rond ajoute un mode", 5) { settings.playedModes == listOf(mode, BotMode.OP) }
+    mirror.click("home", BotMode.OP.displayName)
+    expect("Un clic sur sa tuile le joue tout de suite", 5) { settings.mode == BotMode.OP && settings.playedModes.size == 2 }
+    mirror.tick(BotMode.OP)
+    expect("Un clic sur son rond l'enlève, et l'autre reprend", 5) { settings.mode == mode && settings.playedModes == listOf(mode) }
+
     mirror.click("home", tr("kira.page.combat"))
     pause(400)
     val wasOn = settings.kiraHit

@@ -52,6 +52,7 @@ interface Settings {
     var requeueDelayAfterLossMs: Int
     var rqNoGame: Int
     var enableModeRotation: Boolean
+    var smartRotation: Boolean
     var modeRotationGames: Int
     var rotationModes: String
 
@@ -101,6 +102,20 @@ interface Settings {
         set(value) {
             rotationModes = value.distinct().joinToString(",") { it.displayName }
         }
+
+    /** Les modes que le bot joue : un seul, ou plusieurs entre lesquels il change tout seul. */
+    var playedModes: List<BotMode>
+        get() = rotation.takeIf { enableModeRotation && it.isNotEmpty() } ?: listOf(mode)
+        set(value) {
+            enableModeRotation = value.size > 1
+            if (enableModeRotation) rotation = value
+        }
+
+    /** Choix du joueur : ce mode est joué seul, sauf s'il fait déjà partie de [playedModes]. */
+    fun choose(mode: BotMode) {
+        if (mode !in playedModes) playedModes = listOf(mode)
+        this.mode = mode
+    }
 
     var requeue: RequeueMode
         get() = RequeueMode.fromConfig(requeueMode)
@@ -178,6 +193,7 @@ open class DefaultSettings : Settings {
     override var requeueDelayAfterLossMs = 5000
     override var rqNoGame = 30
     override var enableModeRotation = false
+    override var smartRotation = true
     override var modeRotationGames = 5
     override var rotationModes = "Classic,ClassicV2,OP"
 

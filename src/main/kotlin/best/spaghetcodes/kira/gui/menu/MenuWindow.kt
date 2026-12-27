@@ -21,7 +21,7 @@ class MenuWindow(private val ui: Ui, private val host: MenuHost) {
 
     private val menu = MenuContext(ui, host)
 
-    private val home = HomePage(openStats = { open(stats) })
+    private val home = HomePage(openStats = { open(stats) }, openRotation = { open(automation) })
     private val combat = SettingsPage("combat", Icon.CROSSHAIR, SettingsCatalog.combat)
     private val automation = SettingsPage("automation", Icon.REPEAT, SettingsCatalog.automation)
     private val display = SettingsPage("display", Icon.MONITOR, SettingsCatalog.display)

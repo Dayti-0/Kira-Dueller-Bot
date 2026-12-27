@@ -358,7 +358,7 @@ class Duel(
             rival.posY < rules.center.y - FALL_HEIGHT -> end(true)
             rules.hitsToWin in 1..swordHits -> end(true)
             rules.hitsToWin in 1..hitsTaken -> end(false)
-            fightTicks >= MAX_SECONDS * TICKS_PER_SECOND && scene == null -> end(swordHits + arrowHits >= hitsTaken)
+            fightTicks >= MAX_SECONDS * TICKS_PER_SECOND && scene == null -> end(!isRigged && swordHits + arrowHits >= hitsTaken)
         }
     }
 
@@ -382,7 +382,8 @@ class Duel(
         val arrow = event.source.sourceOfDamage
         if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.isHit = true
         if (rules.isHarmless || scene != null) event.ammount = 0f
-        if (isRigged) event.ammount *= if (victim === player) 6f else 0.1f
+        // Un seul coup suffit : presque mort, il tiendrait l'adversaire à distance avec sa canne
+        if (isRigged) event.ammount *= if (victim === player) 20f else 0.1f
     }
 
     private fun count(victim: EntityLivingBase, weapon: Entity?) {

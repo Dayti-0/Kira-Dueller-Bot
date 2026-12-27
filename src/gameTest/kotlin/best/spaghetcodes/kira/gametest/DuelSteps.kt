@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft
 import kotlin.math.abs
 
 private const val PHOTO_TICK = 120
+private const val MID_FIGHT_TICK = 60
 
 private var played = 0
 
@@ -33,16 +34,16 @@ suspend fun Steps.queue() {
     FakeHypixel.isNextRigged = true
     startBot(BotMode.CLASSIC)
     duel(BotMode.CLASSIC, mustLose = true)
-    duel(BotMode.CLASSIC)
+    // En plein combat, le joueur choisit Sumo et ajoute Boxing : le papier relancerait l'ancien mode
+    duel(BotMode.CLASSIC) {
+        GameMenuHost.chooseMode(BotMode.SUMO)
+        settings.playedModes = listOf(BotMode.SUMO, BotMode.BOXING)
+        settings.modeRotationGames = 1
+    }
     Report.check("Le bot relance avec la feuille de papier", "papier" in FakeHypixel.commands)
-    settings.requeue = RequeueMode.FAST
-
-    settings.enableModeRotation = true
-    settings.modeRotationGames = 1
-    settings.rotation = listOf(BotMode.SUMO, BotMode.BOXING)
-    restartBot()
     duel(BotMode.SUMO)
     duel(BotMode.BOXING)
+    settings.requeue = RequeueMode.FAST
     settings.enableModeRotation = false
 }
 
@@ -59,7 +60,7 @@ suspend fun Steps.autoStop() {
 }
 
 /** Attend le prochain duel, le laisse se jouer, et vérifie ce que le bot en a fait et en a retenu. */
-suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false): Duel? {
+suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () -> Unit = {}): Duel? {
     val name = mode.displayName
     val previous = FakeHypixel.duel
     val before = Stats.session(name)
@@ -81,7 +82,8 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false): Duel? {
         trace.add(duel)
         if (Bot.match != null) paces += Mouse.clicksPerSecond
         frames += Minecraft.getDebugFPS()
-        if (++ticks == PHOTO_TICK) Camera.kept = "duel-${name.lowercase()}"
+        if (++ticks == MID_FIGHT_TICK) midFight()
+        if (ticks == PHOTO_TICK) Camera.kept = "duel-${name.lowercase()}"
         yield(Unit)
     }
     trace.save()

@@ -65,6 +65,7 @@ class Config(private val file: File) : Settings {
     override var requeueDelayAfterLossMs by saved(REQUEUE, "requeue_delay_after_loss", defaults.requeueDelayAfterLossMs)
     override var rqNoGame by saved(REQUEUE, "requeue_after_no_game", defaults.rqNoGame)
     override var enableModeRotation by saved(GENERAL, "mode_rotation", defaults.enableModeRotation)
+    override var smartRotation by saved(GENERAL, "smart_rotation", defaults.smartRotation)
     override var modeRotationGames by saved(GENERAL, "games_per_mode", defaults.modeRotationGames)
     override var rotationModes by saved(GENERAL, "rotation_modes", oldRotation() ?: defaults.rotationModes)
 
