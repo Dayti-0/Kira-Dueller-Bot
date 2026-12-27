@@ -1,6 +1,8 @@
 package best.spaghetcodes.kira.bot.player
 
 import best.spaghetcodes.kira.core.mc
+import net.minecraft.enchantment.Enchantment
+import net.minecraft.enchantment.EnchantmentHelper
 import net.minecraft.item.ItemStack
 
 /** Barre d'objets du joueur (les neuf cases du bas). */
@@ -46,6 +48,10 @@ object Inventory {
     }
 
     fun isHolding(item: String): Boolean = mc.thePlayer?.heldItem?.isNamed(item) == true
+
+    /** L'arc en main a l'enchantement Infinité : tirer ne coûte pas de flèche. */
+    fun isHoldingInfinity(): Boolean =
+        EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, mc.thePlayer?.heldItem) > 0
 
     private fun ItemStack.isNamed(name: String): Boolean =
         unlocalizedName.contains(name, ignoreCase = true) || displayName.contains(name, ignoreCase = true)

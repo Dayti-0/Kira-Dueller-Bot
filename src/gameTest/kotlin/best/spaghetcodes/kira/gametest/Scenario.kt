@@ -48,6 +48,10 @@ object Scenario {
             Chapter("Adversaire qui refuse le contact") { evaders() },
             Chapter("Presque mort") { recovery() }
         ),
+        "geste-1" to listOf(Chapter("Gestes") { gestures() }),
+        "geste-2" to listOf(Chapter("Gestes") { gestures() }),
+        "geste-3" to listOf(Chapter("Gestes") { gestures() }),
+        "geste-4" to listOf(Chapter("Gestes") { gestures() }),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },

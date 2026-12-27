@@ -55,12 +55,15 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!player.isSprinting) Movement.startSprinting()
-        if (arrowDodge.tick(player, distance)) return
-        if (!bow.isBusy && !Inventory.isHolding("bow")) Inventory.select("bow")
+        val isDodging = arrowDodge.tick(player, distance)
+        if (!isDodging && !bow.isBusy && !Inventory.isHolding("bow")) Inventory.select("bow")
         val isHidden = !WorldUtils.isClear(eyes(player), torso(opponent))
+        val canDraw = !player.onGround && !isHidden && canShoot(distance)
         when {
+            // L'esquive garde le regard et les touches, mais son saut suffit pour rebander l'arc resté en main
+            isDodging -> if (Integer.getInteger("kira.geste", 2) == 2 && canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) bow.shoot()
             bow.isDrawing -> Strafe.towards(openSide(player))
-            !player.onGround && !isHidden && canShoot(distance) -> shoot()
+            canDraw -> shoot()
             dash.isActive && !dash.hasLanded(player) -> dash.tick(player)
             player.onGround -> move(player, opponent, distance, isHidden)
         }

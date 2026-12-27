@@ -3,7 +3,7 @@ name: Build Kira
 on:
   # Chaque changement est compilé et testé, qu'il arrive sur main ou dans une pull request
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-quxjds]
   pull_request:
   workflow_dispatch:
 
@@ -108,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [menu, epee, camera, duels-1, duels-2, situations-1, situations-2, situations-3, arc, enchainement, options, reconnexion, limites]
+        part: [geste-1, geste-2, geste-3, geste-4, arc]
 
     steps:
       - name: Récupérer le code

@@ -16,7 +16,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Joue [scene] dans le prochain duel, jusqu'à ce que [isOver] soit vrai ou que [seconds] secondes soient passées. */
-private suspend fun Steps.scene(mode: BotMode, scene: Scene, seconds: Int, isOver: (Duel) -> Boolean): Duel? {
+suspend fun Steps.scene(mode: BotMode, scene: Scene, seconds: Int, isOver: (Duel) -> Boolean): Duel? {
     val previous = FakeHypixel.duel
     FakeHypixel.nextScene = scene
     if (!Bot.isRunning) startBot(mode) else if (Kira.settings.mode != mode) GameMenuHost.chooseMode(mode)
@@ -70,6 +70,8 @@ suspend fun Steps.bowFromAfar() {
     Report.note("Bow : flèches reçues, tirées de plus de 18 blocs : ${far.count { it.isHit }} sur ${far.size}")
     Report.check("Bow : il touche de loin", duel.arrowHits >= 5, "${duel.arrowHits} sur ${duel.arrows} en ${duel.seconds} s")
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
+    val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
+    Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
     keepsMoving(duel)
 }
 
