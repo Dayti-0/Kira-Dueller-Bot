@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
+import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
@@ -58,7 +59,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         if (!bow.isBusy && !Inventory.isHolding("bow")) Inventory.select("bow")
         val isHidden = !WorldUtils.isClear(eyes(player), torso(opponent))
         when {
-            bow.isDrawing -> Strafe.towards(side)
+            bow.isDrawing -> Strafe.towards(openSide(player))
             !player.onGround && !isHidden && canShoot(distance) -> shoot()
             dash.isActive && !dash.hasLanded(player) -> dash.tick(player)
             player.onGround -> move(player, opponent, distance, isHidden)
@@ -70,6 +71,17 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private fun shoot() {
         dash.stop()
         bow.shoot()
+    }
+
+    /** Le côté du dernier élan, ou l'autre s'il mène dans un mur ou dans le vide : bander l'arc prend une seconde. */
+    private fun openSide(player: EntityPlayer): Side {
+        if (!isOpen(player, side) && isOpen(player, side.opposite)) side = side.opposite
+        return side
+    }
+
+    private fun isOpen(player: EntityPlayer, side: Side): Boolean {
+        val direction = EntityUtils.get2dLookVec(player).rotateLeft(if (side == Side.LEFT) 90.0 else -90.0)
+        return WorldUtils.hasRoom(player, direction, 1)
     }
 
     private fun move(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isHidden: Boolean) {

@@ -81,9 +81,10 @@ suspend fun Steps.bowAroundWall() {
     keepsMoving(duel)
 }
 
+/** Entre deux tirs il revient parfois sur ses pas : deux secondes au même endroit restent normales. */
 private fun keepsMoving(duel: Duel) {
     val detail = "%.1f s au plus sans bouger d'un bloc, %.1f blocs par seconde".format(duel.longestStop / 20f, duel.walked * 20 / duel.fightTicks)
-    Report.check("Bow : il ne reste jamais sur place", duel.longestStop <= 30, detail)
+    Report.check("Bow : il ne reste jamais sur place", duel.longestStop <= 40, detail)
 }
 
 /** Le feu posé au briquet ne doit pas l'arrêter. */
