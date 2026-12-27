@@ -51,6 +51,7 @@ object Aim {
         private set
 
     private val feetHeight = AverageHeight()
+    private val slowTurn = SlowTurn()
 
     /** Hauteur du regard imposée, en degrés (0 à l'horizontale, 90 vers le sol), le temps de jeter une potion. */
     var heldPitch: Float? = null
@@ -87,6 +88,7 @@ object Aim {
         arrowAim = null
         lastArrow = null
         feetHeight.clear()
+        slowTurn.reset()
         heldPitch = null
         heldYaw = null
         isFleeing = false
@@ -94,8 +96,9 @@ object Aim {
 
     /** Appelé à chaque demi-tick. */
     fun tick(player: EntityPlayer, target: EntityPlayer?) {
-        if (!tracking || target == null) return
+        if (!tracking || target == null) return slowTurn.reset()
         feetHeight.add(target.posY)
+        slowTurn.see(target.posX, target.posZ)
         val settings = Kira.settings
         val distance = EntityUtils.getDistanceNoY(player, target)
         if (distance > settings.maxDistanceLook) return
@@ -112,7 +115,10 @@ object Aim {
             distance <= 30f -> 0.4f
             else -> 0.2f
         }
-        val maxYaw = settings.lookSpeedHorizontal * slowdown
+        val usualYaw = settings.lookSpeedHorizontal * slowdown
+        // Un cap imposé sert à courir ou à esquiver : il n'attend pas
+        val isLooking = heldYaw == null && !isFleeing
+        val maxYaw = if (isLooking) slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw else usualYaw
         val maxPitch = settings.lookSpeedVertical * slowdown
         player.rotationYaw += yaw.coerceIn(-maxYaw, maxYaw)
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)

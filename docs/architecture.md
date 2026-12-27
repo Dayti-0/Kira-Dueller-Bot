@@ -11,6 +11,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [La cadence des clics](#la-cadence-des-clics)
 - [L'interface](#linterface)
 - [La caméra cinématique](#la-caméra-cinématique)
+- [Les mouvements de tête](#les-mouvements-de-tête)
 - [Ajouter un réglage](#ajouter-un-réglage)
 - [Les fichiers](#les-fichiers)
 - [Les tests](#les-tests)
@@ -40,7 +41,7 @@ flowchart LR
 | `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant ou le retour au lobby, et les options qui s'ajoutent à toutes les stratégies |
 | `bot.chat` | La lecture des messages d'Hypixel |
 | `bot.tuning` | L'apprentissage |
-| `core` | Réglages, raccourcis, journal, diagnostic, caméra cinématique et épée de la 1.7 |
+| `core` | Réglages, raccourcis, journal, diagnostic, caméra cinématique, regard fluide et épée de la 1.7 |
 | `gui` | Le menu et l'affichage en jeu |
 | `stats` | Résultats et historique |
 | `utils` | Horloge, tâches différées, écriture des fichiers, textes |
@@ -161,6 +162,12 @@ Les polices sont préparées par `tools/fonts/build_fonts.py`, qui les réduit a
 `CameraDirector` décide d'où filmer, image après image. Il ne connaît pas Minecraft : on lui dit où sont les deux joueurs, combien de temps a passé, et s'il y a un bloc à un endroit donné. Ses tests filment donc des combats entiers sans lancer le jeu.
 
 `CameraController` applique sa réponse à l'image et retire le viseur, tant que le bot joue. Le regard du joueur, lui, ne change pas : le bot vise de la même façon, et rien de plus ne part au serveur.
+
+## Les mouvements de tête
+
+`Aim` tourne la tête du bot deux fois par tick. Montré tel quel, son regard avancerait par saccades. Dans la vue normale, `LookSmoother` le remplace donc par celui de `SmoothLook`, plus doux, juste le temps de dessiner chaque image, puis remet le vrai. La visée, les coups et ce qui part au serveur n'en dépendent pas : le viseur affiché a seulement un léger retard.
+
+Une seule chose change vraiment la vitesse du bot : `SlowTurn` ralentit son demi-tour quand l'adversaire se téléporte hors du champ de vision.
 
 ## Ajouter un réglage
 

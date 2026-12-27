@@ -41,7 +41,7 @@ object CameraController {
     var view: View? = null
         private set
 
-    private val isFilming: Boolean
+    val isFilming: Boolean
         get() = ownView != null && mc.gameSettings.thirdPersonView == BEHIND_PLAYER
 
     @SubscribeEvent
