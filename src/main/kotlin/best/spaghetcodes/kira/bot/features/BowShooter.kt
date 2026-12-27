@@ -69,7 +69,7 @@ class BowShooter {
         if (!isDrawing) return
         isDrawing = false
         Aim.projectile = null
-        if (Integer.getInteger("kira.geste", 2) > 0 && !Inventory.has("sword") && Inventory.isHoldingInfinity()) {
+        if (Integer.getInteger("geste-arc", 2) > 0 && !Inventory.has("sword") && Inventory.isHoldingInfinity()) {
             gesture.cancel()
             Mouse.releaseRight()
             return

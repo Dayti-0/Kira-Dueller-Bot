@@ -61,7 +61,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         val canDraw = !player.onGround && !isHidden && canShoot(distance)
         when {
             // L'esquive garde le regard et les touches, mais son saut suffit pour rebander l'arc resté en main
-            isDodging -> if (Integer.getInteger("kira.geste", 2) == 2 && canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) bow.shoot()
+            isDodging -> if (Integer.getInteger("geste-arc", 2) == 2 && canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) bow.shoot()
             bow.isDrawing -> Strafe.towards(openSide(player))
             canDraw -> shoot()
             dash.isActive && !dash.hasLanded(player) -> dash.tick(player)

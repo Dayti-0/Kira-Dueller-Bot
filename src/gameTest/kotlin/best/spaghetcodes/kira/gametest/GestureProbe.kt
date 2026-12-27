@@ -19,7 +19,7 @@ suspend fun Steps.gestures() {
     var drawn = 0
     var hasGivenUp = false
     var shots = 0
-    System.setProperty("kira.geste", "0")
+    System.setProperty("geste-arc", "0")
     scene(BotMode.BOW, Scene.ARCHER, seconds = 420) { duel ->
         val player = mc.thePlayer
         val isDrawing = player.isUsingItem && player.itemInUse?.item is ItemBow
@@ -36,7 +36,7 @@ suspend fun Steps.gestures() {
         if (hasGivenUp && duel.arrows > shots) {
             hasGivenUp = false
             style = (style + 1) % 3
-            System.setProperty("kira.geste", "$style")
+            System.setProperty("geste-arc", "$style")
         }
         if (!hasGivenUp) shots = duel.arrows
         wasDrawing = isDrawing
@@ -44,5 +44,5 @@ suspend fun Steps.gestures() {
         false
     }
     File(Report.folder, "deroule-gestes.txt").writeText(lines.joinToString("\n", postfix = "\n"))
-    System.clearProperty("kira.geste")
+    System.clearProperty("geste-arc")
 }
