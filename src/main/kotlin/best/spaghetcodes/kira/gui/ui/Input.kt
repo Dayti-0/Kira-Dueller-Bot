@@ -10,8 +10,16 @@ class KeyPress(val code: Int, val char: Char, val isCtrlDown: Boolean = false, v
 
 /** Ce que le joueur a fait depuis l'image précédente. Les positions sont dans l'unité de l'interface. */
 class Input {
+
+    private class Button(val x: Float, val y: Float, val isDown: Boolean)
+
+    /** Les boutons enfoncés et relâchés que l'interface n'a pas encore vus. */
+    private val waiting = ArrayDeque<Button>()
+
     var mouseX = -1f
+        private set
     var mouseY = -1f
+        private set
 
     /** Bouton gauche tenu, puis enfoncé ou relâché depuis l'image précédente. */
     var isDown = false
@@ -26,14 +34,31 @@ class Input {
 
     val keys = ArrayList<KeyPress>()
 
-    fun press() {
-        isDown = true
-        isPressed = true
+    /** Le bouton gauche vient d'être enfoncé, ou relâché, en [x], [y]. */
+    fun onButton(x: Float, y: Float, isDown: Boolean) {
+        waiting += Button(x, y, isDown)
     }
 
-    fun release() {
-        if (isDown) isReleased = true
-        isDown = false
+    /**
+     * Début d'une image, la souris est en [x], [y].
+     *
+     * Un seul clic par image, vu là où il a eu lieu : quand le jeu rame, plusieurs arrivent d'un coup, et la souris
+     * est déjà ailleurs.
+     */
+    fun beginFrame(x: Float, y: Float) {
+        mouseX = x
+        mouseY = y
+        val first = waiting.removeFirstOrNull() ?: return
+        see(first)
+        val next = waiting.firstOrNull() ?: return
+        if (first.isDown && !next.isDown && next.x == first.x && next.y == first.y) see(waiting.removeFirst())
+    }
+
+    private fun see(button: Button) {
+        mouseX = button.x
+        mouseY = button.y
+        if (button.isDown) isPressed = true else if (isDown) isReleased = true
+        isDown = button.isDown
     }
 
     /** Le clic a été traité : personne d'autre ne doit le voir. */
@@ -43,6 +68,7 @@ class Input {
 
     /** L'écran se ferme : un bouton encore enfoncé ne doit pas l'être à la prochaine ouverture. */
     fun reset() {
+        waiting.clear()
         isDown = false
         endFrame()
     }

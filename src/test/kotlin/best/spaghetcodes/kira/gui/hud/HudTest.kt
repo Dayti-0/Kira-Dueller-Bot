@@ -84,26 +84,29 @@ class HudTest {
         val ui = Ui(canvas, MenuRobot.MemoryClipboard).apply { isAnimated = false }
         val editor = HudEditor(ui, settings) { isClosed = true }
         private var now = 0L
+        private var mouseX = -1f
+        private var mouseY = -1f
 
         fun frame() {
             now += 16
+            ui.input.beginFrame(mouseX, mouseY)
             ui.begin(width, height, ScreenScale.of(width, height), now)
             editor.draw(width, height)
             ui.end()
         }
 
         fun moveTo(x: Float, y: Float) {
-            ui.input.mouseX = x
-            ui.input.mouseY = y
+            mouseX = x
+            mouseY = y
             frame()
         }
 
         fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
             moveTo(fromX, fromY)
-            ui.input.press()
+            ui.input.onButton(mouseX, mouseY, isDown = true)
             frame()
             moveTo(toX, toY)
-            ui.input.release()
+            ui.input.onButton(mouseX, mouseY, isDown = false)
             frame()
         }
 

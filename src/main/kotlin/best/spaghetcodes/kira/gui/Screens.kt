@@ -56,8 +56,8 @@ private abstract class KiraScreen : GuiScreen() {
 
     protected val ui = Ui(Canvas(Screens.atlas), GameClipboard).also { it.clickSound = ::playClick }
 
-    /** Où un clic a eu lieu. La souris a pu bouger avant l'affichage de l'image. */
-    private var clickedAt: Pair<Int, Int>? = null
+    private val scale: Float
+        get() = ScreenScale.of(mc.displayWidth, mc.displayHeight, Kira.settings.interfaceScale)
 
     protected abstract fun drawUi()
 
@@ -76,17 +76,10 @@ private abstract class KiraScreen : GuiScreen() {
     override fun doesGuiPauseGame() = false
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
-        val width = mc.displayWidth
-        val height = mc.displayHeight
-        val scale = ScreenScale.of(width, height, Kira.settings.interfaceScale)
-        val (x, y) = clickedAt ?: (Mouse.getX() to Mouse.getY())
-        clickedAt = null
-        // LWJGL compte la hauteur depuis le bas de la fenêtre
-        ui.input.mouseX = (x + 0.5f) / scale
-        ui.input.mouseY = (height - y - 0.5f) / scale
+        ui.input.beginFrame(toUiX(Mouse.getX()), toUiY(Mouse.getY()))
         ui.isAnimated = Kira.settings.interfaceAnimations
         try {
-            ui.begin(width, height, scale, Clock.now())
+            ui.begin(mc.displayWidth, mc.displayHeight, scale, Clock.now())
             drawUi()
             ui.end()
         } catch (e: Exception) {
@@ -102,9 +95,13 @@ private abstract class KiraScreen : GuiScreen() {
     override fun handleMouseInput() {
         ui.input.wheel += Mouse.getEventDWheel() / WHEEL_NOTCH
         if (Mouse.getEventButton() != LEFT_BUTTON) return
-        clickedAt = Mouse.getEventX() to Mouse.getEventY()
-        if (Mouse.getEventButtonState()) ui.input.press() else ui.input.release()
+        ui.input.onButton(toUiX(Mouse.getEventX()), toUiY(Mouse.getEventY()), Mouse.getEventButtonState())
     }
+
+    private fun toUiX(x: Int): Float = (x + 0.5f) / scale
+
+    /** LWJGL compte la hauteur depuis le bas de la fenêtre. */
+    private fun toUiY(y: Int): Float = (mc.displayHeight - y - 0.5f) / scale
 
     override fun handleKeyboardInput() {
         val char = Keyboard.getEventCharacter()

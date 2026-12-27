@@ -25,6 +25,8 @@ class MenuRobot(
     val ui = Ui(canvas, MemoryClipboard).apply { isAnimated = false }
     val window = MenuWindow(ui, host)
     private var now = 1_000L
+    private var mouseX = -1f
+    private var mouseY = -1f
 
     /** Les textes visibles sur la dernière image. */
     val screen: List<String>
@@ -36,6 +38,7 @@ class MenuRobot(
 
     fun frame(count: Int = 1, ms: Long = 16) = repeat(count) {
         now += ms
+        ui.input.beginFrame(mouseX, mouseY)
         ui.begin(width, height, scale, now)
         window.draw()
         ui.end()
@@ -58,18 +61,18 @@ class MenuRobot(
     }
 
     fun moveTo(x: Float, y: Float) {
-        ui.input.mouseX = x
-        ui.input.mouseY = y
+        mouseX = x
+        mouseY = y
         frame()
     }
 
     fun press() {
-        ui.input.press()
+        ui.input.onButton(mouseX, mouseY, isDown = true)
         frame()
     }
 
     fun release() {
-        ui.input.release()
+        ui.input.onButton(mouseX, mouseY, isDown = false)
         frame(2)
     }
 

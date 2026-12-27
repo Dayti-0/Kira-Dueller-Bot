@@ -65,6 +65,16 @@ class MenuTest {
     }
 
     @Test
+    fun `clicks received during a freeze all count, each at its place`() {
+        for (mode in listOf("OP", "Classic")) {
+            val tile = menu.find(mode)
+            for (isDown in listOf(true, false)) menu.ui.input.onButton(tile.centerX, tile.centerY, isDown)
+        }
+        menu.frame(2)
+        assertEquals(listOf(BotMode.OP), settings.playedModes)
+    }
+
+    @Test
     fun `the home page tells how to play several modes, then leads to the rotation`() {
         assertTrue(tr("kira.home.severalModes") in menu.screen)
         menu.click("OP")
