@@ -73,6 +73,8 @@ suspend fun Steps.bowFromAfar() {
     Report.note("Bow : flèches reçues, tirées de plus de 18 blocs : ${far.count { it.isHit }} sur ${far.size}")
     Report.check("Bow : il touche de loin", duel.arrowHits >= 5, "${duel.arrowHits} sur ${duel.arrows} en ${duel.seconds} s")
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
+    val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
+    Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
     keepsMoving(duel)
 }
 

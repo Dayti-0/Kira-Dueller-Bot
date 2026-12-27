@@ -11,6 +11,7 @@ import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.entity.projectile.EntityPotion
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
@@ -81,14 +82,20 @@ class Duel(
     @Volatile var consumed = 0
         private set
 
-    /** Ce que le joueur a lancé. */
+    /** Ce que le joueur a lancé. Une flèche lâchée trop tôt pour porter loin, en renonçant à un tir, est comptée à part. */
     @Volatile var arrows = 0
+        private set
+    @Volatile var droppedArrows = 0
         private set
     @Volatile var rods = 0
         private set
     @Volatile var pearls = 0
         private set
     @Volatile var potions = 0
+        private set
+
+    /** Ticks de combat que le joueur a passés sans arc en main. */
+    @Volatile var bowlessTicks = 0
         private set
 
     /** Usure de sa canne : elle casse au-delà de 64. */
@@ -333,6 +340,7 @@ class Duel(
         val walls = rules.wallsWithin(NEAR_WALL, player.posX, player.posZ)
         if (walls > 0) walledTicks++
         if (walls > 1) corneredTicks++
+        if (player.heldItem?.item !is ItemBow) bowlessTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
     }
 
@@ -442,18 +450,22 @@ class Duel(
     fun onSpawn(entity: Entity) {
         if (state != State.FIGHTING) return
         when (entity) {
-            is EntityArrow -> if (entity.shootingEntity === player) {
-                arrows++
-                if (!player.canEntityBeSeen(rival)) blindArrows++
-                val flight = ArrowFlight(entity.posX, entity.posY, entity.posZ, entity.motionX, entity.motionY, entity.motionZ)
-                flights[flight] = Vec3(entity.motionX, entity.motionY, entity.motionZ).lengthVector()
-            } else {
-                arrowsFaced += ArrowFaced(entity, distance)
-            }
+            is EntityArrow -> if (entity.shootingEntity === player) onShot(entity) else arrowsFaced += ArrowFaced(entity, distance)
             is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
             is EntityPotion -> if (entity.thrower === player) potions++
         }
+    }
+
+    private fun onShot(arrow: EntityArrow) {
+        val speed = Vec3(arrow.motionX, arrow.motionY, arrow.motionZ).lengthVector()
+        if (speed < AIMED_SPEED) {
+            droppedArrows++
+            return
+        }
+        arrows++
+        if (!player.canEntityBeSeen(rival)) blindArrows++
+        flights[ArrowFlight(arrow.posX, arrow.posY, arrow.posZ, arrow.motionX, arrow.motionY, arrow.motionZ)] = speed
     }
 
     fun onConsumed(entity: EntityPlayer) {
@@ -531,6 +543,9 @@ class Duel(
 
         /** Plus près d'un mur, le joueur n'a plus la place de reculer. */
         const val NEAR_WALL = 4.0
+
+        /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
+        const val AIMED_SPEED = 2.3
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0

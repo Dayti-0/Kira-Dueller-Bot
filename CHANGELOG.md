@@ -48,7 +48,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
 - **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.
-- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
+- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
 - **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat.
 
 ### Corrigé

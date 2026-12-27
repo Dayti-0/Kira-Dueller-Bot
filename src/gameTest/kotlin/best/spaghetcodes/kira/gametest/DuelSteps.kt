@@ -168,7 +168,7 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
     }
     BotMode.COMBO -> Report.check("Combo : il boit sa potion et mange une pomme", duel.consumed >= 2, duel.consumed)
     BotMode.BOW -> Report.check("Bow : il tire à l'arc et touche", duel.arrowHits > 0, "${duel.arrowHits} sur ${duel.arrows}")
-    BotMode.BLITZ -> Report.check("Blitz : il se sert de son arc", duel.arrows > 0, duel.arrows)
+    BotMode.BLITZ -> Report.check("Blitz : il se sert de son arc", duel.arrows + duel.droppedArrows > 0, duel.arrows)
     BotMode.SUMO, BotMode.BOXING -> true
 }
 

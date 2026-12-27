@@ -61,11 +61,19 @@ class BowShooter {
     val remainingMs: Long
         get() = if (isDrawing) readyAt - Clock.now() else 0L
 
-    /** Renonce au tir sans gâcher la flèche : changer d'objet détend la corde. */
+    /**
+     * Renonce au tir. Reprendre l'épée détend la corde et garde la flèche. Sans épée, et avec un arc Infinité, autant
+     * lâcher la flèche : elle ne coûte rien, et l'arc reste en main.
+     */
     fun giveUp() {
         if (!isDrawing) return
         isDrawing = false
         Aim.projectile = null
+        if (!Inventory.has("sword") && Inventory.isHoldingInfinity()) {
+            gesture.cancel()
+            Mouse.releaseRight()
+            return
+        }
         gesture.run {
             // Le clic droit est encore enfoncé : une perle prise en main partirait
             if (!Inventory.select("sword")) Inventory.selectIdleSlot()

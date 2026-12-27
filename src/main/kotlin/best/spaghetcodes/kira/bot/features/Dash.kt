@@ -22,7 +22,10 @@ class Dash {
     private var heading = 0f
     private var startedAt = 0L
     private var hasJumped = false
-    private var hasTakenOff = false
+
+    /** Le saut a commencé. */
+    var hasTakenOff = false
+        private set
 
     var isActive = false
         private set
