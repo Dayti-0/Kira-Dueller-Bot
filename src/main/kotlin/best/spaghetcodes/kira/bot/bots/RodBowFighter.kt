@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot.bots
 
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Strategy
+import best.spaghetcodes.kira.bot.features.Approach
 import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
@@ -39,6 +40,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     private val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
+    private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Début réel du combat, une fois le joueur en état de bouger. */
@@ -93,6 +95,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
         if (!player.isSprinting) Movement.startSprinting()
         Mouse.startClicking()
+        approach.stop()
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
@@ -112,7 +115,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, isBowThreat)) return
         if (tryBow(player, distance, turnsAway)) return
-        strafe(player, distance, turnsAway)
+        if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, distance, turnsAway)
     }
 
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */

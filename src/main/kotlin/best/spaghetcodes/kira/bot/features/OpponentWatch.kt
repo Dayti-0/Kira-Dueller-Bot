@@ -31,6 +31,7 @@ class OpponentWatch(
     private var lastZ = Double.NaN
     private var slowFor = 0
     private var rodSeenAt = 0L
+    private var bowSeenAt = 0L
 
     private var busySince = 0L
     private var busySeenAt = 0L
@@ -79,6 +80,7 @@ class OpponentWatch(
         holdsRod = held is ItemFishingRod
         if (!holdsBow || !usesItem) drawingSince = 0L else if (drawingSince == 0L) drawingSince = Clock.now()
         if (holdsRod) rodSeenAt = Clock.now()
+        if (holdsBow) bowSeenAt = Clock.now()
 
         val velocity = opponent.getVelocity()
         val isSlow = abs(velocity.xCoord) + abs(velocity.zCoord) <= 0.05
@@ -98,6 +100,8 @@ class OpponentWatch(
     }
 
     fun usedRodWithin(ms: Long): Boolean = Clock.now() - rodSeenAt <= ms
+
+    fun usedBowWithin(ms: Long): Boolean = Clock.now() - bowSeenAt <= ms
 
     private companion object {
         /** Assez long pour ignorer les coups d'épée bloqués en rythme. */
