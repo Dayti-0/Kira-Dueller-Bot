@@ -203,11 +203,11 @@ kira.setting.rqNoGame.info=Nouvelle demande si rien n'a commencé après ce dél
 
 kira.section.rotation=Rotation des modes
 kira.setting.rotationStyle=Mode suivant
-kira.setting.rotationStyle.info=Quand plusieurs modes sont choisis à l'accueil. Intelligent : plus longtemps là où Kira débute ou perd.
+kira.setting.rotationStyle.info=Parmi ceux choisis à l'accueil. Intelligent : Kira joue surtout les modes où il gagne le plus pendant la session, et reteste parfois les autres.
 kira.setting.rotationStyle.smart=Intelligent
 kira.setting.rotationStyle.order=À tour de rôle
 kira.setting.modeRotationGames=Parties par mode
-kira.setting.modeRotationGames.info=Kira change plus tôt après deux minutes sans adversaire ou, avec le choix intelligent, trois défaites de suite.
+kira.setting.modeRotationGames.info=Kira change plus tôt après deux minutes sans adversaire.
 
 kira.section.autoStop=Arrêt automatique
 kira.setting.disconnectAfterGames=Après un nombre de parties
@@ -328,7 +328,8 @@ kira.msg.screenError=Le menu n'a pas pu s'afficher. /kira rapport copie de quoi 
 kira.msg.won=Victoire ! Session : %s gagnées, %s perdues, ratio %s.
 kira.msg.lost=Défaite. Session : %s gagnées, %s perdues, ratio %s.
 kira.msg.rotation.games=Mode suivant : %s.
-kira.msg.rotation.losses=Trois défaites de suite, passage au mode %s.
+kira.msg.rotation.best=Mode suivant : %s, où Kira a le plus de chances de gagner.
+kira.msg.rotation.retry=Mode suivant : %s, pour voir si Kira y gagne plus maintenant.
 kira.msg.rotation.noOpponent=Pas d'adversaire depuis deux minutes, passage au mode %s.
 kira.msg.autoStop.games=Nombre de parties atteint : le bot s'arrête.
 kira.msg.autoStop.minutes=Temps de jeu atteint : le bot s'arrête.

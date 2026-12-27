@@ -203,11 +203,11 @@ kira.setting.rqNoGame.info=New request if nothing has started after this time.
 
 kira.section.rotation=Mode rotation
 kira.setting.rotationStyle=Next mode
-kira.setting.rotationStyle.info=When several modes are chosen on the home page. Smart: longer where Kira is new or loses.
+kira.setting.rotationStyle.info=Among those chosen on the home page. Smart: Kira mostly plays the modes where it wins the most this session, and sometimes tries the others again.
 kira.setting.rotationStyle.smart=Smart
 kira.setting.rotationStyle.order=In turn
 kira.setting.modeRotationGames=Games per mode
-kira.setting.modeRotationGames.info=Kira switches sooner after two minutes without an opponent or, with smart switching, three losses in a row.
+kira.setting.modeRotationGames.info=Kira switches sooner after two minutes without an opponent.
 
 kira.section.autoStop=Automatic stop
 kira.setting.disconnectAfterGames=After a number of games
@@ -328,7 +328,8 @@ kira.msg.screenError=The menu could not be displayed. /kira report copies what i
 kira.msg.won=Victory! Session: %s won, %s lost, ratio %s.
 kira.msg.lost=Defeat. Session: %s won, %s lost, ratio %s.
 kira.msg.rotation.games=Next mode: %s.
-kira.msg.rotation.losses=Three losses in a row, switching to %s.
+kira.msg.rotation.best=Next mode: %s, where Kira is most likely to win.
+kira.msg.rotation.retry=Next mode: %s, to see if Kira wins more there now.
 kira.msg.rotation.noOpponent=No opponent for two minutes, switching to %s.
 kira.msg.autoStop.games=Number of games reached: the bot is stopping.
 kira.msg.autoStop.minutes=Playing time reached: the bot is stopping.

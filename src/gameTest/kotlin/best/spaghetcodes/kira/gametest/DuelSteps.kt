@@ -39,11 +39,22 @@ suspend fun Steps.queue() {
     duel(BotMode.CLASSIC) {
         GameMenuHost.chooseMode(BotMode.SUMO)
         settings.playedModes = listOf(BotMode.SUMO, BotMode.BOXING)
+        settings.smartRotation = false
         settings.modeRotationGames = 1
     }
     Report.check("Le bot relance avec la feuille de papier", "papier" in FakeHypixel.commands)
     duel(BotMode.SUMO)
-    duel(BotMode.BOXING)
+    duel(BotMode.BOXING) {
+        GameMenuHost.chooseMode(BotMode.CLASSIC)
+        settings.playedModes = listOf(BotMode.CLASSIC, BotMode.OP)
+        settings.smartRotation = true
+        FakeHypixel.isNextRigged = true
+    }
+    // Battu en Classic, le choix intelligent essaie OP, puis le garde s'il y gagne
+    duel(BotMode.CLASSIC, mustLose = true)
+    if (duel(BotMode.OP)?.won == true) {
+        Report.check("Le choix intelligent garde le mode où il vient de gagner", settings.mode == BotMode.OP, settings.mode.displayName)
+    }
     settings.requeue = RequeueMode.FAST
     settings.enableModeRotation = false
 }

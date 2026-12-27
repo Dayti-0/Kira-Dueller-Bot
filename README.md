@@ -36,7 +36,7 @@ Quel que soit le mode, il esquive les flèches tirées de loin, évite le feu au
 Entre deux combats, il peut aussi :
 
 - **enchaîner les parties**, et se reconnecter si le serveur redémarre ;
-- **changer de mode** entre ceux que vous choisissez à l'accueil, en restant plus longtemps là où il débute ou perd ;
+- **changer de mode** entre ceux que vous choisissez à l'accueil : il joue surtout ceux où il gagne le plus pendant la session, et reteste parfois les autres ;
 - **s'arrêter tout seul** après un nombre de parties, un temps de jeu ou 15 défaites de suite ;
 - **apprendre** : à chaque partie il essaie des réglages proches de ceux d'origine, et revient plus souvent à ceux qui gagnent ;
 - **compter les résultats**, y compris ceux de vos propres duels si vous le demandez.

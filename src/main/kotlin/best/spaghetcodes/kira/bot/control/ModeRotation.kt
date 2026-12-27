@@ -1,52 +1,68 @@
 package best.spaghetcodes.kira.bot.control
 
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.stats.GameRecord
 import kotlin.math.roundToInt
 
 /**
- * Change de mode après un certain nombre de parties, ou quand un mode n'a pas d'adversaire.
+ * Change de mode entre deux parties, parmi ceux que le joueur a choisis.
  *
- * Le choix intelligent regarde aussi les résultats. Un mode où le bot débute ou perd dure plus longtemps qu'un mode
- * où il gagne déjà : c'est là qu'il a le plus à apprendre. Trois défaites de suite l'en font sortir, le temps de
- * changer d'adversaire. Et un mode sans adversaire attend avant d'être essayé de nouveau.
+ * À tour de rôle, chaque mode dure le nombre de parties réglé, puis laisse la place au suivant.
+ *
+ * Le choix intelligent cherche à gagner le plus souvent possible. Il garde un mode tant qu'il y gagne. Après une défaite,
+ * il prend celui où le bot a le plus de chances de gagner ([WinChances]). Un mode délaissé depuis longtemps passe quand
+ * même devant, le temps d'une partie : s'il la gagne, il y reste.
+ *
+ * Dans les deux cas, deux minutes sans adversaire font changer de mode. Le choix intelligent ne revient ensuite dans ce
+ * mode qu'après un moment, de plus en plus long si personne n'y vient jamais.
  *
  * Chaque méthode renvoie le mode à lancer, ou null s'il n'y a rien à changer.
  *
- * @param games les parties passées, de la plus ancienne à la plus récente
+ * @param games les parties connues, de la plus ancienne à la plus récente
+ * @param sessionStart heure du lancement du jeu
  */
-class ModeRotation(private val games: () -> List<GameRecord>, private val clock: () -> Long) {
+class ModeRotation(
+    private val games: () -> List<GameRecord>,
+    private val sessionStart: () -> Long,
+    private val clock: () -> Long
+) {
 
-    enum class Reason { GAMES_PLAYED, LOSSES, NO_OPPONENT }
+    enum class Reason { GAMES_PLAYED, BEST_CHANCES, RETRY, NO_OPPONENT }
 
     data class Switch(val mode: BotMode, val reason: Reason)
 
-    private var gamesPlayed = 0
-    private var lossesInARow = 0
+    /** Une file d'attente quittée faute d'adversaire, [times] fois de suite. */
+    private class EmptyQueue(val leftAt: Long, val times: Int)
+
+    /** Parties d'affilée dans le mode en cours, à tour de rôle. */
+    private var turn = 0
     private var waitingSince: Long? = null
 
-    /** Quand chaque mode a été joué, même sans résultat connu, depuis le lancement du jeu. */
-    private val playedAt = HashMap<BotMode, Long>()
+    /** Parties terminées depuis le lancement du jeu, et combien il y en avait au dernier essai de chaque mode. */
+    private var gamesPlayed = 0
+    private val triedAt = HashMap<BotMode, Int>()
 
-    /** Quand chaque mode a été quitté faute d'adversaire. */
-    private val desertedAt = HashMap<BotMode, Long>()
+    /** Par commande de recherche : Classic et ClassicV2 attendent les mêmes adversaires. */
+    private val emptyQueues = HashMap<String, EmptyQueue>()
 
     fun onMatchStarted(mode: BotMode) {
         waitingSince = null
-        playedAt[mode] = clock()
-        desertedAt -= mode
+        emptyQueues -= mode.queueCommand
     }
 
-    /** [won] est null quand le résultat n'est pas connu. */
+    /** À appeler une fois le résultat enregistré. [won] est null quand il n'est pas connu. */
     fun onMatchEnded(settings: Settings, won: Boolean?): Switch? {
+        turn++
         gamesPlayed++
-        lossesInARow = if (won == false) lossesInARow + 1 else 0
+        triedAt[settings.mode] = gamesPlayed
+        val modes = rotatingModes(settings) ?: return null
         return when {
-            gamesPlayed >= turnLength(settings) -> next(settings, Reason.GAMES_PLAYED)
-            settings.smartRotation && lossesInARow >= MAX_LOSSES -> next(settings, Reason.LOSSES)
-            else -> null
-        }
+            !settings.smartRotation -> if (turn >= settings.modeRotationGames) nextInTurn(modes, settings.mode) else null
+            won == true -> null
+            else -> smartest(modes, hasResult = won != null)
+        }?.takeIf { it.mode != settings.mode }
     }
 
     /** À appeler régulièrement tant qu'aucun duel n'est en cours. */
@@ -54,69 +70,65 @@ class ModeRotation(private val games: () -> List<GameRecord>, private val clock:
         val since = waitingSince ?: clock().also { waitingSince = it }
         if (clock() - since < NO_OPPONENT_MS) return null
         waitingSince = null
-        desertedAt[settings.mode] = clock()
-        return next(settings, Reason.NO_OPPONENT)
+        val modes = rotatingModes(settings) ?: return null
+        leaveEmpty(settings.mode)
+        val next = if (settings.smartRotation) smartest(modes) else nextInTurn(modes, settings.mode)
+        return if (next.mode == settings.mode) null else Switch(next.mode, Reason.NO_OPPONENT)
     }
 
     /** Le bot est mis en marche, ou le joueur a choisi un autre mode lui-même. */
     fun reset() {
-        gamesPlayed = 0
-        lossesInARow = 0
+        turn = 0
         waitingSince = null
-        desertedAt.clear()
+        emptyQueues.clear()
     }
-
-    private fun next(settings: Settings, reason: Reason): Switch? {
-        gamesPlayed = 0
-        lossesInARow = 0
-        val modes = rotatingModes(settings) ?: return null
-        val next = if (settings.smartRotation) best(modes - settings.mode) else modes[(modes.indexOf(settings.mode) + 1) % modes.size]
-        return if (next == null || next == settings.mode) null else Switch(next, reason)
-    }
-
-    // --- Choix intelligent
-
-    /** Parties d'affilée dans le mode en cours : le plus possible là où il reste le plus à apprendre. */
-    private fun turnLength(settings: Settings): Int {
-        val most = settings.modeRotationGames.coerceAtLeast(1)
-        val modes = rotatingModes(settings)
-        if (modes == null || !settings.smartRotation) return most
-        val games = games()
-        return (most * toLearn(settings.mode, games) / modes.maxOf { toLearn(it, games) }).roundToInt().coerceIn(1, most)
-    }
-
-    /** Ce qui reste à apprendre dans [mode] : 1 au tout début, puis la part de défaites dans les dernières parties. */
-    private fun toLearn(mode: BotMode, games: List<GameRecord>): Double {
-        val last = games.filter { it.isIn(mode) }.takeLast(RECENT_GAMES)
-        return (last.count { !it.won } + DOUBT) / (last.size + DOUBT)
-    }
-
-    /** Le mode oublié depuis le plus longtemps, sans revenir trop tôt dans un mode vide. */
-    private fun best(modes: List<BotMode>): BotMode? {
-        val open = modes.filter { mode -> desertedAt[mode].let { it == null || clock() - it >= DESERTED_MS } }
-        return if (open.isEmpty()) modes.minByOrNull { desertedAt.getValue(it) } else leastRecent(open)
-    }
-
-    private fun leastRecent(modes: List<BotMode>): BotMode? {
-        val games = games()
-        return modes.minWithOrNull(compareBy({ playedAt[it] ?: 0L }, { mode -> games.indexOfLast { it.isIn(mode) } }))
-    }
-
-    private fun GameRecord.isIn(mode: BotMode) = byBot && this.mode == mode.displayName
 
     private fun rotatingModes(settings: Settings): List<BotMode>? =
         if (settings.enableModeRotation) settings.rotation.takeIf { it.isNotEmpty() } else null
 
+    private fun nextInTurn(modes: List<BotMode>, current: BotMode): Switch {
+        turn = 0
+        return Switch(modes[(modes.indexOf(current) + 1) % modes.size], Reason.GAMES_PLAYED)
+    }
+
+    // --- Choix intelligent
+
+    private fun smartest(modes: List<BotMode>, hasResult: Boolean = true): Switch {
+        val open = modes.filter(::isOpen).ifEmpty { listOf(modes.minByOrNull { emptyQueues.getValue(it.queueCommand).leftAt }!!) }
+        val all = WinChances(games(), sessionStart())
+        val chances = open.associateWith(all::of)
+        KiraLog.debug("Chances de gagner : " + chances.entries.joinToString { (mode, chance) -> "${mode.displayName} ${(chance * 100).roundToInt()} %" })
+
+        val best = open.maxByOrNull(chances::getValue)!!
+        // Sans résultat, rien ne dit où le bot gagne : chaque mode a son tour
+        val patience = if (hasResult) RETRY_AFTER * (open.size - 1) else 1
+        val forgotten = open.filter { gamesSince(it) >= patience }
+            .maxWithOrNull(compareBy(::gamesSince, chances::getValue))
+        return if (forgotten == null || forgotten == best) Switch(best, Reason.BEST_CHANCES) else Switch(forgotten, Reason.RETRY)
+    }
+
+    /** Parties jouées depuis le dernier essai de [mode], ou depuis le lancement du jeu. */
+    private fun gamesSince(mode: BotMode): Int = gamesPlayed - (triedAt[mode] ?: 0)
+
+    private fun leaveEmpty(mode: BotMode) {
+        val times = emptyQueues[mode.queueCommand]?.times ?: 0
+        emptyQueues[mode.queueCommand] = EmptyQueue(clock(), times + 1)
+        BotMode.values().filter { it.queueCommand == mode.queueCommand }.forEach { triedAt[it] = gamesPlayed }
+    }
+
+    /** Une file vide est évitée dix minutes, puis vingt, puis quarante. */
+    private fun isOpen(mode: BotMode): Boolean {
+        val empty = emptyQueues[mode.queueCommand] ?: return true
+        return clock() - empty.leftAt >= EMPTY_QUEUE_MS shl minOf(empty.times - 1, 2)
+    }
+
     companion object {
         const val NO_OPPONENT_MS = 120_000L
 
-        /** Temps laissé à un mode vide pour se remplir. */
-        const val DESERTED_MS = 600_000L
+        /** Temps laissé à une file vide pour se remplir, la première fois. */
+        const val EMPTY_QUEUE_MS = 600_000L
 
-        private const val MAX_LOSSES = 3
-        private const val RECENT_GAMES = 20
-
-        /** Compte comme autant de défaites : quelques victoires au début ne prouvent encore rien. */
-        private const val DOUBT = 2.0
+        /** Avec trois modes, chacun est donc rejoué au moins toutes les vingt parties environ. */
+        private const val RETRY_AFTER = 10
     }
 }

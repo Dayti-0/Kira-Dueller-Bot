@@ -51,6 +51,7 @@ class MenuLayoutTest {
         hitBlockMode = 2
         enableModeRotation = true
         rotation = BotMode.values().toList()
+        smartRotation = false
         sendStartMessage = true
         minCPS = 10
         clickStartCPS = 20

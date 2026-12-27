@@ -90,7 +90,7 @@ object SettingsCatalog {
             ),
             slider(
                 Settings::modeRotationGames, ValueScale.of(1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 200, 500, 1000), ValueUnit.GAMES
-            )
+            ) { !it.smartRotation }
         ),
         SettingsSection(
             "autoStop", Icon.POWER,

@@ -103,7 +103,7 @@ object Bot {
 
     private val flow = MatchFlow(Clock::now)
     private val queue = QueueController(Tasks.session, Clock::now, QueueGame)
-    private val rotation = ModeRotation(Stats::recentGames, Clock::now)
+    private val rotation = ModeRotation(Stats::recentGames, Stats::sessionStart, Clock::now)
     private val autoStop = AutoStop(Clock::now)
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
     private val lobbyReturn = LobbyReturn(Tasks.client, Clock::now) {
@@ -399,7 +399,7 @@ object Bot {
         // Le joueur a choisi un autre mode pendant le combat
         if (match.mode != settings.mode) return queue.requestNewMode(pause)
         val switch = rotation.onMatchEnded(settings, match.won)
-        if (switch != null) return changeMode(switch, Celebration.remainingMs())
+        if (switch != null) return changeMode(switch, pause)
         queue.request(pause, byCommand = settings.requeue == RequeueMode.FAST)
     }
 
@@ -482,7 +482,8 @@ object Bot {
         Kira.changeMode(switch.mode)
         val message = when (switch.reason) {
             ModeRotation.Reason.GAMES_PLAYED -> "kira.msg.rotation.games"
-            ModeRotation.Reason.LOSSES -> "kira.msg.rotation.losses"
+            ModeRotation.Reason.BEST_CHANCES -> "kira.msg.rotation.best"
+            ModeRotation.Reason.RETRY -> "kira.msg.rotation.retry"
             ModeRotation.Reason.NO_OPPONENT -> "kira.msg.rotation.noOpponent"
         }
         KiraLog.info(tr(message, switch.mode.displayName))

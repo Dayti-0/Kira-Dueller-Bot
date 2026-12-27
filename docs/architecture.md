@@ -7,6 +7,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Une seule règle sur les threads](#une-seule-règle-sur-les-threads)
 - [Écrire une stratégie](#écrire-une-stratégie)
 - [L'apprentissage](#lapprentissage)
+- [Le choix du mode suivant](#le-choix-du-mode-suivant)
 - [La cadence des clics](#la-cadence-des-clics)
 - [L'interface](#linterface)
 - [La caméra cinématique](#la-caméra-cinématique)
@@ -119,6 +120,19 @@ param("fightDistance", 14, 34, 1, 24)
 La note d'une partie va de 0 à 1 : le résultat compte pour 70 %, la part des coups donnés pour 30 %. Une seule partie ne dit presque rien, il en faut plusieurs centaines pour confirmer un réglage. La page « Apprentissage » affiche cette certitude.
 
 La visée à l'arc s'apprend autrement, car chaque flèche en dit long. `ArrowWatch` refait le vol de chaque flèche du bot et note où elle est passée par rapport à l'adversaire. `BowCalibration` en déduit de combien il aurait fallu viser plus haut et plus en avant, et fait la moyenne des flèches tirées à peu près d'aussi loin. Cette correction s'ajoute au calcul de `Projectile`, dans tous les modes.
+
+## Le choix du mode suivant
+
+Quand le joueur a choisi plusieurs modes, `ModeRotation` décide duquel jouer, entre deux parties. « À tour de rôle » les prend dans l'ordre. « Intelligent » cherche à gagner le plus souvent possible :
+
+1. Après une victoire, il garde le mode.
+2. Après une défaite, il prend celui qui a la meilleure note dans `WinChances`.
+3. Un mode laissé de côté trop longtemps (dix parties par autre mode choisi) passe devant, le temps d'une partie. S'il la gagne, il est gardé.
+4. Une file d'attente sans adversaire est évitée pendant dix minutes, puis vingt, puis quarante.
+
+La note d'un mode est une part de victoires. Elle part de ses vingt dernières parties des sessions passées, qui ne pèsent pas plus que trois parties, et s'ajuste avec celles de la session. À chaque partie jouée, dans n'importe quel mode, les précédentes comptent 5 % de moins : un mode qui a mal commencé retrouve donc sa chance, et un mode qui cesse de réussir est vite quitté. Un petit bonus sur la note de départ fait passer devant, à résultats égaux, le mode le moins essayé.
+
+Ces nombres viennent de sessions simulées, avec deux à huit modes dont les chances de gagner changent en cours de route. Autour de ces valeurs, le résultat ne change presque pas.
 
 ## La cadence des clics
 
