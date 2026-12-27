@@ -2,7 +2,8 @@ package best.spaghetcodes.kira.bot.bots
 
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Strategy
-import best.spaghetcodes.kira.bot.features.ArrowDodge
+import best.spaghetcodes.kira.bot.features.Approach
+import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
@@ -35,10 +36,11 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     private val rodParams = RodParams(values)
     protected val opponentWatch = OpponentWatch(values)
     protected val bow = BowShooter()
-    protected val parry = SwordParry(params.parryHold, params.parryCooldownMs, params.parryJumpCd)
+    protected val parry = SwordParry()
     private val rod = RodTactics(rodParams, opponentWatch, bow)
-    private val arrowDodge = ArrowDodge(bow)
+    private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
+    private val approach = Approach()
     private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Début réel du combat, une fois le joueur en état de bouger. */
@@ -63,8 +65,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected abstract fun updateJump(player: EntityPlayer, distance: Float)
 
     protected abstract fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float)
-
-    protected abstract fun shouldParry(distance: Float): Boolean
 
     /** Vrai si l'adversaire bande ou va sans doute bander son arc. */
     protected open val isBowThreat: Boolean
@@ -99,7 +99,8 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
-        if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        approach.stop()
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
@@ -109,35 +110,17 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         Movement.startForward()
         if (distance < 1.5f && !isBusy() && !Inventory.isHolding("sword")) Inventory.select("sword")
         if (bow.isDrawing && distance < params.bowCancelCloseDist) bow.cancel()
-        updateParry(player, distance)
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, isBowThreat)) return
         if (tryBow(player, distance, turnsAway)) return
+        if (!isBusy() && !turnsAway && distance > FREE_LOOK && !isBowThreat) return approach.tick(player, opponent)
         strafe(player, distance, turnsAway)
     }
 
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
     protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy
-
-    // --- Parade
-
-    private fun updateParry(player: EntityPlayer, distance: Float) {
-        when {
-            parry.isActive -> if (
-                distance >= params.parryCloseCancelDist && player.onGround && now() - hurtAt > 260 && canHop()
-            ) {
-                if (parry.hop()) onHop()
-            }
-            arrowDodge.isCornered && isBowThreat && shouldParry(distance) && !isBusy() && parry.isReady &&
-                Inventory.isHolding("sword") && WorldUtils.isPathClear(player, distance) -> parry.start()
-        }
-    }
-
-    protected open fun canHop(): Boolean = true
-
-    protected open fun onHop() {}
 
     // --- Arc
 
@@ -163,7 +146,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
             shoot { openVolleyShots++; openShotAt = now() }
             return true
         }
-        val isReply = isBowThreat && distance >= 12f && now - reactiveShotAt >= params.reactiveCdMs &&
+        val isReply = isBowThreat && distance >= REPLY_MIN && now - reactiveShotAt >= params.reactiveCdMs &&
             WorldUtils.isPathClear(player, distance)
         if (isReply) {
             shoot { reactiveShotAt = now() }
@@ -179,11 +162,15 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         bow.shoot(onDone = onDone)
     }
 
+    private companion object {
+        const val REPLY_MIN = 18f
+        const val FREE_LOOK = 99f
+    }
+
     // --- Pas de côté
 
     private fun strafe(player: EntityPlayer, distance: Float, turnsAway: Boolean) {
         when {
-            parry.isActive -> Strafe.towards(parry.side)
             turnsAway -> Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
             distance < Strafe.MIN_DISTANCE -> Strafe.stop()
             else -> Strafe.wander()

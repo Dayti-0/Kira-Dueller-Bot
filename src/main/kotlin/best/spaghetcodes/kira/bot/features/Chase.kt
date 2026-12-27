@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.bot.features
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.Extensions.scale
@@ -29,6 +30,7 @@ class Chase {
     /** Les deux joueurs arrivent chacun d'un bout de l'arène : le centre est au milieu. */
     private var center: Vec3? = null
     private var velocity = Vec3(0.0, 0.0, 0.0)
+    private var leaving = 0.0
 
     private var contactAt = 0L
     private var closest = 0f
@@ -41,6 +43,14 @@ class Chase {
     var isKeptAway = false
         private set
 
+    /** Il tourne le dos et s'éloigne : il ne peut pas frapper, et le bot peut regarder où il court. */
+    var isFleeing = false
+        private set
+
+    private var backTurnedAt = 0L
+    private var facedAt = 0L
+    private var awayAt = 0L
+
     /** La poursuite tient le regard et les touches de déplacement. */
     var isRunning = false
         private set
@@ -50,10 +60,22 @@ class Chase {
         if (center == null) center = Vec3((player.posX + opponent.posX) / 2, 0.0, (player.posZ + opponent.posZ) / 2)
         velocity = velocity.scale(1 - SMOOTHING).add(opponent.getVelocity().scale(SMOOTHING))
         val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning)
-        if (hasCast) turnAt = hooks.nextCastAt - TURN_BEFORE_MS + RandomUtils.randomIntInRange(-25, 25)
+        val looksAhead = distance >= AIM_DISTANCE
+        if (hasCast) turnAt = hooks.nextCastAt - (if (looksAhead) TURN_LOOK_BEFORE_MS else TURN_BEFORE_MS) + RandomUtils.randomIntInRange(-25, 25)
 
         val now = Clock.now()
-        if (distance < CONTACT_DISTANCE || contactAt == 0L) {
+        val away = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
+        leaving = velocity.dotProduct(away)
+        val turned = EntityUtils.get2dLookVec(opponent).dotProduct(away)
+        if (turned < BACK_TURNED) backTurnedAt = now
+        if (turned > FACING) facedAt = now
+        if (now - backTurnedAt >= FLEE_AFTER_MS && leaving > FLEE_SPEED) isFleeing = true
+        if (now - facedAt >= FACED_AFTER_MS) isFleeing = false
+        // Il revient se battre : de face, et en avançant
+        if (turned > RETURN_FACING || leaving > -RETURN_SPEED || distance > RETURN_DISTANCE) awayAt = now
+        val isBack = now - awayAt >= RETURN_AFTER_MS
+
+        if (distance < CONTACT_DISTANCE || isBack || contactAt == 0L) {
             contactAt = now
             closest = distance
             closestAt = now
@@ -64,7 +86,7 @@ class Chase {
             closestAt = now
         }
         closest = maxOf(closest, distance - MAX_GAP)
-        val patience = if (hooks.isActive) PATIENCE_ROD_MS else PATIENCE_MS
+        val patience = if (hooks.isActive) PATIENCE_ROD_MS else if (isFleeing) PATIENCE_FLEE_MS else PATIENCE_MS
         if (now - closestAt > patience && now - contactAt > patience) isKeptAway = true
     }
 
@@ -77,10 +99,11 @@ class Chase {
             stop()
             return false
         }
+        val towards = cutOff(player, opponent)
+        if (!isFleeing && distance < AIM_DISTANCE) return pressOn(player, opponent, distance, towards)
         isRunning = true
         val isUnderHooks = hooks.isActive && distance < HOOK_RANGE
-        val towards = cutOff(player, opponent)
-        val direction = if (isUnderHooks) zigzag(player, towards) else around(player, towards)
+        val direction = if (isUnderHooks) zigzag(player, towards, TURNING_LOOK_ANGLE) else around(player, towards)
         Aim.heldYaw = direction.yaw
         Movement.startForward()
         Movement.startSprinting()
@@ -88,6 +111,26 @@ class Chase {
         // Courir en sautant va plus vite, mais on ne change plus de direction une fois en l'air
         val isAligned = abs(MathHelper.wrapAngleTo180_float(direction.yaw - player.rotationYaw)) < JUMP_ANGLE
         if (isAligned && !hooks.isActive) Movement.startJumping() else Movement.stopJumping()
+        return true
+    }
+
+    /** Il fait face : avance vers lui sans le quitter des yeux. */
+    private fun pressOn(player: EntityPlayer, opponent: EntityPlayer, distance: Float, towards: Vec3): Boolean {
+        isRunning = true
+        val straight = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
+        // Tout près, un pas de côté lui offre le premier coup : seulement s'il recule
+        val isClose = distance < CLOSE_DISTANCE && leaving < BACKING_SPEED
+        val isUnderHooks = hooks.isActive && distance < HOOK_RANGE && !isClose
+        val direction = if (isClose) straight else if (isUnderHooks) zigzag(player, towards, TURNING_ANGLE) else around(player, towards)
+        // Angle du chemin voulu, depuis l'adversaire et vers la gauche
+        val angle = MathHelper.wrapAngleTo180_float(straight.yaw - direction.yaw)
+        val lane = if (angle > LANE_ANGLE) 1 else if (angle < -LANE_ANGLE) -1 else 0
+        val offset = (angle - lane * 45f).coerceIn(-MAX_OFFSET, MAX_OFFSET)
+        Aim.heldYaw = if (abs(offset) < 3f) null else straight.yaw - offset
+        Movement.startForward()
+        Movement.startSprinting()
+        if (lane == 0) Strafe.stop() else Strafe.towards(Side.left(lane > 0))
+        if (!isUnderHooks && lane == 0 && distance > PRESS_JUMP) Movement.startJumping() else Movement.stopJumping()
         return true
     }
 
@@ -106,13 +149,13 @@ class Chase {
     }
 
     /** Change de côté juste avant chaque lancer, ou garde le même, selon ce qui évite le plus d'hameçons. */
-    private fun zigzag(player: EntityPlayer, towards: Vec3): Vec3 {
+    private fun zigzag(player: EntityPlayer, towards: Vec3, turningAngle: Double): Vec3 {
         val now = Clock.now()
         if (now >= turnAt) {
             if (hooks.shouldTurn) side = side.opposite
             turnAt = now + RandomUtils.randomIntInRange(350, 500)
         }
-        val angle = if (hooks.shouldTurn) TURNING_ANGLE else STEADY_ANGLE
+        val angle = if (hooks.shouldTurn) turningAngle else STEADY_ANGLE
         fun way(side: Side) = towards.rotateLeft(if (side == Side.LEFT) angle else -angle)
         if (!hasRoom(player, way(side)) && hasRoom(player, way(side.opposite))) side = side.opposite
         return way(side)
@@ -137,15 +180,34 @@ class Chase {
         /** Temps sans contact ni progrès avant de poursuivre. Une canne ne laisse aucun doute. */
         private const val PATIENCE_MS = 2500L
         private const val PATIENCE_ROD_MS = 800L
+        private const val PATIENCE_FLEE_MS = 2500L
 
         private const val HOOK_RANGE = 10f
+
+        private const val PRESS_JUMP = 7f
+        private const val LANE_ANGLE = 22f
+        private const val MAX_OFFSET = 20f
+        private const val BACK_TURNED = 0.1
+        private const val FACING = -0.6
+        private const val FLEE_AFTER_MS = 250L
+        private const val FLEE_SPEED = 0.05
+        private const val FACED_AFTER_MS = 100L
+        private const val RETURN_FACING = -0.85
+        private const val RETURN_DISTANCE = 8f
+        private const val RETURN_SPEED = 0.1
+        private const val RETURN_AFTER_MS = 200L
 
         /** [EntityPlayer.hurtTime] part de 10 et baisse d'un point par tick. */
         private const val JUST_HURT = 8
 
         /** Assez tôt pour que l'hameçon parte du mauvais côté, assez tard pour que l'adversaire ne le voie pas. */
-        private const val TURN_BEFORE_MS = 300L
-        private const val TURNING_ANGLE = 45.0
+        private const val TURN_BEFORE_MS = 200L
+        private const val TURNING_ANGLE = 38.0
+        private const val TURNING_LOOK_ANGLE = 45.0
+        private const val TURN_LOOK_BEFORE_MS = 300L
+        private const val AIM_DISTANCE = 99f
+        private const val CLOSE_DISTANCE = 0f
+        private const val BACKING_SPEED = 0.05
         private const val STEADY_ANGLE = 35.0
 
         private const val JUMP_ANGLE = 25f
