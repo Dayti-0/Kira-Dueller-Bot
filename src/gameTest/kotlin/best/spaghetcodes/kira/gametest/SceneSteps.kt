@@ -115,6 +115,8 @@ suspend fun Steps.evaders() {
         val detail = "${it.swordHits} coups d'épée en ${it.seconds} s, touché par ${it.hooksTaken} hameçons sur ${it.hooksFaced}"
         Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
         Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
+        val isWatched = it.facedTicks > 100 && it.lookAwayTicks * 10 <= it.facedTicks
+        Report.check("Il ne quitte pas des yeux un adversaire proche qui lui fait face", isWatched, "${it.lookAwayTicks} ticks sur ${it.facedTicks}")
     }
 }
 

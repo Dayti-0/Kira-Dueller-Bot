@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.bot.features
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.Extensions.scale
@@ -21,14 +22,20 @@ import kotlin.math.sqrt
  * Le suivre ne mène à rien, il garde son avance. Le bot reste donc entre lui et le centre de l'arène, et avance
  * vers lui : à chaque virage il a moins de chemin à faire, et finit par le coincer contre un mur puis dans un
  * coin. Face à une canne, il s'approche en zigzag.
+ *
+ * Tant que l'adversaire fait face, il peut frapper : le bot le garde dans son viseur et se dirige avec les touches.
  */
 class Chase {
 
     private val hooks = HookWatch()
+    private val flight = FleeWatch()
 
     /** Les deux joueurs arrivent chacun d'un bout de l'arène : le centre est au milieu. */
     private var center: Vec3? = null
     private var velocity = Vec3(0.0, 0.0, 0.0)
+
+    /** Vitesse à laquelle l'adversaire s'éloigne du bot, en blocs par tick. */
+    private var leaving = 0.0
 
     private var contactAt = 0L
     private var closest = 0f
@@ -37,7 +44,7 @@ class Chase {
     private var side = Side.random()
     private var turnAt = 0L
 
-    /** L'adversaire garde ses distances depuis un moment. Reste vrai jusqu'au prochain contact. */
+    /** L'adversaire garde ses distances depuis un moment. Reste vrai jusqu'à ce qu'il revienne ou se laisse approcher. */
     var isKeptAway = false
         private set
 
@@ -51,9 +58,12 @@ class Chase {
         velocity = velocity.scale(1 - SMOOTHING).add(opponent.getVelocity().scale(SMOOTHING))
         val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning)
         if (hasCast) turnAt = hooks.nextCastAt - TURN_BEFORE_MS + RandomUtils.randomIntInRange(-25, 25)
+        val away = directionTo(player, opponent)
+        leaving = velocity.dotProduct(away)
+        flight.update(EntityUtils.get2dLookVec(opponent).dotProduct(away), leaving, distance)
 
         val now = Clock.now()
-        if (distance < CONTACT_DISTANCE || contactAt == 0L) {
+        if (distance < CONTACT_DISTANCE || flight.isBack || contactAt == 0L) {
             contactAt = now
             closest = distance
             closestAt = now
@@ -78,17 +88,35 @@ class Chase {
             return false
         }
         isRunning = true
-        val isUnderHooks = hooks.isActive && distance < HOOK_RANGE
-        val towards = cutOff(player, opponent)
-        val direction = if (isUnderHooks) zigzag(player, towards) else around(player, towards)
-        Aim.heldYaw = direction.yaw
         Movement.startForward()
         Movement.startSprinting()
+        if (flight.isFleeing) runAfter(player, opponent) else pressOn(player, opponent, distance)
+        return true
+    }
+
+    /** Il tourne le dos : lui couper la route, en regardant où l'on court. */
+    private fun runAfter(player: EntityPlayer, opponent: EntityPlayer) {
+        val direction = around(player, cutOff(player, opponent))
+        Aim.heldYaw = direction.yaw
         Strafe.stop()
         // Courir en sautant va plus vite, mais on ne change plus de direction une fois en l'air
         val isAligned = abs(MathHelper.wrapAngleTo180_float(direction.yaw - player.rotationYaw)) < JUMP_ANGLE
-        if (isAligned && !hooks.isActive) Movement.startJumping() else Movement.stopJumping()
-        return true
+        if (isAligned) Movement.startJumping() else Movement.stopJumping()
+    }
+
+    /** Il fait face : avancer sur lui sans le quitter des yeux. */
+    private fun pressOn(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        val straight = directionTo(player, opponent)
+        val dodges = hooks.isActive && distance < HOOK_RANGE
+        val direction = when {
+            isWithinReach(distance, leaving) -> straight
+            dodges -> zigzag(player, cutOff(player, opponent))
+            else -> around(player, cutOff(player, opponent))
+        }
+        val path = Path.at(MathHelper.wrapAngleTo180_float(straight.yaw - direction.yaw))
+        Aim.heldYaw = if (path.look == 0f) null else straight.yaw - path.look
+        path.side?.let { Strafe.towards(it) } ?: Strafe.stop()
+        if (!dodges && path.side == null && distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
     }
 
     /** Rend le regard et les touches à la stratégie. */
@@ -124,6 +152,36 @@ class Chase {
 
     private fun hasRoom(player: EntityPlayer, direction: Vec3) = WorldUtils.hasRoom(player, direction, 2)
 
+    private fun directionTo(player: EntityPlayer, opponent: EntityPlayer) =
+        Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
+
+    /**
+     * Façon de suivre un chemin en gardant l'adversaire dans le viseur, ou tout près.
+     *
+     * @property side pas de côté à ajouter : avec « avancer », il mène à 45° du regard sans ralentir la course
+     * @property look angle entre l'adversaire et le regard, en degrés, positif vers la gauche
+     */
+    internal class Path private constructor(val side: Side?, val look: Float) {
+        companion object {
+            private const val STRAFE_ANGLE = 45f
+
+            /** Plus loin, l'adversaire sortirait du champ où un coup reste possible. */
+            private const val MAX_LOOK = 20f
+            private const val MIN_LOOK = 3f
+
+            /** Le chemin qui part à [angle] degrés de l'adversaire, vers la gauche s'il est positif. */
+            fun at(angle: Float): Path {
+                val side = if (abs(angle) < STRAFE_ANGLE / 2) null else Side.left(angle > 0)
+                val left = angle - when (side) {
+                    Side.LEFT -> STRAFE_ANGLE
+                    Side.RIGHT -> -STRAFE_ANGLE
+                    null -> 0f
+                }
+                return Path(side, if (abs(left) < MIN_LOOK) 0f else left.coerceIn(-MAX_LOOK, MAX_LOOK))
+            }
+        }
+    }
+
     companion object {
         private const val CONTACT_DISTANCE = 3.5f
 
@@ -140,12 +198,21 @@ class Chase {
 
         private const val HOOK_RANGE = 10f
 
+        /** À cette distance, un pas de côté offre le premier coup à l'adversaire. */
+        private const val CLOSE_DISTANCE = 5.5f
+
+        /** En blocs par tick. Celui qui recule plus vite que cela n'est pas là pour frapper. */
+        private const val BACKING_SPEED = 0.05
+
+        /** Un saut fait gagner du terrain, mais arrive en l'air devant l'adversaire s'il est trop court. */
+        private const val JUMP_DISTANCE = 7f
+
         /** [EntityPlayer.hurtTime] part de 10 et baisse d'un point par tick. */
         private const val JUST_HURT = 8
 
         /** Assez tôt pour que l'hameçon parte du mauvais côté, assez tard pour que l'adversaire ne le voie pas. */
-        private const val TURN_BEFORE_MS = 300L
-        private const val TURNING_ANGLE = 45.0
+        private const val TURN_BEFORE_MS = 200L
+        private const val TURNING_ANGLE = 38.0
         private const val STEADY_ANGLE = 35.0
 
         private const val JUMP_ANGLE = 25f
@@ -156,6 +223,13 @@ class Chase {
 
         /** Chemin fait par le bot pendant ce temps. */
         private const val REACH = 3.4
+
+        /**
+         * Vrai si l'adversaire peut frapper dans l'instant : mieux vaut foncer sur lui que s'écarter de sa canne.
+         * [leaving] : vitesse à laquelle il s'éloigne.
+         */
+        internal fun isWithinReach(distance: Float, leaving: Double): Boolean =
+            distance < CLOSE_DISTANCE && leaving < BACKING_SPEED
 
         /**
          * Direction à suivre pour couper la route à [runner] : rejoint la ligne qui va de [center] à lui, puis la

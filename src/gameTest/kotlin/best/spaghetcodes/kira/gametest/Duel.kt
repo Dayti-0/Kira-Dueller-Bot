@@ -18,10 +18,13 @@ import net.minecraft.potion.Potion
 import net.minecraft.potion.PotionEffect
 import net.minecraft.util.BlockPos
 import net.minecraft.util.ChatComponentText
+import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import net.minecraft.world.WorldServer
 import net.minecraftforge.event.entity.living.LivingHurtEvent
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
@@ -118,6 +121,12 @@ class Duel(
 
     /** Plus longue durée, en ticks, passée par le joueur à moins d'un bloc du même endroit. */
     @Volatile var longestStop = 0
+        private set
+
+    /** Ticks passés tout près d'un adversaire tourné vers le joueur, et ceux où le joueur regardait ailleurs. */
+    @Volatile var facedTicks = 0
+        private set
+    @Volatile var lookAwayTicks = 0
         private set
 
     /** Blocs parcourus par le joueur, sans la hauteur. */
@@ -310,7 +319,17 @@ class Duel(
             stopTicks = 0
         }
         longestStop = maxOf(longestStop, ++stopTicks)
+        if (distance <= 8 && angleBetween(rival, player) < 45) {
+            facedTicks++
+            if (angleBetween(player, rival) > 45) lookAwayTicks++
+        }
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
+    }
+
+    /** Angle entre le regard de [who] et [other], vus de dessus, en degrés. */
+    private fun angleBetween(who: EntityPlayer, other: EntityPlayer): Double {
+        val yaw = Math.toDegrees(atan2(other.posZ - who.posZ, other.posX - who.posX)) - 90
+        return abs(MathHelper.wrapAngleTo180_double(who.rotationYaw - yaw))
     }
 
     /** De loin, le feu s'allume sur le chemin du joueur ; de près, sous ses pieds. Comme avec un vrai briquet. */
