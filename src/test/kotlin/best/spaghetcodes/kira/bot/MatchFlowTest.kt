@@ -69,6 +69,22 @@ class MatchFlowTest {
     }
 
     @Test
+    fun `the fight is over as soon as the winner is known or the summary opens`() {
+        chat("Nixou has joined (1/2)!")
+        assertFalse(flow.isFighting)
+        chat("Opponent: Rival")
+        assertTrue(flow.isFighting)
+        flow.onResult()
+        assertFalse(flow.isFighting)
+
+        flow.onWorldChange()
+        startDuel()
+        assertTrue(flow.isFighting)
+        chat("Classic Duel - 01:23")
+        assertEquals(Phase.PLAYING to false, flow.phase to flow.isFighting)
+    }
+
+    @Test
     fun `a known winner ends the game even without any summary`() {
         startDuel()
         flow.onResult()

@@ -13,9 +13,12 @@ suspend fun Steps.cinematicCamera() {
     hasOwnView("Tant que le bot est arrêté, le joueur garde sa vue et son viseur")
     startBot(BotMode.CLASSIC)
     listOf(BotMode.CLASSIC, BotMode.SUMO, BotMode.BOW).forEach { filmed(it) }
+    Kira.settings.lobbyOnStop = false
     Bot.stop()
     pause(500)
     hasOwnView("Il les retrouve dès que le bot s'arrête")
+    Report.check("Sans l'option qui ramène au lobby, il reste dans la salle", departures() == 0)
+    Kira.settings.lobbyOnStop = true
     Kira.settings.cinematicCamera = false
 }
 

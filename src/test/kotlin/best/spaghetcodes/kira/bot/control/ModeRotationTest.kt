@@ -20,7 +20,7 @@ class ModeRotationTest {
         enableModeRotation = true
         smartRotation = false
         modeRotationGames = 2
-        this.rotation = listOf(SUMO, OP, BOXING)
+        this.rotation = listOf(OP, SUMO, BOXING)
         mode = OP
     }
 
@@ -44,17 +44,10 @@ class ModeRotationTest {
 
     @Test
     fun `the mode changes after the chosen number of games, in a loop`() {
-        assertNull(play())
-        assertEquals(Switch(BOXING, Reason.GAMES_PLAYED), play())
-        assertNull(play())
-        assertEquals(Switch(SUMO, Reason.GAMES_PLAYED), play())
-    }
-
-    @Test
-    fun `starting the bot outside of the sequence goes to its beginning`() {
-        assertNull(rotation.onBotStarted(settings))
-        settings.mode = BOW
-        assertEquals(SUMO, rotation.onBotStarted(settings))
+        for (next in listOf(SUMO, BOXING, OP)) {
+            assertNull(play())
+            assertEquals(Switch(next, Reason.GAMES_PLAYED), play())
+        }
     }
 
     @Test
@@ -63,12 +56,12 @@ class ModeRotationTest {
         now += 119_999
         assertNull(rotation.onWaiting(settings))
         now += 1
-        assertEquals(Switch(BOXING, Reason.NO_OPPONENT), rotation.onWaiting(settings))
+        assertEquals(Switch(SUMO, Reason.NO_OPPONENT), rotation.onWaiting(settings))
 
         // Le compte à rebours repart pour le mode suivant, et après chaque duel
         now += 100_000
         assertNull(rotation.onWaiting(settings))
-        rotation.onMatchStarted(BOXING)
+        rotation.onMatchStarted(SUMO)
         now += 100_000
         assertNull(rotation.onWaiting(settings))
     }
@@ -86,7 +79,6 @@ class ModeRotationTest {
             settings.rotation = listOf(OP, SUMO)
             settings.enableModeRotation = false
             assertNull(play())
-            assertNull(rotation.onBotStarted(settings))
         }
     }
 

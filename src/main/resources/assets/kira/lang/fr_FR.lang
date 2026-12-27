@@ -34,13 +34,11 @@ kira.phase.playingAgainst=Combat contre %s
 # Accueil
 kira.home.key=ou touche %s
 kira.home.session=Cette session
-kira.home.modes=Mode de jeu
-kira.home.tickHint=Cochez-en plusieurs pour alterner
+kira.home.modes=Modes de jeu
+kira.home.severalModes=Choisissez-en plusieurs pour alterner
 kira.home.smartRotation=Changement intelligent
 kira.home.fixedRotation=À tour de rôle
-kira.home.tick=Jouer aussi ce mode
-kira.home.untick=Ne plus jouer ce mode
-kira.home.lastTick=Il faut garder au moins un mode
+kira.home.lastMode=Choisissez d'abord un autre mode
 kira.home.neverPlayed=Jamais joué
 kira.home.record=%s victoires, %s défaites
 kira.home.recent=Dernières parties
@@ -204,16 +202,12 @@ kira.setting.rqNoGame=Relance de la recherche
 kira.setting.rqNoGame.info=Nouvelle demande si rien n'a commencé après ce délai.
 
 kira.section.rotation=Rotation des modes
-kira.setting.enableModeRotation=Changer de mode tout seul
-kira.setting.enableModeRotation.info=Après quelques parties, ou au bout de deux minutes sans adversaire.
 kira.setting.rotationStyle=Mode suivant
-kira.setting.rotationStyle.info=Intelligent : plus longtemps là où Kira débute ou perd, mais il change après trois défaites de suite.
+kira.setting.rotationStyle.info=Quand plusieurs modes sont choisis à l'accueil. Intelligent : plus longtemps là où Kira débute ou perd.
 kira.setting.rotationStyle.smart=Intelligent
-kira.setting.rotationStyle.order=Dans l'ordre
+kira.setting.rotationStyle.order=À tour de rôle
 kira.setting.modeRotationGames=Parties par mode
-kira.setting.modeRotationGames.info=Nombre de parties avant de passer au mode suivant. Avec le choix intelligent, c'est un maximum.
-kira.setting.rotationModes=Modes joués
-kira.setting.rotationModes.info=Cliquer sur un mode l'ajoute ou le retire, comme à l'accueil. Dans l'ordre, le numéro donne son tour.
+kira.setting.modeRotationGames.info=Kira change plus tôt après deux minutes sans adversaire ou, avec le choix intelligent, trois défaites de suite.
 
 kira.section.autoStop=Arrêt automatique
 kira.setting.disconnectAfterGames=Après un nombre de parties
@@ -238,6 +232,8 @@ kira.setting.ggDelay=Délai de fin
 kira.setting.ggDelay.info=Attente après la fin du combat.
 
 kira.section.waiting=Avant et après le combat
+kira.setting.lobbyOnStop=Revenir au lobby à l'arrêt
+kira.setting.lobbyOnStop.info=Si vous arrêtez le bot juste avant ou juste après un duel, il tape /hub pour vous. Il ne quitte jamais un combat en cours.
 kira.setting.lobbyMovement=Bouger dans la salle d'attente
 kira.setting.lobbyMovement.info=Court et saute jusqu'au début du combat.
 kira.setting.winSneak=Danse de la victoire
@@ -323,6 +319,7 @@ kira.unit.milliseconds=%s s
 # Messages dans le chat : pas d'espace insécable, la police de Minecraft ne l'affiche pas
 kira.msg.started=Bot en marche, mode %s.
 kira.msg.stopped=Bot arrêté.
+kira.msg.backToLobby=Retour au lobby.
 kira.msg.leftServer=Le serveur a été quitté : le bot s'est arrêté.
 kira.msg.banned=Ce compte est banni de ce serveur : le bot s'est arrêté.
 kira.msg.reconnectFailed=Impossible de se reconnecter : le bot s'est arrêté.

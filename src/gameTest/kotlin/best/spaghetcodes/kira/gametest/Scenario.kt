@@ -61,6 +61,7 @@ object Scenario {
         // Ces trois parties quittent le monde du faux Hypixel : à garder en dernier
         "enchainement" to listOf(
             Chapter("Enchaînement des parties") { queue() },
+            Chapter("Retour au lobby") { backToLobby() },
             Chapter("Arrêt automatique") { autoStop() }
         ),
         "reconnexion" to listOf(Chapter("Reconnexion") { reconnection() }),

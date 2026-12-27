@@ -57,17 +57,17 @@ suspend fun Steps.askAgain() {
     expect("Et il trouve une partie", 30) { Bot.phase == Phase.PLAYING }
 }
 
-private fun requests() = FakeHypixel.commands.count { it.startsWith("/play") }
-
 /** Le joueur reprend la main en plein combat, puis joue une partie lui-même. */
 suspend fun Steps.ownGame() {
     val status = File(mc.mcDataDir, "kira/kira_status.json")
     expect("L'état du bot est écrit pour un autre écran", 10) {
         status.exists() && status.readText().let { "\"IN_GAME\"" in it && "\"botEnabled\":true" in it && Rival.NAME in it }
     }
-    RealInput.press("semicolon")
-    expect("La touche « ; » l'arrête en plein combat", 5) { !Bot.isRunning }
+    val left = departures()
+    stopBot()
     noKeyHeld()
+    pause(1500)
+    Report.check("Il ne quitte pas un combat en cours", FakeHypixel.duel?.state == Duel.State.FIGHTING && departures() == left)
 
     val before = Stats.session()
     FakeHypixel.isNextRigged = true

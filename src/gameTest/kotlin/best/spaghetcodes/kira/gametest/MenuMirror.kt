@@ -1,7 +1,6 @@
 package best.spaghetcodes.kira.gametest
 
 import best.spaghetcodes.kira.Kira
-import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.ReadableCanvas
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
@@ -31,13 +30,6 @@ class MenuMirror {
     fun click(page: String, text: String) {
         draw(page)
         find(text).let { click(it.centerX, it.centerY) }
-    }
-
-    /** Clique sur le rond d'un mode, en haut à droite de sa tuile, sur la page d'accueil. */
-    fun tick(mode: BotMode) {
-        draw("home")
-        val step = find(BotMode.OP.displayName).x - find(BotMode.CLASSIC_V2.displayName).x
-        find(mode.displayName).let { click(it.x + step - 79f, it.centerY - 7f) }
     }
 
     private fun draw(page: String) {

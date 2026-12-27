@@ -7,6 +7,8 @@ import best.spaghetcodes.kira.core.RequeueMode
 import best.spaghetcodes.kira.utils.TaskQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class QueueControllerTest {
 
@@ -93,6 +95,30 @@ class QueueControllerTest {
         queue.requestNewMode(400)
         letPass(2_000)
         assertEquals(listOf("/play duels_sumo_duel"), sent)
+    }
+
+    @Test
+    fun `a room is expected from the request to the arrival, or for ten seconds`() {
+        fun ask() {
+            queue.request()
+            assertFalse(queue.isRoomAsked)
+            letPass(500)
+            assertTrue(queue.isRoomAsked)
+        }
+        ask()
+        queue.onRoomJoined()
+        assertFalse(queue.isRoomAsked)
+
+        ask()
+        letPass(10_000)
+        assertFalse(queue.isRoomAsked)
+
+        game.phase = Phase.WAITING
+        game.settings.requeue = RequeueMode.PAPER
+        game.hasPaper = true
+        ask()
+        queue.onMatchStarted()
+        assertFalse(queue.isRoomAsked)
     }
 
     @Test

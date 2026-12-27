@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.core
 import best.spaghetcodes.kira.bot.BotMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class SettingsTest {
 
@@ -17,9 +18,9 @@ class SettingsTest {
     }
 
     @Test
-    fun `the rotation keeps its order and drops what does not exist`() {
+    fun `the rotation follows the home page and drops what does not exist`() {
         settings.rotationModes = "Sumo, op,SkyWars,Sumo,,Classic"
-        assertEquals(listOf(BotMode.SUMO, BotMode.OP, BotMode.CLASSIC), settings.rotation)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.OP, BotMode.SUMO), settings.rotation)
 
         settings.rotation = listOf(BotMode.BOW, BotMode.BOW, BotMode.BLITZ)
         assertEquals("Bow,Blitz", settings.rotationModes)
@@ -38,8 +39,7 @@ class SettingsTest {
         settings.choose(BotMode.SUMO)
         assertEquals(BotMode.SUMO, settings.mode)
         assertEquals(listOf(BotMode.SUMO), settings.playedModes)
-        // Les modes cochés avant restent dans la page « Automatisation »
-        assertEquals(false to "Classic,OP", settings.enableModeRotation to settings.rotationModes)
+        assertFalse(settings.enableModeRotation)
     }
 
     @Test

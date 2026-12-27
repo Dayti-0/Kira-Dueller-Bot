@@ -91,27 +91,23 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         else -> tr("kira.phase.lobby")
     }
 
-    /** Dit comment jouer plusieurs modes, ou mène aux réglages de la rotation quand elle est en marche. */
+    /** Dit comment jouer plusieurs modes, ou mène aux réglages de la rotation quand il y en a plusieurs. */
     private fun rotationHint(menu: MenuContext, column: Box, top: Float) {
         val settings = menu.settings
         if (settings.playedModes.size > 1) {
             val label = tr(if (settings.smartRotation) "kira.home.smartRotation" else "kira.home.fixedRotation")
             if (headingLink(menu, column, top, "home.rotation", label)) openRotation()
         } else {
-            menu.canvas.text(tr("kira.home.tickHint"), column.right, top + 9f, Theme.SMALL, Theme.TEXT_FAINT, Align.RIGHT)
+            menu.canvas.text(tr("kira.home.severalModes"), column.right, top + 9f, Theme.SMALL, Theme.TEXT_FAINT, Align.RIGHT)
         }
     }
 
-    /** Un clic sur la tuile choisit le mode. Le rond du coin l'ajoute à ceux entre lesquels le bot change. */
+    /** Un clic ajoute le mode à ceux que le bot joue, ou l'en retire. Les modes choisis sont entourés. */
     private fun modeTile(menu: MenuContext, box: Box, mode: BotMode) {
         val canvas = menu.canvas
         val ui = menu.ui
-        val isChosen = menu.settings.mode == mode
-        // Le rond avant la tuile : le premier touché garde le clic
-        val corner = Box(box.right - 26f, box.y, 26f, 26f)
-        val tickTouch = ui.touch("home.mode.$mode.tick", corner)
         val touch = ui.touch("home.mode.$mode", box)
-        val chosen = ui.animate("home.mode.$mode.chosen", isChosen)
+        val chosen = ui.animate("home.mode.$mode.chosen", mode in menu.settings.playedModes)
         val hover = ui.animate("home.mode.$mode.hover", touch.isHovered)
         canvas.roundRect(box, Theme.RADIUS, mix(Theme.CARD, Theme.CARD_HOVER, maxOf(hover, chosen)))
         if (chosen > 0f) canvas.outline(box, Theme.RADIUS, Theme.ACCENT.fade(chosen))
@@ -123,7 +119,7 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         val total = Stats.total(mode.displayName)
         val textX = badge.right + 11f
         val room = box.right - textX - 8f
-        canvas.text(mode.displayName, textX, box.centerY - 8f, Theme.LABEL, Theme.TEXT, maxWidth = corner.x + 5f - textX)
+        canvas.text(mode.displayName, textX, box.centerY - 8f, Theme.LABEL, Theme.TEXT, maxWidth = room)
         val rate = total.winRate
         if (rate == null) {
             canvas.text(tr("kira.home.neverPlayed"), textX, box.centerY + 9f, Theme.SMALL, Theme.TEXT_FAINT, maxWidth = room)
@@ -132,38 +128,21 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
             val meter = Box(textX + 38f, box.centerY + 7f, room - 42f, 4f)
             canvas.roundRect(meter, 2f, Theme.WIN_TRACK)
             canvas.roundRect(meter.left(meter.width * rate), 2f, Theme.WIN)
-            if (touch.isHovered && !tickTouch.isHovered) ui.tooltip(tr("kira.home.record", total.wins, total.losses))
+            if (touch.isHovered) ui.tooltip(tr("kira.home.record", total.wins, total.losses))
         }
-        if (touch.isClicked && !isChosen) {
+        if (touch.isClicked) {
             ui.clickSound()
-            menu.host.chooseMode(mode)
+            toggle(menu, mode)
         }
-        tick(menu, corner, mode, tickTouch)
     }
 
-    /** Le rond qui ajoute ou retire un mode. Il en reste toujours au moins un. */
-    private fun tick(menu: MenuContext, corner: Box, mode: BotMode, touch: Ui.Touch) {
-        val canvas = menu.canvas
-        val ui = menu.ui
+    private fun toggle(menu: MenuContext, mode: BotMode) {
         val modes = menu.settings.playedModes
-        val isTicked = mode in modes
-        val canChange = !isTicked || modes.size > 1
-        val ticked = ui.animate("home.mode.$mode.ticked", isTicked)
-        val hover = ui.animate("home.mode.$mode.tick.hover", touch.isHovered && canChange)
-        val x = corner.centerX
-        val y = corner.centerY
-        canvas.outline(Box(x - 6.5f, y - 6.5f, 13f, 13f), 6.5f, mix(Theme.TEXT_FAINT.fade(0.55f), Theme.TEXT, hover))
-        if (ticked > 0f) {
-            canvas.circle(x, y, 6.5f, Theme.ACCENT_TOP.fade(ticked))
-            canvas.icon(Icon.CHECK, x, y, 9f, Theme.ON_ACCENT.fade(ticked))
-        }
-        val explanation = if (!isTicked) "kira.home.tick" else if (canChange) "kira.home.untick" else "kira.home.lastTick"
-        if (touch.isHovered) ui.tooltip(tr(explanation))
-        if (!touch.isClicked || !canChange) return
-        ui.clickSound()
-        val played = if (isTicked) modes - mode else modes + mode
+        if (modes == listOf(mode)) return menu.ui.toast(tr("kira.home.lastMode"))
+        val played = if (mode in modes) modes - mode else modes + mode
         menu.settings.playedModes = played
         menu.settingChanged()
+        // C'est le mode en cours qui vient d'être retiré
         if (menu.settings.mode !in played) menu.host.chooseMode(played.first())
     }
 

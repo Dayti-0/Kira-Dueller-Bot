@@ -32,7 +32,7 @@ class ConfigTest {
         	mode_rotation = true
         	rotation_mode_3 = 7
         	show_stats_overlay = false
-        	current_bot = 2
+        	current_bot = 4
 
         [autogg]
         	autogg_message = "bien joué"
@@ -57,10 +57,9 @@ class ConfigTest {
         file.writeText(oldFile)
         val config = load()
 
-        assertEquals(BotMode.OP, config.mode)
+        assertEquals(BotMode.SUMO, config.mode)
         assertFalse(config.enableTuner)
-        assertTrue(config.enableModeRotation)
-        assertEquals(listOf(BotMode.SUMO, BotMode.CLASSIC, BotMode.BLITZ), config.rotation)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.SUMO, BotMode.BLITZ), config.playedModes)
         assertFalse(config.showStatsOverlay)
         assertEquals(9..12, config.clicksPerSecond)
         assertEquals(0.65f, config.lookRand)
@@ -76,6 +75,16 @@ class ConfigTest {
         val lines = file.readLines()
         assertTrue(lines.containsAll(oldFile.lines()), file.readText())
         assertEquals(listOf(file), folder.root.listFiles()?.toList())
+    }
+
+    @Test
+    fun `the current mode is always one of those chosen`() {
+        file.writeText("[general]\ncurrent_bot = 2\nmode_rotation = true\nrotation_modes = \"Sumo,Boxing\"\n")
+        assertEquals(BotMode.SUMO, load().mode)
+
+        // Rotation arrêtée : seul compte le mode choisi
+        file.writeText("[general]\ncurrent_bot = 2\nmode_rotation = false\nrotation_modes = \"Sumo,Boxing\"\n")
+        assertEquals(BotMode.OP, load().mode)
     }
 
     @Test
@@ -103,7 +112,7 @@ class ConfigTest {
         assertEquals(BotMode.BOXING, config.mode)
         assertEquals(0.25f, config.hudX)
         assertEquals("« bien joué » à \"tous\"", config.ggMessage)
-        assertEquals(listOf(BotMode.BOW, BotMode.SUMO), config.rotation)
+        assertEquals(listOf(BotMode.SUMO, BotMode.BOW), config.rotation)
         assertEquals(-1, config.interfaceScale)
     }
 

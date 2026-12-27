@@ -32,7 +32,6 @@ class SettingsCatalogTest {
         val current = (Settings::class.java.methods.first { it.name == "get" + setter.name.removePrefix("set") || it.name == "is" + setter.name.removePrefix("set") }).invoke(settings)
         val changed: Any = when {
             property == "requeueMode" -> RequeueMode.PAPER.name
-            property == "rotationModes" -> "Sumo"
             current is Boolean -> !current
             current is Int -> current + 1
             current is Float -> current + 0.1f
@@ -43,8 +42,8 @@ class SettingsCatalogTest {
 
     @Test
     fun `every stored setting is in the menu, once, and can be reset`() {
-        // Le mode du bot se choisit sur la page d'accueil
-        for (property in stored - "currentBot") {
+        // Les modes se choisissent sur la page d'accueil
+        for (property in stored - setOf("currentBot", "enableModeRotation", "rotationModes")) {
             val settings = DefaultSettings()
             assertTrue(SettingsCatalog.all.all { it.isDefault(settings) })
 

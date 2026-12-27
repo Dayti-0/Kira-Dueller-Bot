@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.control.AntiDetection
 import best.spaghetcodes.kira.bot.control.AutoStop
 import best.spaghetcodes.kira.bot.control.Celebration
 import best.spaghetcodes.kira.bot.control.HitBlock
+import best.spaghetcodes.kira.bot.control.LobbyReturn
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
 import best.spaghetcodes.kira.bot.control.Reconnector
@@ -105,6 +106,10 @@ object Bot {
     private val rotation = ModeRotation(Stats::recentGames, Clock::now)
     private val autoStop = AutoStop(Clock::now)
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
+    private val lobbyReturn = LobbyReturn(Tasks.client, Clock::now) {
+        Chat.info("kira.msg.backToLobby")
+        Chat.send("/hub")
+    }
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 
     /** La connexion au serveur : elle ne change pas quand il envoie le joueur dans un autre monde. */
@@ -149,8 +154,9 @@ object Bot {
         isRunning = true
         runningSince = Clock.now()
         Keys.enabled = true
+        lobbyReturn.cancel()
         autoStop.onBotStarted()
-        rotation.onBotStarted(settings)?.let(Kira::changeMode)
+        rotation.reset()
         KiraLog.info("Bot activé, mode ${settings.mode.displayName}")
         Chat.info("kira.msg.started", settings.mode.displayName, always = true)
 
@@ -164,6 +170,8 @@ object Bot {
     /** [reason] est la clé d'un texte affiché au joueur quand ce n'est pas lui qui a arrêté le bot. */
     fun stop(reason: String? = null) {
         if (!isRunning) return
+        // Une partie dont le vainqueur est connu compte, même si le joueur n'attend pas le récapitulatif
+        if (match?.won != null) closeMatch(null)
         isRunning = false
         pastRunningMs += Clock.now() - runningSince
         fight?.let { ending ->
@@ -179,7 +187,8 @@ object Bot {
         Keys.enabled = false
         KiraLog.info("Bot arrêté" + if (reason == null) "" else " : ${tr(reason)}")
         Chat.info("kira.msg.stopped", always = true)
-        if (reason != null) Chat.warn(reason, always = true)
+        if (reason != null) return Chat.warn(reason, always = true)
+        if (settings.lobbyOnStop && !flow.isFighting) lobbyReturn.start(isInRoom = phase != Phase.LOBBY, isRoomAsked = queue.isRoomAsked)
     }
 
     /** Le joueur choisit un mode. Un combat en cours se termine avec l'ancien. */
@@ -235,7 +244,7 @@ object Bot {
         when (line) {
             is ChatEvent.Outcome -> onOutcome(line.winner, line.loser)
             is ChatEvent.PlayerMessage -> fight?.antiDetection?.onPlayerMessage(line.author, line.text)
-            else -> if (isRunning) onServerMessage(line)
+            else -> if (isRunning) onServerMessage(line) else lobbyReturn.onChat(line)
         }
     }
 
@@ -432,6 +441,7 @@ object Bot {
     /** Le joueur a changé de monde ou de serveur. */
     private fun leaveRoom() {
         flow.onWorldChange()?.let(::onFlowChange)
+        lobbyReturn.onWorldChange()
         attackedId = NOBODY
         if (isRunning) Controls.stopAll()
     }
@@ -449,7 +459,10 @@ object Bot {
 
     private fun onServerMessage(line: ChatEvent) {
         when (line) {
-            is ChatEvent.Joined -> if (phase == Phase.WAITING) LobbyMovement.start(mode.lobbyWalk)
+            is ChatEvent.Joined -> {
+                queue.onRoomJoined()
+                if (phase == Phase.WAITING) LobbyMovement.start(mode.lobbyWalk)
+            }
             is ChatEvent.QueueRefused -> queue.onRefused()
             is ChatEvent.LobbyNeedsConfirmation -> if (phase != Phase.PLAYING) {
                 Tasks.session.after(RandomUtils.randomIntInRange(100, 300)) { Chat.send("/l") }

@@ -1,12 +1,8 @@
 package best.spaghetcodes.kira.gui.menu
 
-import best.spaghetcodes.kira.bot.BotMode
-import best.spaghetcodes.kira.gui.icon
 import best.spaghetcodes.kira.gui.render.Align
 import best.spaghetcodes.kira.gui.render.Box
 import best.spaghetcodes.kira.gui.render.Icon
-import best.spaghetcodes.kira.gui.render.fade
-import best.spaghetcodes.kira.gui.render.mix
 import best.spaghetcodes.kira.gui.settings.Setting
 import best.spaghetcodes.kira.gui.settings.SettingsSection
 import best.spaghetcodes.kira.gui.ui.TOGGLE_HEIGHT
@@ -44,8 +40,6 @@ object SettingRows {
     private const val VALUE_WIDTH = 78f
     private const val INFO_LINE = 16f
     private const val HEADING_HEIGHT = 28f
-    private const val CHIP_HEIGHT = 30f
-    private const val CHIPS_PER_ROW = 4
 
     /** Dessine l'encadré d'une section et renvoie son bas. */
     fun section(menu: MenuContext, column: Box, top: Float, section: SettingsSection, settings: List<Setting>): Float {
@@ -75,18 +69,14 @@ object SettingRows {
 
     private fun textWidth(row: Box, setting: Setting): Float = row.width - 2 * PADDING - 34f - when (setting) {
         is Setting.Switch -> TOGGLE_WIDTH + 12f
-        is Setting.RotationOrder, is Setting.ClickPreview -> 0f
+        is Setting.ClickPreview -> 0f
         else -> controlWidth(row) + 12f
     }
 
     private fun rowHeight(menu: MenuContext, column: Box, setting: Setting): Float {
         val lines = menu.canvas.wrap(info(setting), Theme.BODY, textWidth(column, setting)).size
         val text = 38f + lines * INFO_LINE
-        return when (setting) {
-            is Setting.RotationOrder -> text + 2 * (CHIP_HEIGHT + 8f) + 6f
-            is Setting.ClickPreview -> text + ClickCurve.HEIGHT + 8f
-            else -> text
-        }
+        return if (setting is Setting.ClickPreview) text + ClickCurve.HEIGHT + 8f else text
     }
 
     private fun row(menu: MenuContext, row: Box, setting: Setting) {
@@ -106,7 +96,6 @@ object SettingRows {
             is Setting.Range -> range(menu, control, setting)
             is Setting.Choice -> choice(menu, control, setting)
             is Setting.Text -> text(menu, control, setting)
-            is Setting.RotationOrder -> rotation(menu, row, row.y + 38f + lines.size * INFO_LINE)
             is Setting.ClickPreview -> {
                 ClickCurve.draw(menu, Box(row.x + PADDING, row.y + 38f + lines.size * INFO_LINE, row.width - 2 * PADDING, ClickCurve.HEIGHT))
                 control.x
@@ -119,8 +108,7 @@ object SettingRows {
             }
         }
         if (!setting.isDefault(menu.settings)) {
-            val centerY = if (setting is Setting.RotationOrder) row.y + 24f else row.centerY
-            val button = Box(controlLeft - 32f, centerY - 13f, 26f, 26f)
+            val button = Box(controlLeft - 32f, row.centerY - 13f, 26f, 26f)
             if (ui.iconButton("setting.${setting.id}.reset", button, Icon.RESET, tr("kira.action.resetSetting"), Theme.TEXT_FAINT)) {
                 setting.reset(menu.settings)
                 menu.settingChanged()
@@ -213,42 +201,6 @@ object SettingRows {
             menu.settingChanged()
         }
         return box.x
-    }
-
-    /** Joués dans l'ordre, les modes portent le numéro de leur tour. Un clic en ajoute un à la fin, ou le retire. */
-    private fun rotation(menu: MenuContext, row: Box, top: Float): Float {
-        val canvas = menu.canvas
-        val ui = menu.ui
-        val order = menu.settings.rotation
-        val gap = 8f
-        val width = (row.width - 2 * PADDING - gap * (CHIPS_PER_ROW - 1)) / CHIPS_PER_ROW
-        BotMode.values().forEachIndexed { i, mode ->
-            val chip = Box(
-                row.x + PADDING + (i % CHIPS_PER_ROW) * (width + gap), top + (i / CHIPS_PER_ROW) * (CHIP_HEIGHT + gap), width, CHIP_HEIGHT
-            )
-            val turn = order.indexOf(mode)
-            val touch = ui.touch("setting.rotation.$mode", chip)
-            val chosen = ui.animate("setting.rotation.$mode.chosen", turn >= 0)
-            val hover = ui.animate("setting.rotation.$mode.hover", touch.isHovered)
-            canvas.roundRect(chip, Theme.SMALL_RADIUS, mix(mix(Theme.FIELD, Theme.TRACK, hover * 0.5f), Theme.TRACK, chosen))
-            if (turn >= 0) {
-                canvas.circle(chip.x + 17f, chip.centerY, 9f, Theme.ACCENT_TOP.fade(chosen))
-                if (menu.settings.smartRotation) {
-                    canvas.icon(Icon.CHECK, chip.x + 17f, chip.centerY, 11f, Theme.ON_ACCENT)
-                } else {
-                    canvas.text("${turn + 1}", chip.x + 17f, chip.centerY, Theme.SMALL, Theme.ON_ACCENT, Align.CENTER)
-                }
-            } else {
-                canvas.icon(mode.icon, chip.x + 17f, chip.centerY, 14f, Theme.TEXT_FAINT)
-            }
-            canvas.text(mode.displayName, chip.x + 33f, chip.centerY, Theme.LABEL, mix(Theme.TEXT_SOFT, Theme.TEXT, maxOf(chosen, hover)), maxWidth = width - 38f)
-            if (touch.isClicked) {
-                ui.clickSound()
-                menu.settings.rotation = if (turn >= 0) order - mode else order + mode
-                menu.settingChanged()
-            }
-        }
-        return row.right - PADDING
     }
 
     /** Longueur maximale d'un message du chat, avec un peu de marge pour la commande qui l'envoie. */

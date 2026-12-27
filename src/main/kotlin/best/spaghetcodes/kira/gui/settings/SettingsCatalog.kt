@@ -12,7 +12,6 @@ import best.spaghetcodes.kira.gui.settings.Setting.Companion.decimalSlider
 import best.spaghetcodes.kira.gui.settings.Setting.Companion.slider
 import best.spaghetcodes.kira.gui.settings.Setting.HudPosition
 import best.spaghetcodes.kira.gui.settings.Setting.Range
-import best.spaghetcodes.kira.gui.settings.Setting.RotationOrder
 import best.spaghetcodes.kira.gui.settings.Setting.Switch
 import best.spaghetcodes.kira.gui.settings.Setting.Text
 
@@ -85,15 +84,13 @@ object SettingsCatalog {
         ),
         SettingsSection(
             "rotation", Icon.ARROW_RIGHT,
-            Switch(Settings::enableModeRotation),
             Choice(
                 "rotationStyle", listOf("smart", "order"),
                 { if (it.smartRotation) 0 else 1 }, { s, i -> s.smartRotation = i == 0 }
-            ) { it.enableModeRotation },
+            ),
             slider(
                 Settings::modeRotationGames, ValueScale.of(1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 200, 500, 1000), ValueUnit.GAMES
-            ) { it.enableModeRotation },
-            RotationOrder { it.enableModeRotation }
+            )
         ),
         SettingsSection(
             "autoStop", Icon.POWER,
@@ -118,6 +115,7 @@ object SettingsCatalog {
         ),
         SettingsSection(
             "waiting", Icon.HOURGLASS,
+            Switch(Settings::lobbyOnStop),
             Switch(Settings::lobbyMovement),
             Switch(Settings::winSneak),
             Switch(Settings::antiDetection)

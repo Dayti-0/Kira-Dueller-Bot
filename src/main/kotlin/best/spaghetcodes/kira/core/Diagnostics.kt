@@ -93,6 +93,7 @@ object Diagnostics {
             appendLine("Kira ${BuildInfo.VERSION} · ${SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date())}")
             appendLine("Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")} ${System.getProperty("os.arch")}")
             appendLine("Bot : ${if (Bot.isRunning) "en marche" else "arrêté"}, ${Bot.mode.displayName}, ${Bot.phase}")
+            appendLine("Modes choisis : ${Kira.settings.playedModes.joinToString { it.displayName }}")
             appendLine("Mods : ${Loader.instance().activeModList.joinToString(", ") { "${it.modId} ${it.version}" }}")
             appendLine()
             for (check in checks()) appendLine("[${check.state}] ${check.title} : ${check.detail}")

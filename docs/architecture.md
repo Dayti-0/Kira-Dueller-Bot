@@ -22,7 +22,7 @@ flowchart LR
     game["Minecraft et Forge"] -->|évènements, chat, paquets| bot[Bot]
     bot --> flow["MatchFlow<br>où en est la partie"]
     bot --> strategy["Strategy<br>le combat en cours"]
-    bot --> queue["QueueController, ModeRotation,<br>AutoStop, Reconnector<br>entre deux parties"]
+    bot --> queue["QueueController, ModeRotation,<br>AutoStop, LobbyReturn, Reconnector<br>entre deux parties"]
     tuner["Tuner<br>réglages appris"] --> strategy
     strategy --> player["bot.player<br>regard, clics, touches"]
     player -->|touches enfoncées| game
@@ -36,7 +36,7 @@ flowchart LR
 | `bot.bots` | Les huit stratégies, et les réglages de chacune |
 | `bot.features` | Les gestes communs à plusieurs modes : canne, arc, potions, pas de côté, parade, esquive des flèches, poursuite, défense à la canne |
 | `bot.player` | Ce qui agit sur le joueur : regard, clics, touches, inventaire |
-| `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant, et les options qui s'ajoutent à toutes les stratégies |
+| `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant ou le retour au lobby, et les options qui s'ajoutent à toutes les stratégies |
 | `bot.chat` | La lecture des messages d'Hypixel |
 | `bot.tuning` | L'apprentissage |
 | `core` | Réglages, raccourcis, journal, diagnostic, caméra cinématique et épée de la 1.7 |

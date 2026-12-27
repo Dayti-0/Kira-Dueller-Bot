@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.bot.control.AutoStop
 import best.spaghetcodes.kira.bot.control.Reconnector
 import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.tr
 import net.minecraft.client.gui.GuiDisconnected
 import net.minecraft.client.gui.GuiIngameMenu
@@ -30,11 +31,12 @@ suspend fun Steps.reconnection() {
     noErrors("pendant les reconnexions")
 }
 
-/** Les limites qu'il serait trop long d'atteindre avec de vrais duels. */
+/** Les limites qu'il serait trop long d'atteindre avec de vrais duels, et un arrêt au moment de la victoire. */
 suspend fun Steps.limits() {
     leaveOwnWorld()
     val server = RemoteServer()
     server.open()
+    earlyStop(server)
     losingStreak(server)
     timeLimit(server)
     server.close()
@@ -100,6 +102,25 @@ private suspend fun Steps.restartDuringDuel(server: RemoteServer, hypixel: Remot
     expect("Ce duel a compté : le bot s'arrête après deux parties", 5) { !Bot.isRunning && wasTold("kira.msg.autoStop.games") }
     expect("Et il quitte le serveur", 30) { mc.theWorld == null }
     Kira.settings.disconnectAfterGames = 0
+}
+
+/** Le joueur arrête le bot dès qu'il a gagné. Ce serveur n'a pas de lobby : il ne répond jamais à /hub. */
+private suspend fun Steps.earlyStop(server: RemoteServer) {
+    join(server)
+    val before = Stats.session()
+    server.startDuel()
+    pause(300)
+    server.say("${mc.thePlayer.name} WINNER! $RIVAL")
+    pause(300)
+    Bot.stop()
+    Report.check("Arrêté dès sa victoire, il la compte", Stats.session().wins == before.wins + 1, "$before puis ${Stats.session()}")
+    expect("Il demande aussitôt le lobby", 1) { server.departures == 1 }
+    server.endDuel(isWon = true)
+    pause(8000)
+    Report.check("Sans réponse, il redemande deux fois et s'arrête là", server.departures == 3, server.departures)
+    Report.check("La victoire n'est pas comptée deux fois", Stats.session().games == before.games + 1, Stats.session())
+    Reconnector.quit()
+    expect("Le joueur s'en va", 10) { mc.theWorld == null }
 }
 
 private suspend fun Steps.losingStreak(server: RemoteServer) {

@@ -32,14 +32,6 @@ class ModeRotation(private val games: () -> List<GameRecord>, private val clock:
     /** Quand chaque mode a été quitté faute d'adversaire. */
     private val desertedAt = HashMap<BotMode, Long>()
 
-    /** Le bot est mis en marche : si le mode choisi ne fait pas partie de la rotation, elle commence. */
-    fun onBotStarted(settings: Settings): BotMode? {
-        reset()
-        val modes = rotatingModes(settings) ?: return null
-        if (settings.mode in modes) return null
-        return if (settings.smartRotation) leastRecent(modes) else modes.first()
-    }
-
     fun onMatchStarted(mode: BotMode) {
         waitingSince = null
         playedAt[mode] = clock()
@@ -66,7 +58,7 @@ class ModeRotation(private val games: () -> List<GameRecord>, private val clock:
         return next(settings, Reason.NO_OPPONENT)
     }
 
-    /** Le joueur a choisi un autre mode lui-même. */
+    /** Le bot est mis en marche, ou le joueur a choisi un autre mode lui-même. */
     fun reset() {
         gamesPlayed = 0
         lossesInARow = 0

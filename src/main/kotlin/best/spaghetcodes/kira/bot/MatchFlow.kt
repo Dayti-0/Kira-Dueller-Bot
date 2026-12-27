@@ -40,6 +40,10 @@ class MatchFlow(private val clock: () -> Long) {
     var isRoomFull = false
         private set
 
+    /** Le combat se joue encore : personne n'a gagné. */
+    val isFighting: Boolean
+        get() = phase == Phase.PLAYING && resultKnownAt == null && summaryOpenedAt == null
+
     /** Titre du dernier récapitulatif, « Classic Duel » par exemple. */
     var summaryTitle: String? = null
         private set

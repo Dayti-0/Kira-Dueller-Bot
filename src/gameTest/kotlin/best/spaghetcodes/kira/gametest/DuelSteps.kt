@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.gametest
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.bot.Phase
 import best.spaghetcodes.kira.bot.player.Key
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.core.RequeueMode
@@ -47,10 +48,36 @@ suspend fun Steps.queue() {
     settings.enableModeRotation = false
 }
 
+/** Arrêter le bot hors d'un combat ramène au lobby : sinon, le duel qu'il a demandé commencerait quand même. */
+suspend fun Steps.backToLobby() {
+    val left = departures()
+    // Le duel précédent est fini, mais le joueur est encore dans sa salle
+    stopBot()
+    expect("Arrêté après un combat, il ramène au lobby", 5) { isInLobby }
+
+    startBot(BotMode.CLASSIC)
+    expect("Il trouve une autre partie", 20) { Bot.phase == Phase.WAITING }
+    pause(2500)
+    Report.check("Elle va commencer", FakeHypixel.duel?.state == Duel.State.WAITING)
+    FakeHypixel.asksBeforeLeaving = true
+    stopBot()
+    expect("Arrêté juste avant le combat, il en sort, même si Hypixel demande confirmation", 3) { isInLobby }
+
+    val asked = requests()
+    startBot(BotMode.CLASSIC)
+    expect("Il redemande une partie", 10) { requests() == asked + 1 }
+    Bot.stop()
+    expect("Arrêté pendant le trajet, il arrive dans la salle", 5) { FakeHypixel.duel != null }
+    expect("Et il en repart aussitôt", 3) { isInLobby }
+    pause(4000)
+    Report.check("Il reste ensuite au lobby", isInLobby && departures() == left + 4, "${departures() - left} fois /hub")
+    noErrors("pendant les retours au lobby")
+}
+
 suspend fun Steps.autoStop() {
     val settings = Kira.settings
     settings.disconnectAfterGames = 1
-    restartBot()
+    Bot.start()
     duel(settings.mode)
     expect("Le bot s'arrête après une partie", 15) { !Bot.isRunning }
     noKeyHeld()
@@ -154,11 +181,17 @@ suspend fun Steps.startBot(mode: BotMode) {
     expect("La touche « ; » met le bot en marche", 5) { Bot.isRunning }
 }
 
-private suspend fun Steps.restartBot() {
-    Bot.stop()
-    pause(500)
-    Bot.start()
+suspend fun Steps.stopBot() {
+    RealInput.press("semicolon")
+    expect("La touche « ; » l'arrête", 5) { !Bot.isRunning }
 }
+
+fun requests() = FakeHypixel.commands.count { it.startsWith("/play") }
+
+fun departures() = FakeHypixel.commands.count { it == "/hub" }
+
+private val isInLobby: Boolean
+    get() = FakeHypixel.duel == null && mc.thePlayer?.dimension == 0 && Bot.phase == Phase.LOBBY
 
 fun noKeyHeld() {
     val held = Key.values().filter { it.binding.isKeyDown }

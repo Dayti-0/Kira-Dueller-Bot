@@ -32,8 +32,13 @@ class QueueController(
     }
 
     private var pending: Task? = null
+    private var askedAt: Long? = null
     private var idleSince: Long? = null
     private var justSwitchedMode = false
+
+    /** Une partie vient d'être demandée : le serveur peut envoyer le joueur dans une salle d'un instant à l'autre. */
+    val isRoomAsked: Boolean
+        get() = askedAt?.let { clock() - it < ANSWER_MS } == true
 
     /**
      * Cherche une partie dans [delayMs] millisecondes.
@@ -64,7 +69,12 @@ class QueueController(
 
     fun retryLater() = request(RandomUtils.randomIntInRange(6000, 8000))
 
+    fun onRoomJoined() {
+        askedAt = null
+    }
+
     fun onMatchStarted() {
+        askedAt = null
         justSwitchedMode = false
         cancel()
     }
@@ -86,7 +96,7 @@ class QueueController(
         if (!canJoin()) return
         val afterMatch = game.phase == Phase.WAITING
         when {
-            afterMatch && !byCommand && game.settings.requeue == RequeueMode.PAPER && game.usePaper() -> pending = null
+            afterMatch && !byCommand && game.settings.requeue == RequeueMode.PAPER && game.usePaper() -> onAsked()
             !afterMatch || byCommand || secondTry -> schedule(RandomUtils.randomIntInRange(100, 300), ::sendPlayCommand)
             // Juste après un duel, la feuille de papier met un instant à arriver
             else -> schedule(RandomUtils.randomIntInRange(1000, 1400)) { join(byCommand, secondTry = true) }
@@ -95,7 +105,14 @@ class QueueController(
 
     private fun sendPlayCommand() {
         pending = null
-        if (canJoin()) game.sendCommand(game.mode.queueCommand)
+        if (!canJoin()) return
+        game.sendCommand(game.mode.queueCommand)
+        onAsked()
+    }
+
+    private fun onAsked() {
+        pending = null
+        askedAt = clock()
     }
 
     private fun canJoin() = game.phase != Phase.PLAYING && !game.isRoomFull
@@ -107,5 +124,6 @@ class QueueController(
 
     private companion object {
         const val AFTER_HUB_MS = 10_000
+        const val ANSWER_MS = 10_000L
     }
 }

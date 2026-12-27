@@ -40,50 +40,35 @@ class MenuTest {
     }
 
     @Test
-    fun `a click chooses the mode`() {
+    fun `a click on a tile adds its mode, another one removes it`() {
         menu.click("Sumo")
-        assertEquals(BotMode.SUMO, settings.mode)
-    }
-
-    /** Clique sur le rond, en haut à droite de la tuile de [mode]. */
-    private fun tick(mode: BotMode) {
-        val step = menu.find("OP").x - menu.find("ClassicV2").x
-        val name = menu.find(mode.displayName)
-        menu.click(name.x + step - 79f, name.centerY - 7f)
-    }
-
-    @Test
-    fun `several modes can be ticked, and a click on another tile plays it alone`() {
-        tick(BotMode.OP)
-        assertEquals(listOf(BotMode.CLASSIC, BotMode.OP), settings.playedModes)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.SUMO), settings.playedModes)
         assertEquals(BotMode.CLASSIC, settings.mode)
         assertEquals(1, settings.saves)
 
         menu.click("OP")
-        assertEquals(BotMode.OP, settings.mode)
-        assertEquals(2, settings.playedModes.size)
-
         menu.click("Sumo")
-        assertEquals(BotMode.SUMO, settings.mode)
-        assertEquals(listOf(BotMode.SUMO), settings.playedModes)
+        assertEquals(listOf(BotMode.CLASSIC, BotMode.OP), settings.playedModes)
     }
 
     @Test
-    fun `the bot leaves a mode that is no longer ticked, and keeps at least one`() {
-        tick(BotMode.OP)
-        tick(BotMode.CLASSIC)
-        assertEquals(BotMode.OP, settings.mode)
-        repeat(2) {
-            assertEquals(listOf(BotMode.OP), settings.playedModes)
-            tick(BotMode.OP)
-        }
+    fun `the bot leaves a mode that is removed, and keeps at least one`() {
+        menu.click("Sumo")
+        menu.click("Classic")
+        assertEquals(BotMode.SUMO, settings.mode)
+        assertEquals(listOf(BotMode.SUMO), settings.playedModes)
+        assertFalse(tr("kira.home.lastMode") in menu.screen)
+
+        menu.click("Sumo")
+        assertEquals(listOf(BotMode.SUMO), settings.playedModes)
+        assertTrue(tr("kira.home.lastMode") in menu.screen)
     }
 
     @Test
     fun `the home page tells how to play several modes, then leads to the rotation`() {
-        assertTrue(tr("kira.home.tickHint") in menu.screen)
-        tick(BotMode.OP)
-        assertFalse(tr("kira.home.tickHint") in menu.screen)
+        assertTrue(tr("kira.home.severalModes") in menu.screen)
+        menu.click("OP")
+        assertFalse(tr("kira.home.severalModes") in menu.screen)
         settings.smartRotation = false
         menu.frame()
         menu.click(tr("kira.home.fixedRotation"))
@@ -198,17 +183,6 @@ class MenuTest {
         assertEquals("", settings.ggMessage)
         repeat(2) { menu.key(Keyboard.KEY_V, isCtrlDown = true) }
         assertEquals("bien jouébien joué", settings.ggMessage)
-    }
-
-    @Test
-    fun `the rotation follows the order of the clicks`() {
-        settings.mode = BotMode.BOW
-        settings.enableModeRotation = true
-        settings.rotation = listOf(BotMode.CLASSIC, BotMode.OP)
-        menu.open("automation")
-        menu.click("Sumo")
-        menu.click("Classic")
-        assertEquals(listOf(BotMode.OP, BotMode.SUMO), settings.rotation)
     }
 
     @Test

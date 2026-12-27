@@ -100,16 +100,6 @@ sealed class Setting(val id: String, private val condition: (Settings) -> Boolea
         override fun describe(settings: Settings) = "« ${property.get(settings)} »"
     }
 
-    /** L'ordre des modes de la rotation. */
-    class RotationOrder(condition: (Settings) -> Boolean) : Setting("rotationModes", condition) {
-        override fun isDefault(settings: Settings) = settings.rotation == DEFAULTS.rotation
-        override fun reset(settings: Settings) {
-            settings.rotation = DEFAULTS.rotation
-        }
-
-        override fun describe(settings: Settings) = settings.rotationModes
-    }
-
     /** Bouton qui ouvre l'éditeur de position de l'affichage en jeu. */
     class HudPosition(condition: (Settings) -> Boolean) : Setting("hudPosition", condition) {
         override fun isDefault(settings: Settings) = settings.hudX == DEFAULTS.hudX && settings.hudY == DEFAULTS.hudY

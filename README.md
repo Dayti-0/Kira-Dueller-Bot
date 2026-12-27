@@ -36,7 +36,7 @@ Quel que soit le mode, il esquive les flèches tirées de loin, évite le feu au
 Entre deux combats, il peut aussi :
 
 - **enchaîner les parties**, et se reconnecter si le serveur redémarre ;
-- **changer de mode** entre ceux que vous cochez à l'accueil, en restant plus longtemps là où il débute ou perd ;
+- **changer de mode** entre ceux que vous choisissez à l'accueil, en restant plus longtemps là où il débute ou perd ;
 - **s'arrêter tout seul** après un nombre de parties, un temps de jeu ou 15 défaites de suite ;
 - **apprendre** : à chaque partie il essaie des réglages proches de ceux d'origine, et revient plus souvent à ceux qui gagnent ;
 - **compter les résultats**, y compris ceux de vos propres duels si vous le demandez.
@@ -60,7 +60,7 @@ Depuis la version 2.0, aucun autre mod n'est nécessaire.
 | | |
 |---|---|
 | <kbd>Maj droite</kbd> ou `/kira` | Ouvre le menu |
-| <kbd>;</kbd>, ou <kbd>$</kbd> sur un clavier AZERTY sous Windows | Démarre ou arrête le bot |
+| <kbd>;</kbd>, ou <kbd>$</kbd> sur un clavier AZERTY sous Windows | Démarre ou arrête le bot. Arrêté juste avant ou juste après un duel, il vous ramène au lobby |
 | `/kira mode Sumo` | Choisit le mode |
 | `/kira stats` | Résultats de la session et au total |
 | `/kira hud` | Déplace l'affichage en jeu |
@@ -68,7 +68,7 @@ Depuis la version 2.0, aucun autre mod n'est nécessaire.
 
 Les deux touches se changent dans les commandes de Minecraft, catégorie « ! Kira Dueller ».
 
-Connectez-vous à Hypixel, choisissez un mode ou cochez-en plusieurs, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
+Connectez-vous à Hypixel, choisissez un ou plusieurs modes à l'accueil, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
 
 ## Le menu
 

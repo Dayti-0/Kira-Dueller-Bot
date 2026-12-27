@@ -27,6 +27,7 @@ class Config(private val file: File) : Settings {
     override var currentBot by saved(GENERAL, "current_bot", defaults.currentBot)
     override var enableTuner by saved(GENERAL, "tuner", defaults.enableTuner)
     override var lobbyMovement by saved(GENERAL, "lobby_movement", defaults.lobbyMovement)
+    override var lobbyOnStop by saved(GENERAL, "lobby_on_stop", defaults.lobbyOnStop)
     override var winSneak by saved(GENERAL, "win_sneak", defaults.winSneak)
     override var tauntSneak by saved(GENERAL, "taunt_sneak", defaults.tauntSneak)
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
@@ -100,6 +101,8 @@ class Config(private val file: File) : Settings {
     override var remoteMonitoringEnabled by saved(GENERAL, "remote_monitoring", defaults.remoteMonitoringEnabled)
 
     init {
+        // Dans la version 1, le mode choisi pouvait ne pas faire partie de la rotation
+        if (mode !in playedModes) mode = playedModes.first()
         save()
     }
 

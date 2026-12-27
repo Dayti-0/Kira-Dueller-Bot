@@ -30,6 +30,9 @@ class RemoteServer(private val port: Int = 25_599) {
     val requests: Int
         get() = messages.count { it.startsWith("/play") }
 
+    val departures: Int
+        get() = messages.count { it == "/hub" }
+
     private val messages = CopyOnWriteArrayList<String>()
     private var door: ServerSocket? = null
     @Volatile private var visit: Visit? = null

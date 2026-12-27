@@ -14,6 +14,7 @@ interface Settings {
     var currentBot: Int
     var enableTuner: Boolean
     var lobbyMovement: Boolean
+    var lobbyOnStop: Boolean
     var winSneak: Boolean
     var tauntSneak: Boolean
     var rodDefence: Boolean
@@ -96,14 +97,14 @@ interface Settings {
             currentBot = value.ordinal
         }
 
-    /** Les modes de la rotation, dans l'ordre et sans doublon. */
+    /** Les modes de la rotation, dans l'ordre de la page d'accueil et sans doublon. */
     var rotation: List<BotMode>
-        get() = rotationModes.split(",").mapNotNull { BotMode.byName(it) }.distinct()
+        get() = rotationModes.split(",").mapNotNull { BotMode.byName(it) }.distinct().sorted()
         set(value) {
             rotationModes = value.distinct().joinToString(",") { it.displayName }
         }
 
-    /** Les modes que le bot joue : un seul, ou plusieurs entre lesquels il change tout seul. */
+    /** Les modes choisis à l'accueil : un seul, ou plusieurs entre lesquels le bot change tout seul. */
     var playedModes: List<BotMode>
         get() = rotation.takeIf { enableModeRotation && it.isNotEmpty() } ?: listOf(mode)
         set(value) {
@@ -111,7 +112,7 @@ interface Settings {
             if (enableModeRotation) rotation = value
         }
 
-    /** Choix du joueur : ce mode est joué seul, sauf s'il fait déjà partie de [playedModes]. */
+    /** Joue ce mode : seul, sauf s'il fait déjà partie de [playedModes]. */
     fun choose(mode: BotMode) {
         if (mode !in playedModes) playedModes = listOf(mode)
         this.mode = mode
@@ -158,6 +159,7 @@ open class DefaultSettings : Settings {
     override var currentBot = 0
     override var enableTuner = true
     override var lobbyMovement = true
+    override var lobbyOnStop = true
     override var winSneak = false
     override var tauntSneak = true
     override var rodDefence = true

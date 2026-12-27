@@ -56,6 +56,9 @@ object FakeHypixel {
     /** Ce qui arrivera aux prochaines demandes, une par une. */
     val troubles = ConcurrentLinkedQueue<Trouble>()
 
+    /** Au prochain départ vers le lobby, il faudra répéter la commande. */
+    @Volatile var asksBeforeLeaving = false
+
     /** Fait quitter ce monde au joueur, au pire moment pour le serveur. */
     @Volatile var isClosing = false
 
@@ -79,7 +82,11 @@ object FakeHypixel {
                 null -> play(player, Rules.values().first { it.queue == args.first() })
             }
         }
-        for (name in listOf("l", "lobby", "hub")) command(event, name) { player, _ -> goToLobby(player) }
+        for (name in listOf("l", "lobby", "hub")) command(event, name) { player, _ ->
+            if (!asksBeforeLeaving) return@command goToLobby(player)
+            asksBeforeLeaving = false
+            player.addChatMessage(ChatComponentText("§cAre you sure? Type /lobby again if you really want to quit."))
+        }
         command(event, "ac") { _, _ -> }
     }
 

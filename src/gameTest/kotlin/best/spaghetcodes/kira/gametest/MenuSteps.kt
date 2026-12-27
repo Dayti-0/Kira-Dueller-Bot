@@ -23,13 +23,17 @@ suspend fun Steps.menu() {
         compare("menu-$page")
     }
 
-    val mode = settings.mode
-    mirror.tick(BotMode.OP)
-    expect("Un clic sur son rond ajoute un mode", 5) { settings.playedModes == listOf(mode, BotMode.OP) }
+    fun plays(vararg modes: BotMode) = settings.mode == modes.first() && settings.playedModes.toSet() == modes.toSet()
     mirror.click("home", BotMode.OP.displayName)
-    expect("Un clic sur sa tuile le joue tout de suite", 5) { settings.mode == BotMode.OP && settings.playedModes.size == 2 }
-    mirror.tick(BotMode.OP)
-    expect("Un clic sur son rond l'enlève, et l'autre reprend", 5) { settings.mode == mode && settings.playedModes == listOf(mode) }
+    expect("Un clic sur une tuile ajoute son mode", 5) { plays(BotMode.CLASSIC, BotMode.OP) }
+    mirror.click("home", BotMode.CLASSIC.displayName)
+    expect("Un autre retire le mode en cours, et le suivant prend sa place", 5) { plays(BotMode.OP) }
+    mirror.click("home", BotMode.OP.displayName)
+    pause(500)
+    Report.check("Le dernier mode reste choisi", plays(BotMode.OP))
+    mirror.click("home", BotMode.CLASSIC.displayName)
+    mirror.click("home", BotMode.OP.displayName)
+    expect("Deux clics suffisent pour changer de mode", 5) { plays(BotMode.CLASSIC) }
 
     mirror.click("home", tr("kira.page.combat"))
     pause(400)

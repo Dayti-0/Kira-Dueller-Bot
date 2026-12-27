@@ -34,13 +34,11 @@ kira.phase.playingAgainst=Fighting %s
 # Home
 kira.home.key=or press %s
 kira.home.session=This session
-kira.home.modes=Game mode
-kira.home.tickHint=Tick several to switch between them
+kira.home.modes=Game modes
+kira.home.severalModes=Choose several to switch between them
 kira.home.smartRotation=Smart switching
-kira.home.fixedRotation=One after the other
-kira.home.tick=Play this mode too
-kira.home.untick=Stop playing this mode
-kira.home.lastTick=At least one mode has to stay
+kira.home.fixedRotation=In turn
+kira.home.lastMode=Choose another mode first
 kira.home.neverPlayed=Never played
 kira.home.record=%s wins, %s losses
 kira.home.recent=Latest games
@@ -204,16 +202,12 @@ kira.setting.rqNoGame=Search again
 kira.setting.rqNoGame.info=New request if nothing has started after this time.
 
 kira.section.rotation=Mode rotation
-kira.setting.enableModeRotation=Change mode automatically
-kira.setting.enableModeRotation.info=After a few games, or after two minutes without an opponent.
 kira.setting.rotationStyle=Next mode
-kira.setting.rotationStyle.info=Smart: longer where Kira is new or loses, but it switches after three losses in a row.
+kira.setting.rotationStyle.info=When several modes are chosen on the home page. Smart: longer where Kira is new or loses.
 kira.setting.rotationStyle.smart=Smart
-kira.setting.rotationStyle.order=In order
+kira.setting.rotationStyle.order=In turn
 kira.setting.modeRotationGames=Games per mode
-kira.setting.modeRotationGames.info=Number of games before moving on to the next mode. With smart switching, it is a maximum.
-kira.setting.rotationModes=Modes played
-kira.setting.rotationModes.info=Click a mode to add it or to remove it, as on the home page. In order, the number tells its turn.
+kira.setting.modeRotationGames.info=Kira switches sooner after two minutes without an opponent or, with smart switching, three losses in a row.
 
 kira.section.autoStop=Automatic stop
 kira.setting.disconnectAfterGames=After a number of games
@@ -238,6 +232,8 @@ kira.setting.ggDelay=End delay
 kira.setting.ggDelay.info=Wait after the fight ends.
 
 kira.section.waiting=Before and after the fight
+kira.setting.lobbyOnStop=Back to the lobby when stopped
+kira.setting.lobbyOnStop.info=If you stop the bot just before or just after a duel, it types /hub for you. It never leaves a fight in progress.
 kira.setting.lobbyMovement=Move in the waiting room
 kira.setting.lobbyMovement.info=Runs and jumps until the fight starts.
 kira.setting.winSneak=Victory dance
@@ -323,6 +319,7 @@ kira.unit.milliseconds=%s s
 # Chat messages
 kira.msg.started=Bot running, %s mode.
 kira.msg.stopped=Bot stopped.
+kira.msg.backToLobby=Back to the lobby.
 kira.msg.leftServer=You left the server: the bot has stopped.
 kira.msg.banned=This account is banned from this server: the bot has stopped.
 kira.msg.reconnectFailed=Could not reconnect: the bot has stopped.
