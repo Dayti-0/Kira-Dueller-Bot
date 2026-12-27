@@ -88,7 +88,7 @@ object FireAvoidance {
                     inFire = 0
                 }
             }
-            return Burn(ticks, ignites)
+            return Burn(ticks, ignites, endsInFire = inFire > 0)
         }
 
         /** En blocs : le chemin perdu, plus le prix de chaque tick dans le feu. */
@@ -99,13 +99,14 @@ object FireAvoidance {
             val dz = walk.z - player.posZ
             val progress = if (goal == null) -hypot(dx, dz) / 2 else (dx * goal.xCoord + dz * goal.zCoord).let { if (it > room) 2 * room - it else it }
             val changes = abs(way.forward - wanted.forward) + abs(way.left - wanted.left)
-            return burn.ticks * BURNING_COST + (if (burn.ignites) IGNITION_COST else 0.0) - progress +
+            return burn.ticks * BURNING_COST + (if (burn.ignites) IGNITION_COST else 0.0) +
+                (if (burn.endsInFire) STAY_COST else 0.0) - progress +
                 changes * CHANGE_COST + if (way.jumps && !wanted.jumps) JUMP_COST else 0.0
         }
     }
 
-    /** Ce que coûte une façon de marcher : [ticks] dans le feu, et si le joueur s'y enflamme. */
-    private class Burn(val ticks: Int, val ignites: Boolean)
+    /** Ce que coûte une façon de marcher : [ticks] dans le feu, si le joueur s'y enflamme, et s'il y est encore à la fin. */
+    private class Burn(val ticks: Int, val ignites: Boolean, val endsInFire: Boolean)
 
     private const val RADIUS = 4
     private const val TICKS = 12
@@ -123,6 +124,12 @@ object FireAvoidance {
      */
     private const val IGNITION_TICKS = 9
     private const val IGNITION_COST = 4.0
+
+    /**
+     * Encore dans le feu à la fin de la marche : il restera à en sortir. Sans cela, y attendre reviendrait moins
+     * cher que de traverser les flammes voisines, et le bot n'en bougerait plus.
+     */
+    private const val STAY_COST = 2.4
 
     /** En l'air, on ne se dirige presque plus. */
     private const val JUMP_COST = 0.5
