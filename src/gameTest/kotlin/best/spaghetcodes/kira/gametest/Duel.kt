@@ -130,6 +130,12 @@ class Duel(
     @Volatile var lookAwayTicks = 0
         private set
 
+    /** Ticks passés par le joueur tout près d'un mur, dont ceux passés tout près de deux : un coin. */
+    @Volatile var walledTicks = 0
+        private set
+    @Volatile var corneredTicks = 0
+        private set
+
     /** Blocs parcourus par le joueur, sans la hauteur. */
     @Volatile var walked = 0.0
         private set
@@ -324,6 +330,9 @@ class Duel(
             facedTicks++
             if (angleBetween(player, rival) > 45) lookAwayTicks++
         }
+        val walls = rules.wallsWithin(NEAR_WALL, player.posX, player.posZ)
+        if (walls > 0) walledTicks++
+        if (walls > 1) corneredTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
     }
 
@@ -519,6 +528,9 @@ class Duel(
 
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10
+
+        /** Plus près d'un mur, le joueur n'a plus la place de reculer. */
+        const val NEAR_WALL = 4.0
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0

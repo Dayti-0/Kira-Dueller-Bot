@@ -102,6 +102,10 @@ enum class Rules(
         return minOf(toWall(x - center.x - 0.5, HALF_WIDTH, cos(heading)), toWall(z - center.z - 0.5, HALF_LENGTH, sin(heading)))
     }
 
+    /** Nombre de murs à moins de [distance] blocs de cet endroit : deux dans un coin. */
+    fun wallsWithin(distance: Double, x: Double, z: Double): Int =
+        listOf(HALF_WIDTH - 0.5 - abs(x - center.x - 0.5), HALF_LENGTH - 0.5 - abs(z - center.z - 0.5)).count { it < distance }
+
     /** Le bord de la marche de [setStep], du côté où commence le joueur. */
     val stepEdge: Int
         get() = center.z - STEP_HALF_LENGTH
