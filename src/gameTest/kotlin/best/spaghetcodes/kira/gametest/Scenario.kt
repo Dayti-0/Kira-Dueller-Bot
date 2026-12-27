@@ -37,13 +37,17 @@ object Scenario {
         "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ) }),
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },
-            Chapter("Flèches à esquiver") { arrowsToDodge() }
+            Chapter("Flèches à esquiver") { arrowsToDodge() },
+            Chapter("Pomme ou potion") { appleOrPotion() }
         ),
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },
             Chapter("Feu au sol") { fire() }
         ),
-        "situations-3" to listOf(Chapter("Adversaire qui refuse le contact") { evaders() }),
+        "situations-3" to listOf(
+            Chapter("Adversaire qui refuse le contact") { evaders() },
+            Chapter("Presque mort") { recovery() }
+        ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },

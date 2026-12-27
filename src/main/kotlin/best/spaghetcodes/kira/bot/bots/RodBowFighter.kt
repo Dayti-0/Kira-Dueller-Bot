@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.features.ArrowDodge
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
+import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
@@ -38,6 +39,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     private val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrowDodge = ArrowDodge(bow)
     private val chase = Chase()
+    private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Début réel du combat, une fois le joueur en état de bouger. */
     protected var fightStartedAt = 0L
@@ -98,6 +100,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
         if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        if (defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
         if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return

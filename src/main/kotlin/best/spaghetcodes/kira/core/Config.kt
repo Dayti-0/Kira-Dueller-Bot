@@ -29,6 +29,7 @@ class Config(private val file: File) : Settings {
     override var lobbyMovement by saved(GENERAL, "lobby_movement", defaults.lobbyMovement)
     override var winSneak by saved(GENERAL, "win_sneak", defaults.winSneak)
     override var tauntSneak by saved(GENERAL, "taunt_sneak", defaults.tauntSneak)
+    override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
     override var antiDetection by saved(MISC, "anti_detection", defaults.antiDetection)
     override var boxingFish by saved(MISC, "boxing_fish", defaults.boxingFish)
 

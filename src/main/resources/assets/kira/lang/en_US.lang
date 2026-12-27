@@ -175,6 +175,8 @@ kira.setting.recentHitTargetTicks=Last hit landed
 kira.setting.recentHitTargetTicks.info=Beyond it, the hit landed is too old to block.
 
 kira.section.attitude=Attitude
+kira.setting.rodDefence=Recover at a distance
+kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
 kira.setting.tauntSneak=Taunt an opponent who runs away
 kira.setting.tauntSneak.info=Sneaks once or twice when the opponent moves away to heal, but not every time.
 

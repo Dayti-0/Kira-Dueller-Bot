@@ -175,6 +175,8 @@ kira.setting.recentHitTargetTicks=Dernier coup donné
 kira.setting.recentHitTargetTicks.info=Au-delà, le coup donné est trop ancien pour bloquer.
 
 kira.section.attitude=Attitude
+kira.setting.rodDefence=Reprendre des forces à distance
+kira.setting.rodDefence.info=À quatre cœurs ou moins, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
 kira.setting.tauntSneak=Narguer un adversaire qui fuit
 kira.setting.tauntSneak.info=S'accroupit une ou deux fois quand l'adversaire s'éloigne pour se soigner, mais pas à chaque fois.
 

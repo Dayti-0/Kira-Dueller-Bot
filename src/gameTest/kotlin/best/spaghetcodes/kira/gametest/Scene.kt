@@ -24,5 +24,11 @@ enum class Scene {
     WALL,
 
     /** L'adversaire se bat comme d'habitude, et du feu s'allume régulièrement devant le joueur ou sous ses pieds. */
-    FIRE
+    FIRE,
+
+    /** L'adversaire se bat comme d'habitude, mais le joueur commence avec quatre cœurs. */
+    WEAK,
+
+    /** Comme [RUNNER], mais le joueur reste blessé, et une potion le soigne depuis le début. */
+    POTION
 }

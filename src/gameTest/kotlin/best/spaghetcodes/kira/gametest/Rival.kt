@@ -40,6 +40,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     @Volatile var retreats = 0
         private set
 
+    /** Fois où il a fini de manger. */
+    @Volatile var meals = 0
+        private set
+
     private var refuge: Vec3? = null
     private var meal = 0
 
@@ -77,7 +81,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         val target = target
         when {
             target == null || scene == Scene.WALL -> rest()
-            scene == Scene.RUNNER -> runAway(target)
+            scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             else -> fight(target)
         }
@@ -112,7 +116,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             meal > 0 -> {
                 stand()
                 if (!isUsingItem) setItemInUse(hold(Items.golden_apple), MEAL_TICKS)
-                if (--meal == 0) hold(Items.iron_sword)
+                if (--meal == 0) {
+                    meals++
+                    hold(Items.iron_sword)
+                }
             }
             goal == null -> {
                 fight(target)

@@ -10,6 +10,7 @@ import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
 import best.spaghetcodes.kira.bot.features.Potions
+import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
@@ -41,6 +42,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
     private val arrowDodge = ArrowDodge(bow)
     private val chase = Chase()
+    private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Potion ou repas : un seul à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
@@ -77,6 +79,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
             if (!Inventory.isHolding("sword")) Inventory.select("sword")
             if (now() - actionAt > ACTION_PAUSE_MS && useItem(player, distance)) return
         }
+        if (defence.tick(player, opponent, distance)) return chase.stop()
         jump(distance)
         moveForward(distance)
         if (bow.isDrawing && distance < BOW_MIN_DISTANCE) bow.cancel()

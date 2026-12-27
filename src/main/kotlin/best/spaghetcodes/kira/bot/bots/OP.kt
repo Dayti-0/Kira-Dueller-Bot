@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.features.ArrowDodge
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
+import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
@@ -48,6 +49,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
     private val arrowDodge = ArrowDodge(bow)
     private val chase = Chase()
+    private val defence = RodDefence(match, rod, opponentWatch)
 
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
     private val potion = Script()
@@ -123,6 +125,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
             if (needsRegeneration(player)) return potion.run { throwAtFeet(SPLASH_REGENERATION) }
             if (shootBusyOpponent(player, opponent, distance)) return
         }
+        // Tant qu'il reste des pommes, manger soigne bien plus vite qu'attendre
+        if (!Inventory.has("apple") && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && !areHandsTaken() && tryBow(distance, turnsAway)) return
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return

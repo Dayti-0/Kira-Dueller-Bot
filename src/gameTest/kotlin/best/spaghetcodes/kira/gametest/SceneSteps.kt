@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
+import net.minecraft.potion.Potion
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -88,8 +89,10 @@ private fun keepsMoving(duel: Duel) {
 /** Le feu posé au briquet ne doit pas l'arrêter. */
 suspend fun Steps.fire() {
     val duel = scene(BotMode.OP, Scene.FIRE, seconds = 45) { it.firesLit >= 12 } ?: return
-    val detail = "${duel.burningTicks} ticks pour ${duel.firesLit} feux, ${duel.longestBurn} de suite au plus"
-    Report.check("OP : il évite le feu au sol", duel.firesLit >= 8 && duel.burningTicks <= duel.firesLit * 5, detail)
+    val ticks = duel.burningTicks - duel.pushedTicks
+    val detail = "$ticks ticks pour ${duel.firesLit} feux, plus ${duel.pushedTicks} où un coup l'y avait projeté"
+    Report.check("OP : il évite le feu au sol", duel.firesLit >= 8 && ticks <= duel.firesLit * 5, detail)
+    Report.check("OP : il sort toujours du feu", duel.longestBurn <= 30, "${duel.longestBurn} ticks de suite au plus")
     Report.check("OP : il ne prend presque jamais feu", duel.ignitions.size <= 1, "après ${duel.ignitions} ticks d'affilée dans les flammes")
 }
 
@@ -112,6 +115,42 @@ suspend fun Steps.evaders() {
         Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
         Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
     }
+}
+
+/** Presque mort, il tient l'adversaire à distance avec sa canne le temps de reprendre des forces, puis y retourne. */
+suspend fun Steps.recovery() {
+    var seconds = 0
+    var taken = 0
+    var given = 0
+    val duel = scene(BotMode.CLASSIC_V2, Scene.WEAK, seconds = 90) {
+        if (seconds == 0 && it.healths.first >= 18f) {
+            seconds = it.seconds
+            taken = it.hitsTaken
+            given = it.swordHits
+        }
+        seconds > 0 && it.swordHits >= given + 3
+    } ?: return
+    val health = duel.healths.first / 2
+    Report.check("Presque mort, il reprend des forces", seconds > 0, if (seconds > 0) "9 cœurs en $seconds s" else "$health cœurs après ${duel.seconds} s")
+    Report.check("Sa canne tient l'adversaire à distance", seconds > 0 && taken <= 5, "$taken coups reçus, ${duel.rodHits} hameçons sur ${duel.rods} ont touché")
+    Report.check("Il retourne ensuite se battre", seconds > 0 && duel.swordHits >= given + 3, "${duel.swordHits - given} coups d'épée")
+}
+
+/** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */
+suspend fun Steps.appleOrPotion() {
+    var mealsBefore = 0
+    var eatenBefore = 0
+    val duel = scene(BotMode.OP, Scene.POTION, seconds = 100) {
+        val isHealing = (mc.thePlayer.getActivePotionEffect(Potion.regeneration)?.duration ?: 0) > 200
+        if (isHealing) {
+            mealsBefore = it.rivalMeals
+            eatenBefore = it.consumed
+        }
+        !isHealing && it.consumed > eatenBefore
+    } ?: return
+    val detail = "$eatenBefore pommes pour $mealsBefore repas de l'adversaire"
+    Report.check("OP : il ne mange pas tant que la potion le soigne", mealsBefore > 0 && eatenBefore == 0, detail)
+    Report.check("OP : ensuite, il mange en même temps que l'adversaire", duel.consumed > eatenBefore, "${duel.consumed} pommes en ${duel.seconds} s")
 }
 
 /** Ce que le bot mesure de ses flèches doit correspondre à ce qui se passe sur le serveur. */

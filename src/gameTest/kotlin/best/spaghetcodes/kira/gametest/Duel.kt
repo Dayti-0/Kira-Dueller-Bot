@@ -14,6 +14,8 @@ import net.minecraft.init.Items
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
+import net.minecraft.potion.Potion
+import net.minecraft.potion.PotionEffect
 import net.minecraft.util.BlockPos
 import net.minecraft.util.ChatComponentText
 import net.minecraft.util.Vec3
@@ -132,12 +134,21 @@ class Duel(
     @Volatile var longestBurn = 0
         private set
 
+    /** Ticks passés dans un feu où un coup venait de le projeter : il n'y pouvait rien. */
+    @Volatile var pushedTicks = 0
+        private set
+    private var isPushedIn = false
+    private var litAt = 0
+    private var hitAt = -PUSH_TICKS
+
     /** Pour chaque fois où il a pris feu, ticks d'affilée passés dans les flammes juste avant. */
     val ignitions = CopyOnWriteArrayList<Int>()
 
-    /** Fois où l'adversaire a fui. */
+    /** Fois où l'adversaire a fui, et fois où il a mangé. */
     val retreats: Int
         get() = rival.retreats
+    val rivalMeals: Int
+        get() = rival.meals
 
     val arrowsFaced = CopyOnWriteArrayList<ArrowFaced>()
     val passes = CopyOnWriteArrayList<ArrowPassed>()
@@ -171,6 +182,7 @@ class Duel(
     @Volatile private var isStopped = false
 
     private val rival = Rival(world, rules, scene)
+    private var sidebar: Sidebar? = null
     private var ticks = 0
     private var endedAt = 0
 
@@ -236,12 +248,44 @@ class Duel(
         lastPlace = rules.start
         stopPlace = rules.start
         rules.equip(player)
+        prepare()
         rival.target = player
         say(LINE)
         say("                    ${rules.title}")
         say(if (isFrench) "            Éliminez vos adversaires !" else "            Eliminate your opponents!")
         say(if (isFrench) "                Adversaire : $RANKED" else "                Opponent: $RANKED")
         say(LINE)
+    }
+
+    /** L'état du joueur que demande la situation. */
+    private fun prepare() {
+        when (scene) {
+            Scene.WEAK -> {
+                player.health = WEAK_HEALTH
+                sidebar = Sidebar(world.scoreboard)
+            }
+            Scene.POTION -> {
+                // Sans potion de réserve : il ne lui reste que ses pommes
+                for ((slot, item) in player.inventory.mainInventory.withIndex()) {
+                    if (item?.item === Items.potionitem && item.itemDamage == SPLASH_REGENERATION) player.inventory.setInventorySlotContents(slot, null)
+                }
+                player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
+            }
+            else -> {}
+        }
+    }
+
+    /** Un joueur presque mort qui n'a pas faim, face à un adversaire dont seul le tableau des scores dit la vraie vie. */
+    private fun weakTick() {
+        player.foodStats.addStats(20, 1f)
+        rival.health = WEAK_HEALTH - 2
+        val left = MAX_SECONDS * 4 - seconds
+        sidebar?.show(
+            listOf(
+                "§712/26/26  §8m74U", "§f", "§fTemps restant: §a%02d:%02d".format(left / 60, left % 60), "§f",
+                "§f§lAdversaire:", "§f↑ §7${Rival.NAME} §a20§c❤", "§f", "§fMode: §a${rules.title}", "§f", "§ewww.example.net"
+            )
+        )
     }
 
     /** Le terrain que demande la situation, le temps du combat. */
@@ -273,7 +317,9 @@ class Duel(
     private fun lightFire() {
         val isBurning = world.isFlammableWithin(player.entityBoundingBox.contract(0.001, 0.001, 0.001))
         burnFor = if (isBurning) burnFor + 1 else 0
+        if (burnFor == 1) isPushedIn = fightTicks - hitAt < PUSH_TICKS && fightTicks - litAt > 2
         if (isBurning) burningTicks++
+        if (isBurning && isPushedIn) pushedTicks++
         longestBurn = maxOf(longestBurn, burnFor)
         if (player.isBurning && !isAlight) ignitions += burnFor
         isAlight = player.isBurning
@@ -287,12 +333,18 @@ class Duel(
         world.setBlockState(place, Blocks.fire.defaultState)
         fires += place
         firesLit++
+        litAt = fightTicks
     }
 
     private fun fightingTick() {
         fightTicks++
         followPlayer()
-        if (scene == Scene.FIRE) lightFire()
+        when (scene) {
+            Scene.FIRE -> lightFire()
+            Scene.WEAK -> weakTick()
+            Scene.POTION -> player.health = HURT_HEALTH
+            else -> {}
+        }
         flights.entries.removeAll { (flight, speed) ->
             val pass = flight.step(rival.posX, rival.posY, rival.posZ)
             if (pass != null && pass.side < MAX_SIDE) {
@@ -340,7 +392,10 @@ class Duel(
         val isVulnerable = victim.hurtResistantTime == victim.maxHurtResistantTime && lastFullHits[victim] != fightTicks
         if (isVulnerable) lastFullHits[victim] = fightTicks
         when {
-            victim === player -> if (isVulnerable) if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
+            victim === player -> if (isVulnerable) {
+                hitAt = fightTicks
+                if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
+            }
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
@@ -414,6 +469,8 @@ class Duel(
     }
 
     private fun removeRival() {
+        sidebar?.remove()
+        sidebar = null
         world.removeEntity(rival)
         player.playerNetServerHandler.sendPacket(S38PacketPlayerListItem(S38PacketPlayerListItem.Action.REMOVE_PLAYER, rival))
     }
@@ -428,6 +485,16 @@ class Duel(
         const val MAX_SECONDS = 75
         const val FALL_HEIGHT = 8
         const val FIRE_PERIOD = 60
+
+        /** Quatre cœurs, puis six : assez blessé pour manger en même temps que l'adversaire, sans être en danger. */
+        const val WEAK_HEALTH = 8f
+        const val HURT_HEALTH = 12f
+
+        const val SPLASH_REGENERATION = 16385
+        const val POTION_TICKS = 900
+
+        /** Durée du recul après un coup. */
+        const val PUSH_TICKS = 10
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0

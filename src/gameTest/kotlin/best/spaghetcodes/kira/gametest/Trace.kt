@@ -13,7 +13,7 @@ import java.util.Locale
  *
  * Colonnes : tick, distance vue par le joueur, distance réelle, objet tenu, touches enfoncées, adversaire
  * dans le viseur, temps de recul des deux joueurs, vie des deux, puis coups d'épée, de canne, de flèche et reçus,
- * la cadence des clics, et les ticks d'affilée passés dans le feu.
+ * la cadence des clics, les ticks d'affilée passés dans le feu, et la place des deux joueurs, x puis z.
  */
 class Trace(private val name: String) {
 
@@ -26,10 +26,11 @@ class Trace(private val name: String) {
         val keys = KEYS.entries.joinToString("") { (key, letter) -> if (key.binding.isKeyDown) letter else "." }
         val target = if (mc.objectMouseOver?.entityHit != null) "X" else "."
         val (health, rivalHealth) = duel.healths
-        lines += "%4d %5.2f %5.2f %d %s %s %2d %2d %5.1f %5.1f %2d %2d %2d %2d %2d %2d".format(
+        lines += "%4d %5.2f %5.2f %d %s %s %2d %2d %5.1f %5.1f %2d %2d %2d %2d %2d %2d %6.1f %6.1f %6.1f %6.1f".format(
             Locale.ROOT, duel.fightTicks, seen, duel.distance, player.inventory.currentItem, keys, target,
             player.hurtTime, opponent?.hurtTime ?: 0, health, rivalHealth,
-            duel.swordHits, duel.rodHits, duel.arrowHits, duel.hitsTaken, Mouse.clicksPerSecond, duel.burnFor
+            duel.swordHits, duel.rodHits, duel.arrowHits, duel.hitsTaken, Mouse.clicksPerSecond, duel.burnFor,
+            player.posX, player.posZ, opponent?.posX ?: 0.0, opponent?.posZ ?: 0.0
         )
     }
 
