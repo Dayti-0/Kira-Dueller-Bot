@@ -65,8 +65,9 @@ class RodTactics(
     /** À appeler à chaque passage, après [OpponentWatch.update]. */
     fun observe(opponent: EntityPlayer, distance: Float) {
         rod.watch(opponent)
-        // Hors de portée d'épée, garder le viseur là où l'hameçon doit partir évite d'attendre pour lancer
-        if (!isBusy && !bow.isBusy) {
+        // Hors de portée d'épée, garder le viseur là où l'hameçon doit partir évite d'attendre pour lancer. Même
+        // pendant le vol du précédent : tourner la tête ne le dévie pas
+        if (!rod.isAiming && !bow.isBusy) {
             val isRodRange = distance > params.rodBanMeleeDist && distance <= params.rodMaxRangeHard + 1f && Inventory.has("rod")
             Aim.projectile = if (isRodRange) Projectile.FISHING_HOOK else null
         }

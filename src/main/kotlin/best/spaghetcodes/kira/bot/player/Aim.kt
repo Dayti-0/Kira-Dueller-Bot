@@ -26,11 +26,19 @@ object Aim {
             if (value === field) return
             field = value
             error = Float.MAX_VALUE
+            settledFor = 0
         }
 
     /** Angle qui sépare encore le regard du point visé, en degrés. */
     var error = Float.MAX_VALUE
         private set
+
+    /** Passages d'affilée avec le regard sur le point visé. */
+    private var settledFor = 0
+
+    /** Le regard est en place depuis un tick entier : le serveur l'a vu tourné de ce côté. */
+    val isSettled: Boolean
+        get() = settledFor >= PASSES_PER_TICK
 
     /** Durée du vol de [projectile] jusqu'à l'adversaire, en millisecondes. */
     var flightMs = 0
@@ -109,6 +117,7 @@ object Aim {
         player.rotationYaw += yaw.coerceIn(-maxYaw, maxYaw)
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)
         error = hypot(wanted[0] - player.rotationYaw, wanted[1] - player.rotationPitch)
+        settledFor = if (error <= SETTLED_ERROR) settledFor + 1 else 0
     }
 
     private fun wantedRotation(player: EntityPlayer, target: EntityPlayer): FloatArray {
@@ -235,6 +244,12 @@ object Aim {
             const val JUMP_HALF_TICKS = 24
         }
     }
+
+    /** [tick] est appelé au début et à la fin de chaque tick. */
+    private const val PASSES_PER_TICK = 2
+
+    /** À six blocs, un demi-bloc : la largeur d'un joueur en laisse un peu plus. */
+    private const val SETTLED_ERROR = 4f
 
     /** Au-delà, il ne s'agit plus de suivre l'adversaire mais de se retourner : autant le faire vite. */
     private const val LARGE_TURN = 30f

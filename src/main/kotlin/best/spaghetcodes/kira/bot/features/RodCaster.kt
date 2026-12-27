@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Projectile
+import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
@@ -33,19 +34,27 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
     val isBusy: Boolean
         get() = gesture.isRunning
 
+    /** Le lancer attend que le regard soit en place. */
+    var isAiming = false
+        get() = field && isBusy
+        private set
+
     val isReady: Boolean
         get() = Clock.now() - castAt >= (cooldownMs * bias).toLong()
 
     fun cast(opponent: EntityPlayer) = gesture.run {
         Mouse.releaseRight()
-        Inventory.select("rod")
         Aim.projectile = Projectile.FISHING_HOOK
+        isAiming = true
+        // L'hameçon part là où le serveur a vu le bot regarder au tick d'avant : lancer trop tôt le perd à côté
+        waitUntil(MAX_AIM_MS) { Aim.isSettled }
+        Inventory.select("rod")
         castAt = Clock.now()
         isWatching = true
         hurtTimeAtCast = opponent.hurtTime
         Mouse.rightClick(RandomUtils.randomIntInRange(70, 95))
         yield(CLICK_MS)
-        Aim.projectile = null
+        isAiming = false
         // Changer d'objet fait disparaître l'hameçon : on attend qu'il soit arrivé
         val flight = Aim.flightMs
         pause(flight..flight + 50)
@@ -69,6 +78,9 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
     }
 
     private companion object {
+        /** Un adversaire qui change sans cesse de direction ne se laisse jamais viser : au bout d'un moment, on tente. */
+        const val MAX_AIM_MS = 150
+
         /** Le jeu ne lit les clics qu'une fois par tick. */
         const val CLICK_MS = 50L
 
