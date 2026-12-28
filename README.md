@@ -1,13 +1,6 @@
 <div align="center">
   <img src="kira.png" alt="" width="200">
   <h1>Kira Dueller</h1>
-  <p>Un bot pour les duels d'Hypixel, sous forme de mod Forge pour Minecraft 1.8.9.</p>
-  <p>
-    <a href="https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/releases"><img src="https://img.shields.io/github/v/release/Dayti-0/Kira-Dueller-Hypixel-Bot?label=version&color=e5303c" alt="Dernière version"></a>
-    <img src="https://img.shields.io/badge/Minecraft-1.8.9-2b2e48" alt="Minecraft 1.8.9">
-    <img src="https://img.shields.io/badge/Forge-11.15.1.2318-2b2e48" alt="Forge 11.15.1.2318">
-  </p>
-</div>
 
 ![Page d'accueil du menu, avec des résultats d'exemple](docs/images/accueil.png)
 
