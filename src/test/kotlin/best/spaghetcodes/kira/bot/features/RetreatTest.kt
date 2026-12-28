@@ -50,10 +50,19 @@ class RetreatTest {
         assertTrue(way.left != 0, "touches ${way.forward}, ${way.left}")
     }
 
+    @Test
+    fun `speed potions shorten the time available to turn before the wall`() {
+        for (arena in arenas) for (degrees in 0 until 360 step 45) {
+            val held = hold(arena, 0.0, 0.0, Math.toRadians(degrees.toDouble()), 600, speedFactor = 1.4)
+            assertTrue(held.closest > 3, "$arena : approché à ${held.closest} blocs")
+            assertTrue(held.cornered <= 24, "$arena : ${held.cornered} ticks dans un coin")
+        }
+    }
+
     private class Held(val cornered: Int, val closest: Double)
 
     /** Se tient à l'écart d'un adversaire qui commence à six blocs, dans la direction [heading], et avance sans cesse. */
-    private fun hold(arena: Arena, startX: Double, startZ: Double, heading: Double, ticks: Int): Held {
+    private fun hold(arena: Arena, startX: Double, startZ: Double, heading: Double, ticks: Int, speedFactor: Double = 1.0): Held {
         val retreat = Retreat()
         var x = startX
         var z = startZ
@@ -67,13 +76,13 @@ class RetreatTest {
             val gap = hypot(hisX - x, hisZ - z)
             val lookX = (hisX - x) / gap
             val lookZ = (hisZ - z) / gap
-            val way = retreat.choose(x, z, lookX, lookZ, hisX, hisZ, arena.spaceFrom(x, z), side)
-            val speed = (if (way.forward > 0) 0.28 else 0.216) / hypot(way.forward.toDouble(), way.left.toDouble())
+            val way = retreat.choose(x, z, lookX, lookZ, hisX, hisZ, arena.spaceFrom(x, z), side, speedFactor, speedFactor)
+            val speed = speedFactor * (if (way.forward > 0) 0.28 else 0.216) / hypot(way.forward.toDouble(), way.left.toDouble())
             x = (x + (lookX * way.forward + lookZ * way.left) * speed).coerceIn(0.3 - arena.halfX, arena.halfX - 0.3)
             z = (z + (lookZ * way.forward - lookX * way.left) * speed).coerceIn(0.3 - arena.halfZ, arena.halfZ - 0.3)
             // Sa vitesse moyenne, coups de canne compris
-            hisX -= lookX * 0.15
-            hisZ -= lookZ * 0.15
+            hisX -= lookX * 0.15 * speedFactor
+            hisZ -= lookZ * 0.15 * speedFactor
             if (arena.isCorner(x, z)) cornered++
             closest = minOf(closest, hypot(hisX - x, hisZ - z))
         }

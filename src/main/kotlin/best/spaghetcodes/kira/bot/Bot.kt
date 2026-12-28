@@ -34,7 +34,6 @@ import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.Chat
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.EntityUtils
-import best.spaghetcodes.kira.utils.Format
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.Tasks
 import best.spaghetcodes.kira.utils.tr
@@ -424,12 +423,6 @@ object Bot {
         val mode = if (byBot) match.mode.displayName else flow.summaryTitle?.let(::modeInTitle) ?: "Duel"
         val duration = durationMs ?: (Clock.now() - match.startedAt)
         Stats.record(GameRecord(System.currentTimeMillis(), mode, won, duration, match.opponentName, byBot))
-        if (!byBot) return
-        val session = Stats.session()
-        Chat.info(
-            if (won) "kira.msg.won" else "kira.msg.lost",
-            session.wins, session.losses, Format.ratio(session.ratio)
-        )
     }
 
     /** « Classic Duel » donne « Classic ». */

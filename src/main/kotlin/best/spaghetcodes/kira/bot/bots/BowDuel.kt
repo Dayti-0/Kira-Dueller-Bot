@@ -32,6 +32,8 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private val dash = Dash()
     private val arrowDodge = ArrowDodge(bow, dash)
 
+    private var opening = true
+
     /** Côté du dernier élan. */
     private var side = Side.random()
 
@@ -44,13 +46,15 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     /** Sur une grande carte, l'adversaire n'est visible qu'une fois assez près. */
     override fun onSearch(player: EntityPlayer) {
         dash.stop()
+        // Laisser arriver les premiers paquets avant de partir à la recherche de la cible.
+        if (opening && now() - match.startedAt < 350) return
         Movement.startForward()
         Movement.startJumping()
     }
 
     override fun onOpponentFound() {
         Movement.stopForward()
-        Movement.stopJumping()
+        Movement.releaseJump()
     }
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
@@ -59,6 +63,14 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         if (!isDodging && !bow.isBusy && !Inventory.isHolding("bow")) Inventory.select("bow")
         val isHidden = !WorldUtils.isClear(eyes(player), torso(opponent))
         val canDraw = !player.onGround && !isHidden && canShoot(distance)
+        // À découvert, tirer immédiatement en se décalant. Ne pas attendre le premier saut.
+        if (opening && !isDodging && !isHidden && distance <= OPENING_RANGE && distance <= settings.maxDistanceLook &&
+            Inventory.count("arrow") > 0 && !bow.isBusy && Inventory.isHolding("bow")) {
+            opening = false
+            shoot()
+            Strafe.towards(openSide(player))
+            return
+        }
         when {
             // L'esquive garde le regard et les touches, mais son saut suffit pour rebander l'arc resté en main
             isDodging -> if (canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) bow.shoot()
@@ -96,7 +108,8 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     /** De côté à la bonne distance, plutôt en avant de loin, plutôt en arrière de près. */
     private fun circle(player: EntityPlayer, towards: Vec3, distance: Float): Vec3? {
         if (RandomUtils.randomBool()) side = side.opposite
-        val angle = (90 - (distance - params.fightDistance) * DEGREES_PER_BLOCK).coerceIn(30.0, 130.0)
+        val target = if (now() - match.startedAt < 4500) maxOf(params.fightDistance, 34f) else params.fightDistance
+        val angle = (90 - (distance - target) * DEGREES_PER_BLOCK).coerceIn(30.0, 130.0)
         val varied = angle + RandomUtils.randomDoubleInRange(-12.0, 12.0)
         return findDirection(towards, listOf(varied) + CIRCLE_ANGLES) { Dash.hasRoom(player, it) }
     }
@@ -134,6 +147,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
     private companion object {
         /** De plus loin, une flèche met trop longtemps à arriver pour toucher : autant se rapprocher d'abord. */
+        const val OPENING_RANGE = 55f
         const val MAX_SHOT_DISTANCE = 40f
 
         const val DEGREES_PER_BLOCK = 6.0

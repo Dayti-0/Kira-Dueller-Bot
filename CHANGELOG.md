@@ -28,6 +28,9 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Prédiction.** Tous les réglages de ce mode du « Hit & Block » sont maintenant dans le menu.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
+- Dans la salle d'attente, le bot varie ses virages selon la place disponible et espace ses sauts en Sumo.
+- Le bilan des victoires et défaites reste dans l'affichage en jeu et ne coupe plus les messages du chat.
+
 ### Combat
 
 - La canne, l'arc et les perles suivent la trajectoire calculée par Minecraft et visent là où l'adversaire sera. Avant, un lancer de canne sur deux était perdu, et les flèches tombaient trop court au-delà de 27 blocs environ.
@@ -35,21 +38,23 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
 - De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, mais sans quitter l'adversaire des yeux : il court en biais et change de côté juste avant le tir. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
-- Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer. Il ne pare jamais une flèche qui va le manquer.
+- Face à un arc bandé de près, le bot alterne de courtes parades et des pas de côté en avançant. Une fois la flèche partie, il réévalue sa trajectoire pour parer si les deux côtés sont dangereux.
+- Le mode Prédiction du « Hit & Block » tient compte du sens du recul, de la distance attendue et du temps avant de pouvoir être touché à nouveau.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
 - Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
-- À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
+- À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. Le seuil de retour au combat est réglable de 5 à 10 cœurs, avec 7 par défaut. En OP, le bot attend d'avoir épuisé ses pommes et adapte sa trajectoire aux effets de vitesse. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.
+- **OP**. Avant de jeter une potion à ses pieds, le bot vérifie que le sol est stable et que l'adversaire n'arrivera pas pendant le lancer. Il limite les tirs lointains et réserve ses trois dernières flèches aux adversaires occupés à se soigner.
 - **OP** : la seconde potion de régénération est gardée pour quand la vie baisse. Le bot ne reste plus immobile quand l'adversaire mange : il mange aussi une pomme, pour rester à égalité. Il s'en passe si sa potion agit encore plus de dix secondes, car la pomme en effacerait le reste. En danger, il mange toujours.
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
 - **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.
-- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
+- **Bow**. Quand l'adversaire est visible et à portée au départ, le bot bande aussitôt son arc en se décalant. Il court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
 - **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat.
 
 ### Corrigé

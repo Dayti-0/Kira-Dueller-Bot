@@ -79,12 +79,18 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
     for (attempt in 1..2) {
         Mouse.releaseRight()
         if (!select()) break
+        val player = mc.thePlayer ?: break
+        val slot = player.inventory.currentItem
+        val item = player.heldItem?.item ?: break
+        fun changedHand() = player.inventory.currentItem != slot || player.heldItem?.item !== item
         pause(80..130)
+        if (changedHand()) continue
         val before = heldCount()
         Mouse.rightClick(HOLD_MS)
-        if (waitUntil(START_TIMEOUT_MS) { isUsingItem() }) {
+        if (waitUntil(START_TIMEOUT_MS) { isUsingItem() || changedHand() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
-            isDone = waitUntil(HOLD_MS) { !isUsingItem() || heldCount() < before }
+            waitUntil(HOLD_MS) { changedHand() || !isUsingItem() || heldCount() < before }
+            isDone = (player.inventory.getStackInSlot(slot)?.stackSize ?: 0) < before
             break
         }
     }

@@ -1,6 +1,13 @@
 <div align="center">
   <img src="kira.png" alt="" width="200">
   <h1>Kira Dueller</h1>
+  <p>Un bot pour les duels d'Hypixel, sous forme de mod Forge pour Minecraft 1.8.9.</p>
+  <p>
+    <a href="https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/releases"><img src="https://img.shields.io/github/v/release/Dayti-0/Kira-Dueller-Hypixel-Bot?label=version&color=e5303c" alt="Dernière version"></a>
+    <img src="https://img.shields.io/badge/Minecraft-1.8.9-2b2e48" alt="Minecraft 1.8.9">
+    <img src="https://img.shields.io/badge/Forge-11.15.1.2318-2b2e48" alt="Forge 11.15.1.2318">
+  </p>
+</div>
 
 ![Page d'accueil du menu, avec des résultats d'exemple](docs/images/accueil.png)
 
@@ -15,14 +22,16 @@ Kira joue huit modes, chacun avec sa propre façon de combattre.
 |---|---|
 | **Classic** | Fonce dès le début. Canne à pêche à moyenne distance, arc de loin, épée au contact. |
 | **ClassicV2** | Même équipement, plus prudent : attend que la partie soit bien lancée, et n'approche en sautant que de loin. |
-| **OP** | Jette ses potions en courant, mange dès que sa vie baisse, et tire sur un adversaire occupé à manger ou à boire. |
+| **OP** | Jette ses potions à ses pieds à l'abri des coups. Garde des flèches pour interrompre les soins. |
 | **Combo** | Relance sa course à chaque coup pour garder l'adversaire en l'air. Projeté en l'air à son tour, il revient avec une perle. |
 | **Sumo** | Relance son sprint à chaque coup pour projeter plus loin, et revient vers le centre dès que le vide approche. |
 | **Boxing** | Court droit sur l'adversaire, relance sa course à chaque coup et reste collé tant que les coups s'enchaînent. |
-| **Bow** | Court et saute entre ses tirs, garde ses distances, et contourne les murs pour trouver une ligne de tir. |
+| **Bow** | Tire dès que la voie est libre, garde ses distances et contourne les murs pour trouver un angle. |
 | **Blitz** | Se sert de ce que contient le kit choisi : potions, pommes, canne ou arc. |
 
-À l'épée, il coupe la route à un adversaire qui fuit ou qui le tient à distance, et le coince contre un mur. Tant que l'adversaire peut frapper, il le garde dans son viseur. Presque mort et mené, il le tient lui-même à l'écart à coups de canne, sans se laisser enfermer dans un coin, le temps que sa vie remonte.
+À l'épée, il coupe la route à un adversaire qui fuit. Face à un adversaire qui recule à la canne, il se décale en gardant le viseur près de sa cible.
+
+Dans **Combat → Reprendre des forces à distance**, choisissez le niveau de vie auquel repartir au contact. À quatre cœurs ou moins et mené, le bot tient son adversaire à distance avec la canne. Il repart à **7 cœurs** par défaut (réglable de 5 à 10), ou plus tôt si le retard passe sous un cœur. En OP, les pommes passent en premier.
 
 Quel que soit le mode, il esquive les flèches, pare à l'épée celles qu'il ne peut pas éviter, évite le feu au sol, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées.
 

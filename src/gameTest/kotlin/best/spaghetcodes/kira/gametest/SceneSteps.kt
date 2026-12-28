@@ -127,6 +127,17 @@ suspend fun Steps.evaders() {
 
 /** Presque mort, il tient l'adversaire à distance avec sa canne le temps de reprendre des forces, puis y retourne. */
 suspend fun Steps.recovery() {
+    // Conserver l'épreuve longue de neuf cœurs même quand le réglage par défaut est plus bas.
+    val previous = Kira.settings.recoveryHearts
+    try {
+        Kira.settings.recoveryHearts = 9
+        longRecovery()
+    } finally {
+        Kira.settings.recoveryHearts = previous
+    }
+}
+
+private suspend fun Steps.longRecovery() {
     var seconds = 0
     var taken = 0
     var given = 0

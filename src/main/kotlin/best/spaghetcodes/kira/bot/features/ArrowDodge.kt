@@ -16,7 +16,8 @@ import kotlin.math.abs
  * l'esquive ne sert que de loin.
  */
 class ArrowDodge(
-    private val bow: BowShooter, private val dash: Dash = Dash(), private val minDistance: Float = MIN_DISTANCE
+    private val bow: BowShooter, private val dash: Dash = Dash(), private val minDistance: Float = MIN_DISTANCE,
+    private val advance: Double = 0.25
 ) {
 
     private var arrow: EntityArrow? = null
@@ -60,18 +61,18 @@ class ArrowDodge(
 
     private fun start(player: EntityPlayer, threat: IncomingArrow) {
         val drift = threat.sideOf(player.getVelocity()) * DRIFT_TICKS
-        val reach = reachIn(threat.pass.ticks)
+        val reach = reachIn(threat.pass.ticks) / kotlin.math.hypot(1.0, advance)
         // Du côté où elle passera le plus loin, s'il y a la place d'y courir
         val best = listOf(-1, 1)
             .sortedByDescending { abs(threat.side - drift - it * reach) }
-            .firstOrNull { abs(threat.side - drift - it * reach) >= SAFE && Dash.hasRoom(player, threat.wayOut(it, ADVANCE)) }
+            .firstOrNull { abs(threat.side - drift - it * reach) >= SAFE && Dash.hasRoom(player, threat.wayOut(it, advance)) }
             ?: return
         arrow = threat.entity
         startedAt = Clock.now()
         // Un joueur qui bande son arc ou bloque à l'épée marche cinq fois moins vite
         bow.giveUp()
         if (!bow.isBusy) Mouse.releaseRight()
-        dash.start(player, threat.wayOut(best, ADVANCE))
+        dash.start(player, threat.wayOut(best, advance))
     }
 
     /** Chemin parcouru de côté en [ticks] ticks : le temps de se tourner, puis un saut en sprint. */
@@ -108,6 +109,5 @@ class ArrowDodge(
 
         /** L'élan se perd vite au sol. */
         const val DRIFT_TICKS = 2.0
-        const val ADVANCE = 0.25
     }
 }

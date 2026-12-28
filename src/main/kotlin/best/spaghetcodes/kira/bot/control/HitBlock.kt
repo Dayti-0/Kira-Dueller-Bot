@@ -4,14 +4,15 @@ import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.core.HitBlockMode
+import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.EntityUtils
+import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.Tasks
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemSword
 import net.minecraft.util.Vec3
-import kotlin.math.hypot
 
 /** « Hit & Block » : bloque brièvement à l'épée juste après avoir touché. Un objet par partie. */
 class HitBlock(private val match: Match) {
@@ -69,7 +70,10 @@ class HitBlock(private val match: Match) {
         delayMs: Int = RandomUtils.randomIntInRange(0, 20)
     ) {
         blockingUntil = Clock.now() + delayMs + durationMs
-        Tasks.match.after(delayMs) { Mouse.rightClick(durationMs) }
+        Tasks.match.after(delayMs) {
+            // Le coup peut avoir été suivi d'un changement d'objet.
+            if (mc.thePlayer?.heldItem?.item is ItemSword && !Mouse.isRightDown) Mouse.rightClick(durationMs)
+        }
     }
 
     /** Bloquer ne sert que si l'adversaire peut rendre le coup, pas quand il est en train de reculer. */
@@ -81,13 +85,18 @@ class HitBlock(private val match: Match) {
         val sinceLanded = now - match.lastHitLandedAt
         if (sinceLanded > settings.recentHitTargetTicks * TICK_MS) return false
 
-        val isPushedBack = (match.previousDistance > 0f && distance - match.previousDistance > 0.05f) ||
-            hypot(opponent.posX - opponent.lastTickPosX, opponent.posZ - opponent.lastTickPosZ) > 0.35
-        val hitBack = match.lastHitTakenAt > match.lastHitLandedAt
-        if (sinceLanded <= settings.hitBlockComboTicks * TICK_MS && isPushedBack && !hitBack) return false
-
-        val wasHitRecently = match.lastHitTakenAt > 0 && now - match.lastHitTakenAt <= settings.recentHitSelfTicks * TICK_MS
-        return wasHitRecently || distance <= settings.hitBlockTradeDistance - 0.3f || isFacing(opponent, player)
+        val towards = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
+        val retreat = opponent.getVelocity().dotProduct(towards)
+        val sinceTaken = now - match.lastHitTakenAt
+        val recentTrade = match.lastHitTakenAt > 0 && sinceTaken <= settings.recentHitSelfTicks * TICK_MS
+        // Une esquive latérale ne crée pas de distance. Seul le recul dans l'axe du coup compte.
+        val movingAway = retreat > 0.06 && distance > match.previousDistance && match.previousDistance > 0
+        if (movingAway && sinceLanded <= settings.hitBlockComboTicks * TICK_MS) return false
+        if (player.hurtTime > settings.hitBlockDurationTicks + 1 || opponent.isUsingItem && !opponent.isBlocking) return false
+        if (!isFacing(opponent, player)) return false
+        val closing = player.getVelocity().dotProduct(towards) - retreat
+        val expected = distance - closing.coerceIn(-0.4, 0.4) * minOf(settings.hitBlockDurationTicks, 3)
+        return expected <= settings.hitBlockTradeDistance && (recentTrade || expected < 3.3)
     }
 
     private fun isFacing(from: EntityPlayer, to: EntityPlayer): Boolean {

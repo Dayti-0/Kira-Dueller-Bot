@@ -100,7 +100,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
+        if (arrows.tick(player, opponent, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return

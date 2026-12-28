@@ -25,18 +25,17 @@ class Recovery(private val now: () -> Long = Clock::now) {
      * @param mine vie du joueur, [his] celle de l'adversaire
      * @param timeLeftMs temps qui reste avant l'égalité
      */
-    fun update(mine: Float, his: Float, timeLeftMs: Long): Boolean {
+    fun update(mine: Float, his: Float, timeLeftMs: Long, targetHearts: Int): Boolean {
         if (!isUnderway || mine > this.mine) waitingSince = now()
         if (now() - waitingSince > PROOF_MS) isUseless = true
         this.mine = mine
-        val isBehind = his - mine >= LEAD && mine < (if (isUnderway) FULL else LOW)
+        val target = targetHearts.coerceIn(5, 10) * 2f
+        val isBehind = his - mine >= LEAD && mine < (if (isUnderway) target else LOW)
         isUnderway = isBehind && !isUseless && timeLeftMs > CLOSING_MS
         return isUnderway
     }
 
     private companion object {
-        const val FULL = 20f
-
         /** Un peu plus de quatre cœurs : deux ou trois coups d'épée avant de perdre. */
         const val LOW = 8.5f
 

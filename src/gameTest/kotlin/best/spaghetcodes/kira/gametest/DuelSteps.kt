@@ -164,6 +164,7 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
     }
     BotMode.OP -> {
         Report.check("OP : il jette ses potions", duel.potions >= 2, duel.potions)
+        Report.check("OP : il reçoit au moins 90 % de la régénération au départ", duel.openingRegenPercent >= 90, "${duel.openingRegenPercent} %")
         rodWear(mode, duel)
     }
     BotMode.COMBO -> Report.check("Combo : il boit sa potion et mange une pomme", duel.consumed >= 2, duel.consumed)

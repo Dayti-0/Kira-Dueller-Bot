@@ -67,7 +67,12 @@ object SettingsCatalog {
             slider(Settings::recentHitSelfTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts),
             slider(Settings::recentHitTargetTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts)
         ),
-        SettingsSection("attitude", Icon.FIST, Switch(Settings::rodDefence), Switch(Settings::tauntSneak)),
+        SettingsSection(
+            "attitude", Icon.FIST,
+            Switch(Settings::rodDefence),
+            slider(Settings::recoveryHearts, ValueScale.steps(5..10), ValueUnit.HEARTS) { it.rodDefence },
+            Switch(Settings::tauntSneak)
+        ),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
     )
 

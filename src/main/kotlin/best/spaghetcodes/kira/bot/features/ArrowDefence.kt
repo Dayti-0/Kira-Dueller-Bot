@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.player.Walk
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.Extensions.yaw
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
@@ -18,7 +19,8 @@ import net.minecraft.util.Vec3
  */
 class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch, private val parry: SwordParry) {
 
-    private val dodge = ArrowDodge(bow, minDistance = FAR)
+    private val dodge = ArrowDodge(bow, minDistance = FAR, advance = 0.65)
+    private val rhythm = GuardRhythm()
     private var side = Side.random()
     private var turnAt = 0L
     private var lastDrawnAt = 0L
@@ -31,30 +33,35 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
      * @param isRodOut la canne est lancée : le regard et la main sont pris, pas les jambes
      * @param keepsAway le bot se tient à l'écart de l'adversaire : il évite les flèches sans avancer
      */
-    fun tick(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+        if (isMoving) Aim.heldYaw = null
         parry.update()
-        if (!isRodOut && !parry.isActive && dodge.tick(player, distance)) {
+        if (!watch.isDrawingBow || isRodOut || distance !in MIN_DISTANCE..POINT_BLANK || keepsAway) rhythm.reset()
+        if (distance < MIN_DISTANCE || isRodOut || bow.isBusy) parry.stop()
+        if (isRodOut || keepsAway) dodge.stop()
+        if (!isRodOut && !keepsAway && !parry.isActive && dodge.tick(player, distance)) {
+            Movement.stopBackward()
             isMoving = false
             return true
         }
         val wasMoving = isMoving
-        isMoving = distance >= MIN_DISTANCE && !bow.isDrawing && react(player, distance, isRodOut, keepsAway)
+        isMoving = distance >= MIN_DISTANCE && !bow.isDrawing && react(player, opponent, distance, isRodOut, keepsAway)
         if (wasMoving && !isMoving) Strafe.stop()
         return isMoving
     }
 
-    private fun react(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+    private fun react(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         val now = Clock.now()
-        if (watch.isDrawingBow) lastDrawnAt = now
-        val arrow = IncomingArrow.all(player).filter { it.gap(0.0) < NEAR }.minByOrNull { it.pass.ticks }
+        if (watch.isDrawingBow) lastDrawnAt = now else turnAt = 0L
+        val arrow = IncomingArrow.all(player).filter { it.isAtBodyHeight && it.gap(0.0) < NEAR }.minByOrNull { it.pass.ticks }
         return when {
             arrow != null -> evade(player, arrow, isRodOut, keepsAway)
+            watch.isDrawingBow -> awaitShot(player, opponent, distance, isRodOut, keepsAway)
+            parry.isActive && now - lastDrawnAt < ARROW_DELAY_MS -> advance(keepsAway)
             parry.isActive -> {
-                if (watch.isDrawingBow && parry.lastsFor < MAX_GUARD_MS) parry.hold(ARROW_DELAY_MS + 50)
-                Movement.startForward()
-                true
+                parry.stop()
+                false
             }
-            watch.isDrawingBow -> awaitShot(player, distance, isRodOut, keepsAway)
             // La corde est lâchée, mais le jeu ne montre pas encore la flèche
             now - lastDrawnAt < ARROW_DELAY_MS -> run(keepsAway)
             else -> false
@@ -65,20 +72,15 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
 
     private fun evade(player: EntityPlayer, arrow: IncomingArrow, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         val arrivesIn = (arrow.pass.ticks * 50).toLong() + PARRY_MARGIN_MS
-        if (parry.isActive) {
-            parry.hold(arrivesIn)
-            Movement.startForward()
-            return true
-        }
         val gaps = Side.values().filter { hasRoom(player, it, keepsAway) }.associateWith { gap(player, arrow, it, keepsAway) }
         val best = gaps.maxByOrNull { it.value }
         if (best != null) side = best.key
-        val isHit = (best == null || best.value < SAFE_GAP) && arrow.isAtBodyHeight
-        if (isHit && !isRodOut && arrow.pass.ticks <= PARRY_TICKS && parry.isPossible) {
-            Movement.releaseJump()
+        val isHit = best == null || best.value < SAFE_GAP
+        if (isHit && !isRodOut && arrow.pass.ticks <= PARRY_TICKS && (parry.isActive || parry.isPossible)) {
             parry.hold(arrivesIn)
-            return true
+            return advance(keepsAway)
         }
+        parry.stop()
         return run(keepsAway)
     }
 
@@ -92,24 +94,44 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
 
     // --- Il bande son arc
 
-    private fun awaitShot(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+    private fun awaitShot(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         val now = Clock.now()
         val drawn = watch.drawnMs
-        if (drawn < TURN_FROM_MS) turnAt = now + TURN_FROM_MS - drawn
         if (!keepsAway && drawn < SHOT_MS && canReachBeforeShot(distance, drawn)) return rush()
-        if (!keepsAway && drawn >= SHOT_MS && distance < POINT_BLANK && !isRodOut && parry.isPossible) return guard(player)
         if (drawn < WATCH_FROM_MS) return false
+        if (turnAt == 0L) turnAt = now - drawn + RandomUtils.randomIntInRange(600, 900)
         if (now >= turnAt) {
-            side = side.opposite
-            turnAt = now + RandomUtils.randomIntInRange(TURN_MIN_MS, TURN_MAX_MS)
+            if (RandomUtils.randomIntInRange(1, 4) != 1) side = side.opposite
+            turnAt = now + RandomUtils.randomIntInRange(175, 375)
         }
-        if (!hasRoom(player, side, keepsAway)) side = side.opposite
+        if (!hasRoom(player, side, keepsAway)) {
+            if (!hasRoom(player, side.opposite, keepsAway)) return advance(keepsAway)
+            side = side.opposite
+        }
+        if (!keepsAway && drawn >= SHOT_MS && distance <= POINT_BLANK && !isRodOut && (parry.isPossible || parry.isActive)) {
+            val guard = rhythm.remaining(now)
+            if (guard > 0) {
+                parry.hold(guard)
+                return advance(false)
+            }
+            parry.stop()
+            run(false)
+            // Petite impulsion oblique, sans jamais présenter le dos ni quitter la mêlée du regard.
+            if (distance > 6f) {
+                val towards = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ)
+                Aim.heldYaw = towards.yaw + if (side == Side.LEFT) -15f else 15f
+            }
+            return true
+        }
+        parry.stop()
         return run(keepsAway)
     }
 
     /** Il n'aura pas le temps de tirer. */
     private fun rush(): Boolean {
+        parry.stop()
         Aim.heldYaw = null
+        Movement.stopBackward()
         Strafe.stop()
         Movement.startForward()
         Movement.startSprinting()
@@ -117,22 +139,14 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         return true
     }
 
-    /** Sa flèche arrivera trop vite pour être évitée. Bloquer en plein saut garde l'élan : le bot continue d'avancer. */
-    private fun guard(player: EntityPlayer): Boolean {
-        Strafe.stop()
-        Movement.startForward()
-        if (player.onGround) {
-            Movement.startSprinting()
-            Movement.singleJump(60)
-        } else {
-            parry.hold(ARROW_DELAY_MS)
-        }
+    private fun run(keepsAway: Boolean): Boolean {
+        advance(keepsAway)
+        Strafe.towards(side)
         return true
     }
 
-    // --- Courir en biais
-
-    private fun run(keepsAway: Boolean): Boolean {
+    private fun advance(keepsAway: Boolean): Boolean {
+        Strafe.stop()
         Aim.heldYaw = null
         Movement.stopBackward()
         if (keepsAway) {
@@ -143,7 +157,6 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         }
         // En l'air, on ne change presque plus de direction
         Movement.releaseJump()
-        Strafe.towards(side)
         return true
     }
 
@@ -168,7 +181,6 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         /** Le serveur ne compte la parade qu'au bout d'un instant, mais bloquer plus tôt ralentirait pour rien. */
         private const val PARRY_TICKS = 5.0
         private const val PARRY_MARGIN_MS = 50L
-        private const val MAX_GUARD_MS = 600L
 
         /** Sur le serveur, la flèche a un tick d'avance sur ce que le jeu montre. */
         private const val SERVER_LEAD = 1.0
@@ -178,10 +190,6 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
 
         /** Il se met à courir de côté quand l'arc est à moitié bandé, et ne change de côté qu'une fois le tir proche. */
         private const val WATCH_FROM_MS = 400L
-        private const val TURN_FROM_MS = 800L
-        private const val TURN_MIN_MS = 200
-        private const val TURN_MAX_MS = 300
-
         /** À partir de là, le tir peut partir à tout moment. À une seconde, il est au plus fort. */
         private const val SHOT_MS = 800L
         private const val FULL_DRAW_MS = 1000L

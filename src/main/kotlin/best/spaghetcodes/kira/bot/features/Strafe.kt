@@ -2,22 +2,7 @@ package best.spaghetcodes.kira.bot.features
 
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
-import best.spaghetcodes.kira.utils.RandomUtils
 import kotlin.math.abs
-
-/** Côté vers lequel se décaler. */
-enum class Side {
-    LEFT, RIGHT;
-
-    val opposite: Side
-        get() = if (this == LEFT) RIGHT else LEFT
-
-    companion object {
-        fun left(isLeft: Boolean): Side = if (isLeft) LEFT else RIGHT
-
-        fun random(): Side = if (RandomUtils.randomIntInRange(0, 1) == 1) RIGHT else LEFT
-    }
-}
 
 /** Repère un face-à-face figé : l'écart ne change plus de [step] blocs pendant [delayMs]. */
 class StallDetector(private val step: Float, private val delayMs: Int) {

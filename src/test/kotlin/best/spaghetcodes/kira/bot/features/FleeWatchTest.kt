@@ -59,4 +59,26 @@ class FleeWatchTest {
         hold(turned = -0.95, leaving = 0.15, ms = 500)
         assertFalse(watch.isBack, "il recule")
     }
+
+    @Test
+    fun `turning away while stationary does not prime the next single step`() {
+        hold(0.9, 0.0, 3000)
+        hold(0.9, 0.2, 25)
+        assertFalse(watch.isFleeing)
+        hold(0.9, 0.2, 300)
+        assertTrue(watch.isFleeing)
+        hold(0.9, 0.0, 25)
+        assertFalse(watch.isFleeing)
+    }
+
+    @Test
+    fun `intercept sustained retreat but keep facing the rod`() {
+        hold(-1.0, 0.0, 5000)
+        assertFalse(watch.isRetreating)
+        hold(-1.0, 0.16, 300)
+        assertTrue(watch.isRetreating)
+        assertFalse(watch.isFleeing)
+        hold(-1.0, 0.1, 25, distance = 4f)
+        assertFalse(watch.isRetreating)
+    }
 }

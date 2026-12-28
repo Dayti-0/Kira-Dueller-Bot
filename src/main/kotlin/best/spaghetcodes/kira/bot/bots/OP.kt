@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.features.Approach
 import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
+import best.spaghetcodes.kira.bot.features.IncomingArrow
 import best.spaghetcodes.kira.bot.features.OpponentWatch
 import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
@@ -18,8 +19,6 @@ import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.features.lookDown
-import best.spaghetcodes.kira.bot.features.splashAtFeet
-import best.spaghetcodes.kira.bot.features.throwPotion
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -33,14 +32,17 @@ import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemFood
+import net.minecraft.item.ItemPotion
 import net.minecraft.potion.Potion
-import kotlin.math.abs
+import net.minecraft.util.Vec3
+import kotlin.math.hypot
 import kotlin.math.max
 
 /**
  * OP : épée, canne, arc, briquet, pommes en or, deux potions de vitesse et deux de régénération.
  *
- * Prend une potion de chaque en courant vers l'adversaire et garde les autres pour la suite, mange
+ * Prend une potion de chaque au départ et garde les autres pour la suite, mange
  * dès que la vie baisse, et profite des moments où l'adversaire est occupé pour lui tirer dessus.
  */
 class OP(match: Match, values: ParamValues) : Strategy(match) {
@@ -62,8 +64,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private var regenAt = 0L
     private var mealAt = 0L
 
-    /** Tirs déjà faits pendant que l'adversaire est occupé. */
-    private var shotsWhileBusy = 0
+    private val shots = OpShots()
+    private var retryPotionAt = 0L
 
     // Déplacement
     private var pushForwardUntil = 0L
@@ -72,19 +74,21 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onStart() {
         Aim.start()
-        Mouse.startClicking()
-        Movement.startForward()
-        Movement.startSprinting()
         potion.run {
-            pause(220..380)
-            throwAhead(SPLASH_SPEED)
-            if (distanceToOpponent() >= OPENING_REGEN_DISTANCE) throwAhead(SPLASH_REGENERATION)
+            pause(150..250)
+            splash(SPLASH_SPEED)
+            if (distanceToOpponent() >= OPENING_REGEN_DISTANCE) splash(SPLASH_REGENERATION)
+            Movement.startForward()
+            Movement.startSprinting()
         }
     }
 
-    override fun onSearch(player: EntityPlayer) = updateJump(Float.MAX_VALUE)
+    override fun onSearch(player: EntityPlayer) {
+        if (!potion.isRunning && !meal.isRunning) updateJump(Float.MAX_VALUE)
+    }
 
     override fun onHitLanded() {
+        if (potion.isRunning || meal.isRunning) return
         if (Inventory.isHolding("rod")) {
             Movement.wTap(300)
         } else if (Inventory.isHolding("sword")) {
@@ -103,7 +107,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
         chase.observe(player, opponent, distance)
-        if (!opponentWatch.isBusy) shotsWhileBusy = 0
+        shots.observe(distance)
         if (player.isPotionActive(Potion.moveSpeed) && player.isPotionActive(Potion.regeneration)) canStrafe = true
         if (now() - match.startedAt >= OPENING_MS) canStrafe = true
 
@@ -117,7 +121,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Aim.heldPitch = null
         Aim.isFleeing = false
         Mouse.startClicking()
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
+        if (bow.isDrawing && (distance < 8f || !player.canEntityBeSeen(opponent))) bow.giveUp()
+        if (arrows.tick(player, opponent, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
 
         updateJump(distance)
         moveForward(distance)
@@ -125,18 +130,22 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (!areHandsTaken()) {
             if (distance < 1.5f && !Inventory.isHolding("sword")) Inventory.select("sword")
             if (shouldEat(player, distance)) return eat(opponent, distance)
-            if (needsSpeed(player)) return potion.run { throwAtFeet(SPLASH_SPEED) }
-            if (needsRegeneration(player)) return potion.run { throwAtFeet(SPLASH_REGENERATION) }
-            if (shootBusyOpponent(player, opponent, distance)) return
+            if (isPotionAllowed() && distance >= PREPARE_DISTANCE && player.hurtTime == 0 && !opponentWatch.isDrawingBow) {
+                val id = when {
+                    needsRegeneration(player) -> SPLASH_REGENERATION
+                    needsSpeed(player) -> SPLASH_SPEED
+                    else -> null
+                }
+                if (id != null) return potion.run { splash(id) }
+            }
         }
         // Tant qu'il reste des pommes, manger soigne bien plus vite qu'attendre
-        if (!Inventory.has("apple") && defence.tick(player, opponent, distance)) return chase.stop()
+        if (defence.tick(player, opponent, distance, allowed = !Inventory.has("apple") && !bow.isBusy)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
-        if (chase.isKeptAway && !areHandsTaken() && tryBow(distance, turnsAway)) return
+        if (!areHandsTaken() && tryBow(player, opponent, distance, turnsAway)) return
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
-        if (!areHandsTaken() && tryBow(distance, turnsAway)) return
         if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, distance, turnsAway)
     }
 
@@ -147,42 +156,80 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     // --- Potions
 
     private fun needsSpeed(player: EntityPlayer): Boolean =
-        isPotionAllowed() && !player.isPotionActive(Potion.moveSpeed) && now() - speedAt > 15_000 &&
+        !player.isPotionActive(Potion.moveSpeed) && now() - speedAt > 15_000 &&
             Inventory.hasDamage(SPLASH_SPEED)
 
     /** La régénération sert surtout entre les pommes, ou quand il n'y en a plus. */
     private fun needsRegeneration(player: EntityPlayer): Boolean {
-        if (!isPotionAllowed() || player.isPotionActive(Potion.regeneration) || player.health > REGEN_HEALTH) return false
+        if (player.isPotionActive(Potion.regeneration) || player.health > REGEN_HEALTH) return false
         if (!Inventory.hasDamage(SPLASH_REGENERATION)) return false
         val sinceMeal = now() - mealAt
         if (!Inventory.has("apple")) return sinceMeal >= 6000
-        return sinceMeal >= max(params.secondRegenGapDelayMs, 6000) && !opponentWatch.isBusy
+        return sinceMeal >= max(params.secondRegenGapDelayMs, 6000)
     }
 
-    private fun isPotionAllowed(): Boolean = now() - match.startedAt >= OPENING_MS && now() - potionAt > 3500
+    private fun isPotionAllowed(): Boolean =
+        now() >= retryPotionAt && now() - match.startedAt >= OPENING_MS && now() - potionAt > 3500
 
-    /** Jette une potion devant soi sans ralentir, et passe dans le nuage en courant. */
-    private suspend fun ScriptScope.throwAhead(potionId: Int) {
+    /** S'écarte en gardant la cible en vue. Un délai expiré ne donne jamais le feu vert. */
+    private suspend fun ScriptScope.splash(id: Int) {
         val player = mc.thePlayer ?: return
-        Movement.startForward()
-        Movement.startSprinting()
-        Movement.stopJumping()
-        waitUntil(800) { player.onGround && player.getVelocity().let { abs(it.xCoord) + abs(it.zCoord) } > 0.15 }
-        pause(160..240)
-        Aim.heldPitch = if (RandomUtils.randomBool()) 0f else -RandomUtils.randomIntInRange(6, 12).toFloat()
-        throwPotion { Inventory.selectByDamage(potionId) }
-        Aim.heldPitch = null
-        remember(potionId)
-        Movement.singleJump(RandomUtils.randomIntInRange(180, 240))
+        val effect = if (id == SPLASH_SPEED) Potion.moveSpeed else Potion.regeneration
+        if (!Inventory.hasDamage(id) || player.isPotionActive(effect)) return
+        chase.stop()
+        Mouse.stopClicking()
+        Mouse.releaseRight()
+        Movement.releaseJump()
+        Movement.stopForward()
+        Movement.stopBackward()
+        Strafe.stop()
+        Aim.heldYaw = null
+        Aim.projectile = null
+        try {
+            if (!safeToSplash(player)) {
+                val back = Movement.direction(player, -1, 0) ?: return
+                if (!WorldUtils.hasRoom(player, back, 3)) return
+                Movement.startBackward()
+                waitUntil(params.feetSplashRetreatMaxMs) {
+                    safeToSplash(player) || player.hurtTime > 0 || distanceToOpponent() < PREPARE_DISTANCE ||
+                        !WorldUtils.hasRoom(player, back, 1)
+                }
+                Movement.stopBackward()
+                if (!safeToSplash(player)) return
+            }
+            // Laisser le serveur voir la direction avant le clic. Ne plus pivoter avant l'impact.
+            Aim.heldYaw = player.rotationYaw
+            lookDown(89..89)
+            if (!Inventory.selectByDamage(id)) return
+            yield(100L)
+            val settled = waitUntil(350) {
+                !safeToSplash(player) || SplashWindow.ready(
+                    player.onGround, player.getVelocity().let { hypot(it.xCoord, it.zCoord) }, player.rotationPitch
+                )
+            }
+            if (!settled || !safeToSplash(player) || player.heldItem?.itemDamage != id || player.isPotionActive(effect)) return
+            if (IncomingArrow.all(player).any { it.isAtBodyHeight && it.pass.ticks <= 6 && it.gap(0.0) < 0.3 }) return
+            Mouse.rightClick(100)
+            val applied = waitUntil(500) { player.isPotionActive(effect) }
+            if (applied) remember(id)
+        } finally {
+            Mouse.releaseRight()
+            Inventory.select("sword")
+            Aim.heldPitch = null
+            Aim.heldYaw = null
+            Movement.stopBackward()
+            Movement.startForward()
+            retryPotionAt = now() + 1200
+            noJumpUntil = now() + 250
+        }
     }
 
-    /** Jette une potion à ses pieds, à l'écart de l'adversaire. */
-    private suspend fun ScriptScope.throwAtFeet(potionId: Int) {
-        splashAtFeet(params.feetSplashSafeDistance, params.feetSplashRetreatMaxMs, ::distanceToOpponent) {
-            Inventory.selectByDamage(potionId)
-        }
-        remember(potionId)
-        noJumpUntil = now() + 2000
+    private fun safeToSplash(player: EntityPlayer): Boolean {
+        if (opponentWatch.isDrawingBow || player.hurtTime > 0) return false
+        val enemy = match.opponent ?: return !match.hasContact && now() - match.startedAt < OPENING_MS
+        val towardsMe = Vec3(player.posX - enemy.posX, 0.0, player.posZ - enemy.posZ).normalize()
+        val closing = enemy.getVelocity().dotProduct(towardsMe)
+        return SplashWindow.safe(distanceToOpponent(), params.feetSplashSafeDistance, closing, player.hurtTime)
     }
 
     private fun remember(potionId: Int) {
@@ -212,7 +259,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Movement.stopForward()
         Movement.startBackward()
         keepAway(opponent, distance)
-        consume { Inventory.select("apple") }
+        if (!rod.isBusy && consume { Inventory.select("apple") }) mealAt = now()
         Movement.stopBackward()
         Movement.startForward()
     }
@@ -227,29 +274,23 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
             Aim.heldPitch = null
         } else if (distance in 3.5f..6f && rod.isReady) {
             rod.cast(opponent, distance)
-            waitUntil(500) { !rod.isBusy }
+            waitUntil(900) { !rod.isBusy }
         }
     }
 
     // --- Arc
 
-    private fun shootBusyOpponent(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        // De plus près, courir le frapper rapporte plus qu'une flèche
-        if (!opponentWatch.isBusy || shotsWhileBusy >= 2 || distance !in 9f..20f) return false
-        if (!hasArrow() || !player.canEntityBeSeen(opponent)) return false
-        shotsWhileBusy++
-        bow.shoot(850..1000)
+    private fun tryBow(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean): Boolean {
+        if (distance < 9f || distance > 27f || opponentWatch.holdsBow || now() - potionAt <= 5000) return false
+        val held = opponent.heldItem?.item
+        val healing = opponentWatch.isBusy && (held is ItemFood || held is ItemPotion)
+        if (!shots.canShoot(now(), Inventory.count("arrow"), distance, healing, turnsAway || opponentWatch.isStill)) return false
+        if (!Inventory.has("bow") || !player.canEntityBeSeen(opponent)) return false
+        chase.stop()
+        Movement.releaseJump()
+        bow.shoot(if (healing) 850..1000 else 1030..1110) { shots.fired(now()) }
         return true
     }
-
-    private fun tryBow(distance: Float, turnsAway: Boolean): Boolean {
-        val isInRange = if (turnsAway || chase.isKeptAway) distance in 10f..30f else distance in 28f..33f
-        if (!isInRange || !hasArrow() || now() - potionAt <= 5000) return false
-        bow.shoot()
-        return true
-    }
-
-    private fun hasArrow(): Boolean = Inventory.has("bow") && Inventory.count("arrow") > 0
 
     // --- Déplacement
 
@@ -285,7 +326,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         const val OPENING_MS = 5500L
 
         /** En dessous, l'adversaire arriverait pendant le lancer. */
-        const val OPENING_REGEN_DISTANCE = 19.5f
+        const val OPENING_REGEN_DISTANCE = 12f
+        const val PREPARE_DISTANCE = 5f
 
         /** Dix secondes : cinq points de vie encore à venir. */
         const val LONG_REGEN_TICKS = 200

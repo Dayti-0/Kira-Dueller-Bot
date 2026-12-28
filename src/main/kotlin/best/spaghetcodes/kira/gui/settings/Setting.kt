@@ -184,6 +184,7 @@ enum class ValueUnit(
     private val isZeroNever: Boolean = false
 ) {
     CLICKS,
+    HEARTS,
     BLOCKS(hasSingular = true),
     DECIMAL_BLOCKS(decimals = 1, hasSingular = true),
     DEGREES,

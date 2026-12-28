@@ -12,6 +12,7 @@ import net.minecraft.entity.projectile.EntityPotion
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
@@ -91,6 +92,10 @@ class Duel(
         private set
     @Volatile var pearls = 0
         private set
+    /** Part de la durée nominale reçue au premier lancer de régénération, hors pommes. */
+    @Volatile var openingRegenPercent = 0
+        private set
+
     @Volatile var potions = 0
         private set
 
@@ -375,6 +380,14 @@ class Duel(
 
     private fun fightingTick() {
         fightTicks++
+        if (rules == Rules.OP && fightTicks <= 100 && openingRegenPercent == 0) {
+            val effect = player.getActivePotionEffect(Potion.regeneration)
+            if (effect != null && effect.amplifier == 0) {
+                val stack = ItemStack(Items.potionitem, 1, SPLASH_REGENERATION)
+                val full = (stack.item as ItemPotion).getEffects(stack).first { it.potionID == Potion.regeneration.id }
+                openingRegenPercent = 100 * effect.duration / full.duration
+            }
+        }
         followPlayer()
         when (scene) {
             Scene.FIRE -> lightFire()

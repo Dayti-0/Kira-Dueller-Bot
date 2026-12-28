@@ -103,6 +103,7 @@ class ConfigTest {
     fun `changes survive a restart`() {
         load().apply {
             mode = BotMode.BOXING
+            recoveryHearts = 6
             hudX = 0.25f
             hudScale = 1.3f
             ggMessage = "« bien joué » à \"tous\""
@@ -114,6 +115,7 @@ class ConfigTest {
 
         val config = load()
         assertEquals(BotMode.BOXING, config.mode)
+        assertEquals(6, config.recoveryHearts)
         assertEquals(0.25f, config.hudX)
         assertEquals(1.3f, config.hudScale, 0.001f)
         assertEquals("« bien joué » à \"tous\"", config.ggMessage)

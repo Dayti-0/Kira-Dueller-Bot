@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.potion.Potion
 import net.minecraft.util.Vec3
 
 /**
@@ -37,15 +38,16 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
     private var seenAt = 0L
 
     /** À appeler à chaque passage. Vrai si la stratégie ne doit rien faire d'autre. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        if (!isWanted(player, opponent) || distance < SWORD_DISTANCE || !Kira.settings.rodDefence || !Inventory.has("rod")) {
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, allowed: Boolean = true): Boolean {
+        if (!allowed || !isWanted(player, opponent) || distance < SWORD_DISTANCE || !Kira.settings.rodDefence || !Inventory.has("rod")) {
             stop()
             return false
         }
         isHolding = true
         Movement.stopJumping()
-        move(player, opponent)
-        val range = if (opponentWatch.isDrawingBow) LONG_CAST else CAST
+        val hisSpeed = speed(opponent)
+        move(player, opponent, hisSpeed)
+        val range = if (opponentWatch.isDrawingBow) LONG_CAST else CAST + (hisSpeed - 1).toFloat() * 4
         if (!rod.isBusy && distance <= range && canPush(opponent, distance)) rod.cast(opponent, distance)
         return true
     }
@@ -56,6 +58,7 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
         return recovery.update(
             mine = player.health + player.absorptionAmount,
             his = board.lifeOf(opponent.name) ?: (opponentLife.value + opponent.absorptionAmount),
+            targetHearts = Kira.settings.recoveryHearts,
             timeLeftMs = board.timeLeftMs ?: (match.startedAt + USUAL_DURATION_MS - Clock.now())
         )
     }
@@ -71,14 +74,20 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
     private fun canPush(opponent: EntityPlayer, distance: Float): Boolean =
         opponent.hurtTime <= distance / HOOK_SPEED + 1
 
-    private fun move(player: EntityPlayer, opponent: EntityPlayer) {
+    private fun speed(player: EntityPlayer): Double =
+        player.getActivePotionEffect(Potion.moveSpeed)?.let { 1.0 + 0.2 * (it.amplifier + 1) } ?: 1.0
+
+    private fun move(player: EntityPlayer, opponent: EntityPlayer, hisSpeed: Double) {
         val now = Clock.now()
         if (now >= turnAt) {
             side = side.opposite
             turnAt = now + RandomUtils.randomIntInRange(1000, 2000)
         }
         val look = EntityUtils.get2dLookVec(player)
-        val way = retreat.choose(player.posX, player.posZ, look.xCoord, look.zCoord, opponent.posX, opponent.posZ, spaceAround(player), side)
+        val way = retreat.choose(
+            player.posX, player.posZ, look.xCoord, look.zCoord, opponent.posX, opponent.posZ, spaceAround(player), side,
+            speed(player), hisSpeed
+        )
         if (way.forward > 0) Movement.startForward() else Movement.stopForward()
         if (way.forward < 0) Movement.startBackward() else Movement.stopBackward()
         if (way.left == 0) Strafe.stop() else Strafe.towards(Side.left(way.left > 0))

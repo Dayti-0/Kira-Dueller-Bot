@@ -78,7 +78,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
         }
 
         Mouse.startClicking()
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
+        if (arrows.tick(player, opponent, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (!areHandsTaken()) {
             if (!Inventory.isHolding("sword")) Inventory.select("sword")
             if (now() - actionAt > ACTION_PAUSE_MS && useItem(player, distance)) return

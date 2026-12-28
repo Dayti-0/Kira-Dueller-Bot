@@ -9,7 +9,7 @@ class RecoveryTest {
     private var time = 100_000L
     private val recovery = Recovery { time }
 
-    private fun update(mine: Float, his: Float, timeLeftMs: Long = 300_000) = recovery.update(mine, his, timeLeftMs)
+    private fun update(mine: Float, his: Float, timeLeftMs: Long = 300_000) = recovery.update(mine, his, timeLeftMs, targetHearts = 10)
 
     @Test
     fun `it starts with little life left, against an opponent who has more`() {
@@ -56,5 +56,16 @@ class RecoveryTest {
     fun `the last minute is for fighting`() {
         assertTrue(update(mine = 6f, his = 20f, timeLeftMs = 61_000))
         assertFalse(update(mine = 6f, his = 20f, timeLeftMs = 59_000))
+    }
+
+    @Test
+    fun `resume at the requested hearts or earlier when nearly even`() {
+        for (hearts in 5..10) {
+            assertTrue(recovery.update(8f, 20f, 300_000, hearts))
+            assertTrue(recovery.update(hearts * 2f - 1, 22f, 300_000, hearts))
+            assertFalse(recovery.update(hearts * 2f, 22f, 300_000, hearts))
+        }
+        assertTrue(recovery.update(8f, 12f, 300_000, 7))
+        assertFalse(recovery.update(11f, 12f, 300_000, 7))
     }
 }

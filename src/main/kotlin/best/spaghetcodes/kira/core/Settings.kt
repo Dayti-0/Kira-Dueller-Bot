@@ -18,6 +18,7 @@ interface Settings {
     var winSneak: Boolean
     var tauntSneak: Boolean
     var rodDefence: Boolean
+    var recoveryHearts: Int
     var antiDetection: Boolean
     var boxingFish: Boolean
 
@@ -163,6 +164,7 @@ open class DefaultSettings : Settings {
     override var winSneak = false
     override var tauntSneak = true
     override var rodDefence = true
+    override var recoveryHearts = 7
     override var antiDetection = false
     override var boxingFish = false
 

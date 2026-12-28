@@ -27,20 +27,22 @@ class Retreat {
      * @param side côté préféré quand tout se vaut
      */
     fun choose(
-        x: Double, z: Double, lookX: Double, lookZ: Double, opponentX: Double, opponentZ: Double, space: OpenSpace, side: Side
+        x: Double, z: Double, lookX: Double, lookZ: Double, opponentX: Double, opponentZ: Double, space: OpenSpace, side: Side,
+        mySpeed: Double = 1.0, hisSpeed: Double = 1.0
     ): Way {
-        way = WAYS.minByOrNull { cost(it, x, z, lookX, lookZ, opponentX, opponentZ, space, side) } ?: way
+        way = WAYS.minByOrNull { cost(it, x, z, lookX, lookZ, opponentX, opponentZ, space, side, mySpeed, hisSpeed) } ?: way
         return way
     }
 
     private fun cost(
-        way: Way, x: Double, z: Double, lookX: Double, lookZ: Double, opponentX: Double, opponentZ: Double, space: OpenSpace, side: Side
+        way: Way, x: Double, z: Double, lookX: Double, lookZ: Double, opponentX: Double, opponentZ: Double, space: OpenSpace, side: Side,
+        mySpeed: Double, hisSpeed: Double
     ): Double {
         val length = hypot(way.forward.toDouble(), way.left.toDouble())
         val dx = (lookX * way.forward + lookZ * way.left) / length
         val dz = (lookZ * way.forward - lookX * way.left) / length
         val free = (space.room(x, z, dx, dz, 2 * RANGE) - BODY).coerceAtLeast(0.0)
-        val speed = if (way.forward > 0) RUN else WALK
+        val speed = (if (way.forward > 0) RUN else WALK) * mySpeed
 
         // Il avance vers le bot pendant que celui-ci se déplace
         var hisX = opponentX
@@ -53,7 +55,7 @@ class Retreat {
             myX = x + dx * walked
             myZ = z + dz * walked
             val gap = hypot(myX - hisX, myZ - hisZ).coerceAtLeast(0.1)
-            val advance = minOf(gap, APPROACH * HORIZON / STEPS)
+            val advance = minOf(gap, APPROACH * hisSpeed * HORIZON / STEPS)
             hisX += (myX - hisX) / gap * advance
             hisZ += (myZ - hisZ) / gap * advance
             closest = minOf(closest, gap - advance)

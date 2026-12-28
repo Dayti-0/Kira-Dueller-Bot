@@ -2,133 +2,66 @@ package best.spaghetcodes.kira.bot.player
 
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.LobbyWalk
+import best.spaghetcodes.kira.utils.EntityUtils
+import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.RandomUtils
-import best.spaghetcodes.kira.utils.Tasks
+import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
-import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.abs
 
-/**
- * Fait bouger le joueur dans la salle d'attente.
- *
- * - [LobbyWalk.FAST_FORWARD] : court et saute tout droit, avec un demi-tour arrondi toutes les 8,5 s.
- * - [LobbyWalk.SUMO] : tourne en rond en sautant, car la plateforme est petite.
- */
+/** Choisit un chemin dégagé dans la salle d'attente et tourne progressivement pour le suivre. */
 object LobbyMovement {
-
-    private var walk: Walk? = null
     private var kind: LobbyWalk? = null
+    private var turnLeft = 0f
+    private var turnSpeed = 0f
+    private var nextTurn = 0
+    private var nextJump = 0
 
     fun start(wanted: LobbyWalk) {
         if (!Kira.settings.lobbyMovement || wanted == kind) return
         stop()
         kind = wanted
-        walk = when (wanted) {
-            LobbyWalk.FAST_FORWARD -> ForwardWalk()
-            LobbyWalk.SUMO -> CircleWalk()
-        }
+        turnLeft = 0f
+        turnSpeed = 0f
+        nextTurn = 0
+        nextJump = RandomUtils.randomIntInRange(3, 14)
     }
 
     fun stop() {
-        val current = walk ?: return
-        walk = null
+        if (kind == null) return
         kind = null
-        current.stop()
         Movement.clearAll()
     }
 
-    /** Appelé une fois par tick. */
     fun tick(player: EntityPlayer) {
-        val current = walk ?: return
+        val small = (kind ?: return) == LobbyWalk.SUMO
         if (!Kira.settings.lobbyMovement) return stop()
-        Movement.startForward()
-        Movement.startSprinting()
-        current.tick(player)
-    }
-
-    private interface Walk {
-        fun tick(player: EntityPlayer)
-        fun stop() {}
-    }
-
-    private class ForwardWalk : Walk {
-        private var turn: Turn? = null
-        private var turnsRight = true
-        private var strafeTicks = 0
-
-        private val turnTask = Tasks.match.every(TURN_EVERY_MS) {
-            turnsRight = !turnsRight
-            val ticks = RandomUtils.randomIntInRange(13, 20)
-            val angle = (if (turnsRight) 180f else -180f) + RandomUtils.randomDoubleInRange(-6.0, 6.0).toFloat()
-            turn = Turn(angle, ticks) { t -> easeInOut(t, 5) }
-            strafeTicks = ticks * RandomUtils.randomIntInRange(55, 75) / 100
+        val look = EntityUtils.get2dLookVec(player)
+        val room = WorldUtils.roomTowards(player, look, 6)
+        if (--nextTurn <= 0 || (room < 4 && abs(turnLeft) < 20 && nextTurn > 5)) {
+            val sign = if (RandomUtils.randomBool()) 1 else -1
+            val offset = RandomUtils.randomIntInRange(15, 40)
+            // À place égale, préférer une courbe à un demi-tour sur place.
+            val candidates = listOf(offset, -offset, 60, -60, 90, -90, 125, -125, 160, -160, 180)
+            turnLeft = (candidates.maxByOrNull {
+                WorldUtils.roomTowards(player, look.rotateLeft(it * sign.toDouble()), if (small) 6 else 10) - abs(it) / 100.0
+            } ?: 0) * sign.toFloat()
+            nextTurn = if (small) RandomUtils.randomIntInRange(16, 32) else RandomUtils.randomIntInRange(24, 70)
         }
+        val wanted = (turnLeft * 0.3f).coerceIn(-12f, 12f)
+        turnSpeed += (wanted - turnSpeed).coerceIn(-3f, 3f)
+        val step = turnSpeed.coerceIn(minOf(0f, turnLeft), maxOf(0f, turnLeft))
+        player.rotationYaw -= step
+        turnLeft -= step
+        player.rotationPitch *= 0.85f
 
-        override fun tick(player: EntityPlayer) {
-            Movement.startJumping()
-            player.rotationPitch = 0f
-            turn?.advance(player)
-            // Un pas de côté pendant le virage lui donne un vrai rayon
-            when {
-                strafeTicks > 0 -> { strafeTicks--; if (turnsRight) Movement.startRight() else Movement.startLeft() }
-                else -> Movement.clearLeftRight()
-            }
+        if (room < 1.5) Movement.stopForward() else {
+            Movement.startSprinting()
+            Movement.startForward()
         }
-
-        override fun stop() = turnTask.cancel()
-    }
-
-    private class CircleWalk : Walk {
-        private val firstTurnRight = RandomUtils.randomBool()
-        private val pitch = RandomUtils.randomDoubleInRange(-3.0, 6.0).toFloat()
-        private var turn: Turn? = Turn(if (firstTurnRight) 45f else -45f, 2, ::easeSine)
-        private var jumps = 0
-        private var wasOnGround: Boolean? = null
-        private var airTicks = 0
-        private var lastAirTicks = 4
-
-        override fun tick(player: EntityPlayer) {
-            player.rotationPitch = pitch
-            val tookOff = wasOnGround == true && !player.onGround
-            val landed = wasOnGround != true && player.onGround
-
-            if (tookOff) {
-                airTicks = 0
-                // Le premier saut se fait tout droit, les suivants tournent dans l'autre sens que le départ
-                if (jumps >= 2) turn = Turn(if (firstTurnRight) -60f else 60f, (lastAirTicks / 2).coerceIn(1, 4), ::easeSine)
-            }
-            if (!player.onGround) airTicks++
-            if (landed) {
-                if (jumps > 0) lastAirTicks = airTicks
-                Movement.singleJump(RandomUtils.randomIntInRange(80, 150))
-                jumps++
-            }
-            turn?.advance(player)
-            wasOnGround = player.onGround
+        if (--nextJump <= 0 && player.onGround && room >= 5 && abs(turnLeft) < 35) {
+            Movement.singleJump(100)
+            nextJump = if (small) RandomUtils.randomIntInRange(16, 44) else 1
         }
     }
-
-    /** Rotation de [angle] degrés, étalée sur [ticks]. */
-    private class Turn(private val angle: Float, private val ticks: Int, private val ease: (Float) -> Float) {
-        private var elapsed = 0
-        private var done = 0f
-
-        fun advance(player: EntityPlayer) {
-            if (elapsed >= ticks) return
-            elapsed++
-            val progress = ease(elapsed.toFloat() / ticks)
-            player.rotationYaw += angle * (progress - done)
-            done = progress
-        }
-    }
-
-    private fun easeSine(t: Float): Float = ((1.0 - cos(PI * t)) / 2.0).toFloat()
-
-    private fun easeInOut(t: Float, power: Int): Float {
-        var half = 1f
-        repeat(power) { half *= if (t < 0.5f) 2f * t else 2f - 2f * t }
-        return if (t < 0.5f) half / 2f else 1f - half / 2f
-    }
-
-    private const val TURN_EVERY_MS = 8500L
 }
