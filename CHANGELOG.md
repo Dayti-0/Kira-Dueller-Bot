@@ -28,7 +28,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Retour au lobby.** Arrêter le bot juste avant un duel, ou juste après, ramène au lobby. Avant, il fallait taper `/hub` à temps, sinon le duel commençait. Un combat en cours n'est jamais quitté. Se coupe dans le menu.
 - **Salle d'attente.** Avant le combat, le bot court en courbes toujours différentes et son regard tourne en douceur. Avant, il faisait des allers-retours et se retournait d'un coup. Sur un grand terrain, il saute sans arrêt. Sur la plateforme de Sumo, il saute de temps en temps et reste loin du vide.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
-- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot calcule quand l'adversaire peut le toucher, lève l'épée juste avant et la baisse dès que c'est à lui de frapper. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot lève l'épée en même temps qu'il donne un coup, si l'adversaire peut riposter, et la baisse à temps pour le coup suivant. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Parer sans frapper.** Une attitude à part, coupée au départ : le bot lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut le toucher.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
 ### Combat

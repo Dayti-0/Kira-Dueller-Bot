@@ -33,6 +33,7 @@ class Config(private val file: File) : Settings {
     override var tauntSneak by saved(GENERAL, "taunt_sneak", defaults.tauntSneak)
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
     override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
+    override var idleGuard by saved(GENERAL, "idle_guard", defaults.idleGuard)
     override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
     override var bowSpin by saved(GENERAL, "bow_spin", defaults.bowSpin)
     override var jumpSpin by saved(GENERAL, "jump_spin", defaults.jumpSpin)

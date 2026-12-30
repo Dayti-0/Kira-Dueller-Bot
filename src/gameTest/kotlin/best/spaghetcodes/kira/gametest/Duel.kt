@@ -167,6 +167,11 @@ class Duel(
     @Volatile var blocks = 0
         private set
 
+    /** Fois où il a bloqué sans avoir donné un coup juste avant. */
+    @Volatile var idleBlocks = 0
+        private set
+    private var struckAt = 0
+
     /** Distance à laquelle il s'est éloigné de son point de départ pendant l'attente. */
     @Volatile var wandered = 0.0
         private set
@@ -562,7 +567,7 @@ class Duel(
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
-                if (weapon is EntityArrow) arrowHits++ else swordHits++
+                if (weapon is EntityArrow) arrowHits++ else { swordHits++; struckAt = fightTicks }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
             }
@@ -613,7 +618,9 @@ class Duel(
     }
 
     fun onBlocked(entity: EntityPlayer) {
-        if (state == State.FIGHTING && entity === player) blocks++
+        if (state != State.FIGHTING || entity !== player) return
+        blocks++
+        if (struckAt == 0 || fightTicks - struckAt > BLOCK_AFTER_HIT_TICKS) idleBlocks++
     }
 
     private fun end(isWon: Boolean) {
@@ -681,6 +688,9 @@ class Duel(
         /** Points de vie perdus à chaque fois, et ticks entre deux fois. */
         const val DRAIN = 4f
         const val DRAIN_PERIOD = 40
+
+        /** Au-delà, un blocage ne suit plus le coup donné. */
+        const val BLOCK_AFTER_HIT_TICKS = 8
 
         /** Dix secondes de régénération II, deux minutes d'absorption. */
         const val HEAD_REGENERATION_TICKS = 200

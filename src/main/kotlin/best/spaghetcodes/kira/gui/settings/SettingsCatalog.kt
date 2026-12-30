@@ -64,7 +64,7 @@ object SettingsCatalog {
         ),
         SettingsSection(
             "attitude", Icon.FIST,
-            Switch(Settings::recoilJump), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence)
+            Switch(Settings::recoilJump), Switch(Settings::idleGuard), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence)
         ),
         SettingsSection(
             "style", Icon.CROWN,

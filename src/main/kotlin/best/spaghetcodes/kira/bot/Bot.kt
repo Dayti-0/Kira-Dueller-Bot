@@ -274,7 +274,8 @@ object Bot {
         attackedId = event.target.entityId
         attackedAt = Clock.now()
         val fight = fight ?: return
-        if (event.target === fight.match.opponent) fight.hitBlock.onAttack(mc.thePlayer, fight.strategy.areHandsFree)
+        val opponent = fight.match.opponent ?: return
+        if (event.target === opponent) fight.hitBlock.onAttack(mc.thePlayer, opponent, fight.strategy.areHandsFree)
     }
 
     @SubscribeEvent

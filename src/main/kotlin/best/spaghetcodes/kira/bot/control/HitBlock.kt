@@ -16,8 +16,10 @@ import net.minecraft.item.ItemSword
 /**
  * « Hit & Block » : bloque à l'épée pour prendre moins de dégâts. Un objet par partie.
  *
- * Au hasard ou par coups, le blocage est bref et suit un coup qui a touché. En mode Prédiction, [SwordGuard] décide à
- * chaque tick si l'épée doit être levée.
+ * Au hasard ou par coups, le blocage est bref et suit un coup qui a touché. En mode Prédiction, [SwordGuard] lève l'épée
+ * dès le clic et décide quand la baisser.
+ *
+ * Parer sans avoir frappé est une attitude à part, qui ne dépend pas du « Hit & Block ».
  */
 class HitBlock(private val match: Match, delay: HitDelay) {
 
@@ -40,15 +42,20 @@ class HitBlock(private val match: Match, delay: HitDelay) {
         get() = Mouse.isHolding(hold)
 
     /** En Combo, les coups s'enchaînent sans protection : c'est toujours au bot de frapper. */
+    private val canGuard: Boolean
+        get() = match.mode.hasSwordBlock && match.mode != BotMode.COMBO
+
     private val predicts: Boolean
-        get() = Kira.settings.hitBlock && Kira.settings.blockMode == HitBlockMode.PREDICTION &&
-            match.mode.hasSwordBlock && match.mode != BotMode.COMBO
+        get() = canGuard && Kira.settings.hitBlock && Kira.settings.blockMode == HitBlockMode.PREDICTION
+
+    private val parries: Boolean
+        get() = canGuard && Kira.settings.idleGuard
 
     /** Lever l'épée arrête la course, la baisser la relance : le prochain coup repoussera fort, sans autre geste. */
     val hasResetSprint: Boolean
-        get() = predicts && (isGuarding || Clock.now() - loweredAt < SPRINT_RESET_MS)
+        get() = (predicts || parries) && (isGuarding || Clock.now() - loweredAt < SPRINT_RESET_MS)
 
-    // --- Prédiction
+    // --- Prédiction, et parade sans frapper
 
     /**
      * À appeler au début de chaque tick, avant les clics.
@@ -57,15 +64,16 @@ class HitBlock(private val match: Match, delay: HitDelay) {
      */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, areHandsFree: Boolean) {
         sight.observe(player, opponent)
-        if (!predicts) return lower()
-        val wantsGuard = guard.update(Clock.now(), sight.isThreatened(player, opponent), sight.canStrike(player, opponent))
+        if (!predicts && !parries) return lower()
+        val parriesNow = parries && sight.isThreatened(player, opponent)
+        val wantsGuard = guard.update(Clock.now(), parriesNow, sight.canStrike(player, opponent))
         if (wantsGuard && areHandsFree && isHoldingSword(player)) raise() else lower()
     }
 
     /** Le bot clique sur l'adversaire. S'il doit toucher, l'épée se lève dans le même tick. */
-    fun onAttack(player: EntityPlayer, areHandsFree: Boolean) {
-        if (!predicts || !isHoldingSword(player)) return
-        if (guard.onClick(Clock.now()) && areHandsFree) raise()
+    fun onAttack(player: EntityPlayer, opponent: EntityPlayer, areHandsFree: Boolean) {
+        if (!predicts && !parries || !isHoldingSword(player)) return
+        if (guard.onClick(Clock.now(), predicts && sight.canHitBack(player, opponent)) && areHandsFree) raise()
     }
 
     fun onOpponentHurt() = guard.onOpponentHurt(Clock.now())

@@ -11,7 +11,7 @@ import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
 import best.spaghetcodes.kira.stats.Stats
 import java.io.File
 
-/** Trois duels avec les options que le joueur peut ajouter, un pour chaque façon de bloquer. */
+/** Des duels avec les options que le joueur peut ajouter : un pour chaque façon de bloquer, et un pour parer sans frapper. */
 suspend fun Steps.duelOptions() {
     val settings = Kira.settings
     settings.remoteMonitoringEnabled = true
@@ -24,18 +24,28 @@ suspend fun Steps.duelOptions() {
     settings.hitBlockMaxHits = 2
 
     startBot(BotMode.CLASSIC)
-    val duels = HitBlockMode.values().mapNotNull { kind ->
+    val hitBlockDuels = HitBlockMode.values().mapNotNull { kind ->
         settings.hitBlockMode = kind.ordinal
         SwordProbe.reset()
         // Un coup sur deux : il en faut plusieurs à la suite, et c'est en Combo qu'il y en a le plus
         duelIn(if (kind == HitBlockMode.HITS) BotMode.COMBO else BotMode.CLASSIC)?.also {
             Report.check("« Hit & Block », réglage $kind : il bloque à l'épée", it.blocks > 0, "${it.blocks} fois pour ${it.swordHits} coups")
             if (kind == HitBlockMode.PREDICTION) {
-                Report.check("Il pare les coups qu'il a prévus", it.parriedHits > 0, "${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
+                Report.note("Prédiction : ${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
+                // Une flèche impossible à esquiver se pare aussi, sans avoir frappé
+                Report.check("Il ne bloque qu'en donnant un coup", it.idleBlocks <= it.arrowsFaced.size, "${it.idleBlocks} fois sans coup, ${it.arrowsFaced.size} flèches")
             }
             Report.check("Son épée finit ses coups en parant", SwordProbe.blockHitFrames > 0, "visible sur ${SwordProbe.blockHitFrames} images")
         }
     }
+    settings.hitBlock = false
+    settings.idleGuard = true
+    val guardDuel = duelIn(BotMode.CLASSIC)
+    if (guardDuel != null) {
+        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", guardDuel.idleBlocks > 0, "${guardDuel.idleBlocks} fois sur ${guardDuel.blocks}, ${guardDuel.parriedHits} coups parés sur ${guardDuel.swordHitsTaken}")
+    }
+    settings.idleGuard = false
+    val duels = hitBlockDuels + listOfNotNull(guardDuel)
     pause(2000)
     Report.check("Il bouge dans la salle d'attente", duels.all { it.wandered > 3 }, duels.map { "%.1f blocs".format(it.wandered) })
     Report.check("Il envoie son message de début", FakeHypixel.commands.count { it == "/ac bonne chance" } == duels.size)
@@ -43,7 +53,6 @@ suspend fun Steps.duelOptions() {
     Report.check("Il fête ses victoires accroupi", victories.isNotEmpty() && victories.all { it.sneaks >= 3 }, victories.map { "${it.sneaks} fois" })
     settings.sendStartMessage = false
     settings.winSneak = false
-    settings.hitBlock = false
 }
 
 /** Des gestes pour le style, dans des duels où il se bat quand même. */

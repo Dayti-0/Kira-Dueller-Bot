@@ -156,13 +156,15 @@ Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refa
 
 ## Bloquer à l'épée
 
-`HitBlock` lève l'épée entre deux coups, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » décide à chaque tick, avec trois classes :
+`HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée avec le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
 
-- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. Le bot lève l'épée quand l'adversaire peut le blesser et que ce n'est pas à lui de frapper. Elle monte dans le même tick que le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé.
-- **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux.
+- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte dans le même tick que le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Elle se baisse au bout de 250 ms, dès que le bot est touché, ou quand c'est de nouveau à lui de frapper.
+- **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux. Un coup donné à un adversaire qui ne peut pas riposter n'est pas suivi d'un blocage.
 - **`HitDelay`** mesure le temps que met un coup à revenir du serveur, car tout le reste en dépend.
 
-Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un W-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
+L'attitude « Parer sans frapper » (`idleGuard`) utilise les mêmes classes, mais lève l'épée dès que l'adversaire peut toucher, même si le bot n'a pas frappé. Elle ne dépend pas du « Hit & Block » et elle est coupée au départ : elle fait gagner plus de duels simulés, mais le bot bloque alors deux fois plus souvent.
+
+Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un W-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais, et la parade non plus. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
 
 Les durées et les distances viennent de duels simulés, avec un aller-retour de 50 à 300 ms. Sans latence simulée, le blocage paraît meilleur qu'il n'est.
 
