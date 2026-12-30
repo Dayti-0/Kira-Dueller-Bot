@@ -40,8 +40,8 @@ object SplashThrow {
             get() = height < ON_GROUND && rise <= 0
     }
 
-    /** Le meilleur lancer. */
-    fun best(run: Run): Throw = jumps(run).map { jump ->
+    /** Le meilleur lancer. [mayJump] : faux pour rester au sol. */
+    fun best(run: Run, mayJump: Boolean = true): Throw = jumps(run).filter { mayJump || !it }.map { jump ->
         val throws = PITCHES.map { expected(it.toFloat(), jump, run) }
         // Le regard n'est jamais posé au degré près : un lancer ne vaut que ce que valent ses voisins
         (SPREAD until throws.size - SPREAD).map { blend(throws[it], throws[it - SPREAD], throws[it + SPREAD]) }.maxByOrNull { it.worth }!!

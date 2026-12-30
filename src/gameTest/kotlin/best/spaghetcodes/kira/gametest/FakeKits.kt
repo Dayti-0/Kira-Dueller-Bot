@@ -2,20 +2,26 @@ package best.spaghetcodes.kira.gametest
 
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.entity.player.EntityPlayerMP
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.inventory.InventoryBasic
 import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagList
+import net.minecraft.nbt.NBTTagString
 
-/** Deux des kits du Blitz d'Hypixel, avec leurs vrais objets. */
-enum class FakeKit(val title: String, private val icon: Item, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
-    KNIGHT(
-        "Knight", Items.golden_helmet,
-        listOf(ItemStack(Items.iron_sword), ItemStack(Items.fishing_rod), ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5)),
-        listOf(Items.golden_helmet, Items.golden_chestplate, Items.golden_leggings, Items.golden_boots)
+/** Deux des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
+    ARMORER(
+        "Armurier",
+        listOf(
+            ItemStack(Items.stone_sword), ItemStack(Items.fishing_rod), ItemStack(Items.stone_axe), ItemStack(Items.cookie, 10),
+            ItemStack(Items.cooked_beef, 5)
+        ),
+        listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.leather_boots)
     ),
     ROGUE(
-        "Rogue", Items.bow,
+        "Rogue",
         listOf(
             ItemStack(Items.iron_sword).apply { addEnchantment(Enchantment.knockback, 1) },
             ItemStack(Items.wooden_sword).apply { addEnchantment(Enchantment.knockback, 5) },
@@ -26,8 +32,6 @@ enum class FakeKit(val title: String, private val icon: Item, private val hotbar
         listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.iron_boots)
     );
 
-    fun icon(): ItemStack = ItemStack(icon).setStackDisplayName("§a$title Kit §7(X)")
-
     fun equip(player: EntityPlayerMP) {
         player.inventory.clear()
         hotbar.forEachIndexed { slot, item -> player.inventory.setInventorySlotContents(slot, item.copy()) }
@@ -37,13 +41,17 @@ enum class FakeKit(val title: String, private val icon: Item, private val hotbar
 }
 
 /**
- * Le menu des kits, supposé : un coffre de deux pages, qui s'ouvre d'un clic droit avec un objet de la barre.
+ * Le menu des kits du serveur, recopié d'une vidéo : un coffre de deux pages, aux mêmes noms et aux mêmes places, qui
+ * s'ouvre d'un clic droit avec l'étoile de la barre.
  *
- * Un kit est choisi quand le joueur prend son icône.
+ * Un kit est choisi quand le joueur prend son icône, et il le reste aux parties suivantes.
  */
 class KitMenu(private val player: EntityPlayerMP) {
 
-    @Volatile var chosen: FakeKit? = null
+    /** Le kit pris pendant cette partie. */
+    @Volatile var chosen: String? = null
+        private set
+    @Volatile var timesOpened = 0
         private set
     private var page: InventoryBasic? = null
     private var isSecondPage = false
@@ -54,10 +62,15 @@ class KitMenu(private val player: EntityPlayerMP) {
         val clicked = icons().keys.firstOrNull { page.getStackInSlot(it) == null } ?: return
         this.page = null
         player.inventory.itemStack = null
-        when (clicked) {
-            NEXT -> open(isSecond = true)
+        val kit = (if (isSecondPage) SECOND_PAGE else FIRST_PAGE)[clicked]
+        when {
+            clicked == NEXT && !isSecondPage -> open(isSecond = true)
+            clicked == PREVIOUS && isSecondPage -> open(isSecond = false)
             else -> {
-                chosen = if (isSecondPage) FakeKit.ROGUE else FakeKit.KNIGHT
+                if (kit != null) {
+                    chosen = kit
+                    selected = kit
+                }
                 player.closeScreen()
             }
         }
@@ -66,26 +79,74 @@ class KitMenu(private val player: EntityPlayerMP) {
     /** Vrai si cet objet ouvre le menu. */
     fun use(held: ItemStack?): Boolean {
         if (held?.item !== Items.nether_star) return false
+        timesOpened++
         open(isSecond = false)
         return true
     }
 
     private fun open(isSecond: Boolean) {
         isSecondPage = isSecond
-        val inventory = InventoryBasic("Kit Selector", true, 27)
+        val inventory = InventoryBasic(if (isSecond) "(2/2) Choisissez Votre kit" else "Choisissez Votre kit", true, 54)
         icons().forEach { (slot, icon) -> inventory.setInventorySlotContents(slot, icon) }
         page = inventory
         player.displayGUIChest(inventory)
     }
 
-    private fun icons(): Map<Int, ItemStack> =
-        if (isSecondPage) mapOf(11 to FakeKit.ROGUE.icon())
-        else mapOf(10 to FakeKit.KNIGHT.icon(), NEXT to ItemStack(Items.arrow).setStackDisplayName("§aNext Page"))
+    private fun icons(): Map<Int, ItemStack> {
+        val kits = (if (isSecondPage) SECOND_PAGE else FIRST_PAGE).mapValues { (_, title) ->
+            icon(Items.iron_sword, if (title == selected) "§a$title §7- §e§lSELECTIONNE" else "§a$title", "§eCliquez pour sélectionner!")
+        }
+        val others = if (isSecondPage) mapOf(PREVIOUS to icon(Items.arrow, "§eClic gauche pour la page précédente!", "§bClic droit pour la première page!"))
+        else mapOf(
+            CURRENT to icon(Items.iron_sword, "§eSélectionné actuellement §7- §a$selected"),
+            NEXT to icon(Items.arrow, "§eClic gauche pour la prochaine page!", "§bClic droit pour la dernière page!")
+        )
+        return kits + others + (CLOSE to ItemStack(Blocks.barrier).setStackDisplayName("§cFermer"))
+    }
 
     companion object {
-        private const val NEXT = 26
+        private const val PREVIOUS = 45
+        private const val CLOSE = 48
+        private const val CURRENT = 49
+        private const val NEXT = 53
 
-        fun selector(): ItemStack = ItemStack(Items.nether_star).setStackDisplayName("§aKit Selector §7(Right Click)")
+        private const val FIRST_CHOICE = "Pêcheur"
+
+        /** Celui de la partie suivante aussi. */
+        @Volatile private var selected = FIRST_CHOICE
+
+        private val FIRST_PAGE = rows(
+            "Dompteur de chevaux, Ranger, Archer, Astronaute, Troll, Maître de la Viande, Reaper",
+            "Requin, DragonRouge, Toxicologue, Dompteur d'ânes, Rogue, Démoniste, SlimeySlime",
+            "Jockey, Golem, Viking, Spéléologue, Chevalier Fantôme, Boulanger, Chevalier"
+        )
+        private val SECOND_PAGE = rows(
+            "Pigman, Gardien, Phoenix, Paladin, Necromancer, Scout, Chasseur",
+            "Guerrier, Train de la Hype, Pêcheur, Laitier, Fleuriste, Plongeur, Arachnologiste",
+            "Blaze, Dompteur de Loups, Tim, Snowman, Fermier, Armurier, Dompteur de creepers"
+        )
+
+        /** Trois rangées de sept, à partir de la deuxième du coffre. */
+        private fun rows(vararg rows: String): Map<Int, String> =
+            rows.flatMapIndexed { row, names -> names.split(", ").mapIndexed { column, name -> (row + 1) * 9 + column + 1 to name } }.toMap()
+
+        /** Tous les noms du menu. */
+        val titles: List<String> = FIRST_PAGE.values + SECOND_PAGE.values
+
+        /** Les objets du kit choisi, si l'essai les connaît. */
+        fun equip(player: EntityPlayerMP) = FakeKit.values().firstOrNull { it.title == selected }?.equip(player)
+
+        fun reset() {
+            selected = FIRST_CHOICE
+        }
+
+        fun selector(): ItemStack = icon(Items.nether_star, "§e§lSélection du kit §7(Clic droit)", "§7Clic droit pour changer de kit!")
+
+        private fun icon(item: Item, name: String, vararg lore: String): ItemStack = ItemStack(item).setStackDisplayName(name).apply {
+            val lines = NBTTagList()
+            lore.forEach { lines.appendTag(NBTTagString(it)) }
+            tagCompound.getCompoundTag("display").setTag("Lore", lines)
+        }
     }
 }
 

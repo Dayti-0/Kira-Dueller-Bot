@@ -80,12 +80,12 @@ class MenuTest {
         menu.click("Blitz")
         menu.find(tr("kira.home.kits.none"))
 
-        menu.click("Knight")
+        menu.click("Chevalier")
         menu.click("Rogue")
         assertEquals(listOf(BlitzKit.ROGUE, BlitzKit.KNIGHT), settings.playedKits)
         menu.find(tr("kira.home.kits.some"))
         menu.click("Rogue")
-        menu.click("Knight")
+        menu.click("Chevalier")
         assertEquals(emptyList(), settings.playedKits)
         assertEquals(5, settings.saves)
     }

@@ -140,13 +140,15 @@ Ces nombres viennent de sessions simulées, avec deux à huit modes dont les cha
 
 ## Les kits du Blitz
 
-`BlitzKit` connaît les 36 kits : leur nom, et les objets et l'armure qui les distinguent. Trois choses en dépendent :
+`BlitzKit` connaît les 42 kits, relevés dans le menu du serveur : leur nom anglais, celui de la version française, et les objets et l'armure qui les distinguent. Trois choses en dépendent :
 
 1. **Choisir.** Dans la salle d'attente, si le joueur a coché des kits, `KitChoice` les classe : même règle que pour les modes, avec la même note `WinChances`, calculée cette fois par kit. Sans kit coché, le bot ne touche à rien.
-2. **Prendre.** `KitPicker` cherche dans la barre un objet dont le nom contient « kit », clique avec, puis clique sur le kit dans le coffre qui s'ouvre, en tournant les pages au besoin. Tout se cherche par le nom, car la disposition du menu n'est pas connue. Ce qui manque est écrit dans le journal, avec ce que le bot a vu. Un kit demandé deux fois sans être obtenu n'est plus demandé.
+2. **Prendre.** `KitPicker` cherche dans la barre un objet dont le nom contient « kit », clique avec, puis clique sur le kit dans le coffre qui s'ouvre, en tournant les pages au besoin. Tout se cherche par le nom, car la place des kits peut changer. Si le menu dit que le kit est déjà choisi, il le referme sans cliquer. Ce qui manque est écrit dans le journal, avec ce que le bot a vu. Un kit demandé deux fois sans être obtenu n'est plus demandé.
 3. **Reconnaître.** Au début du combat, `BlitzKit.recognize` compare les objets du joueur à ceux de chaque kit. Le plus ressemblant est retenu s'il sort du lot, même s'il manque un objet. La partie est ensuite enregistrée avec son kit.
 
-Le combat lui-même ne dépend pas du nom du kit : `Blitz` se sert des objets qu'il trouve. L'arme est la plus forte de la barre (`Weapon`), et chaque potion est reconnue à ses effets. Celles qui soignent servent dès que la vie baisse ; celles qui renforcent se jettent entre 8,5 et 16 blocs, car plus près elles profiteraient aussi à l'adversaire ; celles qui affaiblissent se lancent sur lui.
+Le combat lui-même ne dépend pas du nom du kit : `Blitz` se sert des objets qu'il trouve. L'arme est la plus forte de la barre (`Weapon`), et chaque potion est reconnue à ses effets. Celles qui soignent servent dès que la vie baisse ; celles qui renforcent se jettent entre 8,5 et 16 blocs, car plus près elles profiteraient aussi à l'adversaire ; celles qui affaiblissent se lancent sur lui. Une potion à boire qui renforce se boit à plus de 14 blocs, le temps de la finir. Une potion qui mêle le bon et le mauvais, comme la force et la lenteur du Démoniste, ne se jette jamais sur l'adversaire. Les œufs se posent pendant l'approche, et seulement ceux dont le monstre se bat.
+
+Les potions de soin se jettent ici plus vite qu'en NoDebuff (`isHasty`) : le bot en a trois ou quatre petites, et leur part perdue coûte moins cher que le temps passé dos tourné.
 
 ## La salle d'attente
 

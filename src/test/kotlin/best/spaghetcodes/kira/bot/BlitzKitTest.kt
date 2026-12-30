@@ -37,12 +37,35 @@ class BlitzKitTest {
 
     @Test
     fun `between two kits that look alike, the one that was asked for wins`() {
-        // Fisherman et Astronaut n'ont que leur armure en commun, et la potion est déjà bue
-        val items = "swordStone helmetChain chestplateChain leggingsChain bootsIron"
-        assertEquals(FISHERMAN, recognize(items))
+        // Seules les pièces d'armure et l'épée restent : Rogue, Boulanger et Train de la Hype ont les mêmes
         val half = "swordIron helmetCloth chestplateCloth leggingsCloth bootsIron"
-        assertNull(recognize(half).takeIf { it != null && it != BAKER && it != HYPE_TRAIN })
         for (kit in values()) recognize(half, expected = kit)?.let { assertEquals(true, it == kit || it == recognize(half)) }
+        assertEquals(BAKER, recognize("$half cake", expected = BAKER))
+    }
+
+    /** Les 42 noms lus dans le menu du serveur, dans l'ordre. */
+    private val frenchMenu = listOf(
+        "Dompteur de chevaux" to HORSETAMER, "Ranger" to RANGER, "Archer" to ARCHER, "Astronaute" to ASTRONAUT, "Troll" to TROLL,
+        "Maître de la Viande" to MEATMASTER, "Reaper" to REAPER, "Requin" to SHARK, "DragonRouge" to RED_DRAGON, "Toxicologue" to TOXICOLOGIST,
+        "Dompteur d'ânes" to DONKEYTAMER, "Rogue" to ROGUE, "Démoniste" to WARLOCK, "SlimeySlime" to SLIMEY_SLIME, "Jockey" to JOCKEY,
+        "Golem" to GOLEM, "Viking" to VIKING, "Spéléologue" to SPELEOLOGIST, "Chevalier Fantôme" to SHADOW_KNIGHT, "Boulanger" to BAKER,
+        "Chevalier" to KNIGHT, "Pigman" to PIGMAN, "Gardien" to GUARDIAN, "Phoenix" to PHOENIX, "Paladin" to PALADIN,
+        "Necromancer" to NECROMANCER, "Scout" to SCOUT, "Chasseur" to HUNTER, "Guerrier" to WARRIOR, "Train de la Hype" to HYPE_TRAIN,
+        "Pêcheur" to FISHERMAN, "Laitier" to MILKMAN, "Fleuriste" to FLORIST, "Plongeur" to DIVER, "Arachnologiste" to ARACHNOLOGIST,
+        "Blaze" to BLAZE, "Dompteur de Loups" to WOLFTAMER, "Tim" to TIM, "Snowman" to SNOWMAN, "Fermier" to FARMER,
+        "Armurier" to ARMORER, "Dompteur de creepers" to CREEPERTAMER
+    )
+
+    @Test
+    fun `every kit of the French menu is known, selected or not`() {
+        assertEquals(values().toSet(), frenchMenu.map { it.second }.toSet())
+        for ((name, kit) in frenchMenu) {
+            assertEquals(kit, BlitzKit.inText("§a$name"))
+            assertEquals(kit, BlitzKit.inText("§a$name §7- §e§lSELECTIONNE"))
+            assertEquals(kit, BlitzKit.inText("§eSélectionné actuellement §7- §a$name"))
+        }
+        assertNull(BlitzKit.inText("§e§lSélection du kit §7(Clic droit)"))
+        assertNull(BlitzKit.inText("§eClic gauche pour la prochaine page!"))
     }
 
     @Test
@@ -54,6 +77,11 @@ class BlitzKitTest {
         assertEquals(NECROMANCER, BlitzKit.inText("Kit Nécromancien"))
         assertNull(BlitzKit.inText("Close"))
         assertNull(BlitzKit.inText("Time left"))
+    }
+
+    @Test
+    fun `every kit is recognized from its own items`() {
+        for (kit in values()) assertEquals(kit, BlitzKit.recognize(kit.signature + extras.split(" ")))
     }
 
     @Test

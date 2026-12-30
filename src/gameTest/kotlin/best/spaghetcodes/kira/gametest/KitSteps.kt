@@ -10,25 +10,33 @@ import best.spaghetcodes.kira.stats.Stats
 
 /** Avant un duel en Blitz, il prend un des kits cochés, puis le reconnaît au début du combat. */
 suspend fun Steps.blitzKits() {
-    val settings = Kira.settings
-    // Rogue passe devant Knight, et il est sur la deuxième page
-    settings.playedKits = listOf(BlitzKit.KNIGHT, BlitzKit.ROGUE)
+    val unknown = KitMenu.titles.filter { BlitzKit.inText(it) == null }
+    Report.check("Il connaît les 42 kits du menu du serveur", unknown.isEmpty() && KitMenu.titles.mapNotNull(BlitzKit::inText).toSet().size == 42, unknown)
+
+    pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "sur la deuxième page", isFirst = true) { it.chosen == FakeKit.ARMORER.title }
+    pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "déjà choisi, sans rien cliquer") { it.timesOpened > 0 && it.chosen == null }
+    pickAndFight(BlitzKit.ROGUE, FakeKit.ROGUE, "sur la première page") { it.chosen == FakeKit.ROGUE.title }
+
+    Kira.settings.playedKits = emptyList()
+    duel(BotMode.BLITZ)
+    Report.check("Sans kit coché, il ne touche pas au menu", FakeHypixel.duel?.kitMenu?.timesOpened == 0)
+    stopBot()
+    KitMenu.reset()
+}
+
+/** [isPicked] : ce qui doit être arrivé au menu quand le bot l'a refermé. */
+private suspend fun Steps.pickAndFight(kit: BlitzKit, wanted: FakeKit, place: String, isFirst: Boolean = false, isPicked: (KitMenu) -> Boolean) {
+    Kira.settings.playedKits = listOf(kit)
     FakeHypixel.nextWait = LONG_WAIT
     val previous = FakeHypixel.duel
-    startBot(BotMode.BLITZ)
-    if (!expect("Blitz : il arrive dans la salle d'attente", 45) { FakeHypixel.duel.let { it != null && it !== previous } && Bot.phase == Phase.WAITING }) return
-    val menu = checkNotNull(FakeHypixel.duel).kitMenu
-    expect("Il ouvre le menu des kits et prend celui qu'il préfère, sur la deuxième page", 9) { menu.chosen == FakeKit.ROGUE }
+    if (isFirst) startBot(BotMode.BLITZ)
+    if (!expect("Blitz, ${wanted.title} : il arrive dans la salle d'attente", 45) { FakeHypixel.duel.let { it != null && it !== previous } && Bot.phase == Phase.WAITING }) return
+    val duel = checkNotNull(FakeHypixel.duel)
+    val lastGame = Stats.recentGames().lastOrNull()
+    expect("Il prend le kit ${wanted.title}, $place", 9) { isPicked(duel.kitMenu) }
     expect("Il referme le menu", 2) { mc.currentScreen == null }
-    var seen: BlitzKit? = null
-    duel(BotMode.BLITZ) { seen = Bot.match?.kit }
-    Report.check("Il reconnaît son kit au début du combat", seen == BlitzKit.ROGUE, seen)
-    Report.check("La partie est notée avec son kit", Stats.recentGames().last().kit == "Rogue", Stats.recentGames().last())
-
-    settings.playedKits = emptyList()
-    duel(BotMode.BLITZ)
-    Report.check("Sans kit coché, il ne touche pas au menu", FakeHypixel.duel?.kitMenu?.chosen == null)
-    stopBot()
+    expect("Il reconnaît son kit au début du combat", LONG_WAIT + 5) { duel.state == Duel.State.FIGHTING && Bot.match?.kit == kit }
+    expect("La partie est notée avec son kit", 120) { Stats.recentGames().lastOrNull().let { it !== lastGame && it?.kit == kit.displayName } }
 }
 
 private const val LONG_WAIT = 10

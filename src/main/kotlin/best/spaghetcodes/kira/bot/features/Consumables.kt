@@ -30,15 +30,17 @@ object Potions {
     /** Nombre de potions de [slots] qui ont l'un de ces [effects]. */
     fun count(slots: IntRange, vararg effects: Potion): Int = Inventory.count(slots) { hasOne(it, effects) }
 
-    /** Une potion qui renforce peut blesser aussi celui qui la prend : elle ne compte que si on cherche à blesser. */
+    /** Une potion peut mêler le bon et le mauvais. Celle qui donne de la force et ralentit se garde, et ne se jette jamais sur l'adversaire. */
     private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean {
         val effects = effectsOf(stack)
         fun has(potion: Potion) = effects.any { it.potionID == potion.id }
-        return wanted.any(::has) && (Potion.harm in wanted || !has(Potion.harm))
+        return wanted.any(::has) && if (Potion.harm in wanted) HELPFUL.none(::has) else !has(Potion.harm)
     }
 
     private fun effectsOf(stack: ItemStack): List<PotionEffect> =
         (stack.item as? ItemPotion)?.getEffects(stack).orEmpty()
+
+    private val HELPFUL = arrayOf(Potion.damageBoost, Potion.moveSpeed, Potion.regeneration, Potion.resistance, Potion.heal)
 }
 
 /** Jette dans la direction du regard la potion que [select] met en main, puis reprend l'épée. */

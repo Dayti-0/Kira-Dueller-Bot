@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.bots
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.features.Potions
@@ -14,6 +15,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.bot.waitUntil
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemMonsterPlacer
 import net.minecraft.potion.Potion
 
 /**
@@ -25,8 +27,8 @@ import net.minecraft.potion.Potion
 class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     private val params = BlitzParams(values)
-    private val healing = SplashHealing(*HEALING)
-    private val boosting = SplashHealing(*BOOSTS)
+    private val healing = SplashHealing(*HEALING, isHasty = true)
+    private val boosting = SplashHealing(*BOOSTS, isHasty = true)
 
     /** Boire, manger, jeter ou poser : une seule chose à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
@@ -66,9 +68,9 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink(HEALING) }
             isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
             wantsBoost(player, distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
-            distance in BOOST_DISTANCE && now() >= retryAt && missingBoost(player) != null -> begin { drink(arrayOf(missingBoost(player)!!)) }
+            distance >= DRINK_BOOST_DISTANCE && now() >= retryAt && missingBoost(player) != null -> begin { drink(arrayOf(missingBoost(player)!!)) }
             distance in THROW_DISTANCE && now() - thrownAt >= THROW_PAUSE_MS && Potions.find(*HARMFUL, splash = true) >= 0 -> begin { throwAtHim() }
-            distance in EGG_DISTANCE && eggFailures < MAX_EGG_FAILURES && Inventory.has(EGG) -> begin { hatch() }
+            distance in EGG_DISTANCE && eggFailures < MAX_EGG_FAILURES && eggSlot() >= 0 -> begin { hatch() }
             else -> return false
         }
         return true
@@ -134,14 +136,17 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     private fun harmful(): Int = Potions.count(Inventory.HOTBAR, *HARMFUL)
 
+    /** Case d'un œuf dont le monstre se bat. Les vaches, poules, chevaux et autres ne feraient que perdre du temps. */
+    private fun eggSlot(): Int = Inventory.find { it.item is ItemMonsterPlacer && (it.metadata !in PEACEFUL || match.kit == BlitzKit.JOCKEY) }
+
     /** Pose le monstre entre les deux joueurs : il s'en prend à l'adversaire. */
     private fun hatch() = action.run {
         Mouse.stopClicking()
         Mouse.releaseRight()
-        if (!Inventory.select(EGG)) return@run
+        if (!Inventory.selectSlot(eggSlot())) return@run
         lookDown(EGG_PITCH)
         pause(110..160)
-        Inventory.select(EGG)
+        Inventory.selectSlot(eggSlot())
         val before = Inventory.count(EGG)
         Mouse.rightClick(EGG_CLICK_MS)
         if (!waitUntil(EGG_CLICK_MS) { Inventory.count(EGG) < before }) eggFailures++
@@ -159,7 +164,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
 
     private companion object {
-        val HEALING = arrayOf(Potion.heal, Potion.regeneration, Potion.absorption, Potion.healthBoost)
+        val HEALING = arrayOf(Potion.heal, Potion.regeneration, Potion.absorption)
         val BOOSTS = arrayOf(Potion.damageBoost, Potion.resistance, Potion.moveSpeed)
         val HARMFUL = arrayOf(Potion.poison, Potion.wither, Potion.harm, Potion.weakness, Potion.moveSlowdown)
 
@@ -173,6 +178,9 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
         /** Plus près, la potion éclaterait aussi sur l'adversaire ; plus loin, elle serait finie avant le contact. */
         val BOOST_DISTANCE = 8.5f..16f
+
+        /** Boire prend 1,6 s : l'adversaire, qui avance pendant ce temps, ne doit pas arriver avant la fin. */
+        const val DRINK_BOOST_DISTANCE = 14f
         const val MEAL_DISTANCE = 7f
         val ROD_DISTANCE = 3.5f..7f
         const val ROD_TIMEOUT_MS = 500
@@ -184,7 +192,12 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
         /** Le nom interne des œufs qui font apparaître un monstre. */
         const val EGG = "monsterPlacer"
-        val EGG_DISTANCE = 4f..12f
+
+        /** Pendant l'approche : au contact, chaque œuf posé coûterait des coups. */
+        val EGG_DISTANCE = 8f..16f
+
+        /** Cochon, vache, poule, vache champignon, ocelot, cheval ou âne, lapin. */
+        val PEACEFUL = setOf(90, 92, 93, 96, 98, 100, 101)
         val EGG_PITCH = 42..50
         const val EGG_CLICK_MS = 250
 
