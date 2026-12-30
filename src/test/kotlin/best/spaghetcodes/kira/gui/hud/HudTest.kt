@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.gui.ReadableCanvas
 import best.spaghetcodes.kira.gui.TestTexts
 import best.spaghetcodes.kira.gui.menu.MenuRobot
 import best.spaghetcodes.kira.gui.render.Atlas
+import best.spaghetcodes.kira.gui.render.Box
 import best.spaghetcodes.kira.gui.render.ScreenScale
 import best.spaghetcodes.kira.gui.ui.Ui
 import best.spaghetcodes.kira.stats.WinLoss
@@ -26,6 +27,21 @@ class HudTest {
 
     private fun content(runningMs: Long, hasDetails: Boolean = true) =
         HudContent.of(true, BotMode.CLASSIC_V2, WinLoss(12, 8), runningMs, 16, hasDetails)
+
+    /** Place du panneau à l'écran, en pixels. */
+    private fun shown(): Box {
+        val scale = HudPanel.scale(width, height, settings)
+        val box = HudPanel.place(width / scale, height / scale, settings)
+        return Box(box.x * scale, box.y * scale, box.width * scale, box.height * scale)
+    }
+
+    @Test
+    fun `the size follows the screen and the setting`() {
+        assertEquals(1.2f, HudPanel.scale(854, 480, settings))
+        assertEquals(1.5f, HudPanel.scale(width, height, settings))
+        settings.hudScale = 2f
+        assertEquals(3f, HudPanel.scale(width, height, settings))
+    }
 
     @Test
     fun `the panel never leaves the screen`() {
@@ -64,7 +80,7 @@ class HudTest {
             TestTexts.use(language)
             val canvas = ReadableCanvas(Atlas())
             for (hasDetails in listOf(true, false)) {
-                canvas.begin(width, height, 1.25f)
+                canvas.begin(width, height, HudPanel.scale(width, height, settings))
                 settings.hudDetails = hasDetails
                 val record = WinLoss(1234, 987)
                 val content = HudContent.of(true, BotMode.CLASSIC_V2, record, 36_000_000, 19, hasDetails)
@@ -79,6 +95,7 @@ class HudTest {
     // --- Éditeur
 
     private inner class Editor {
+        val scale = ScreenScale.of(width, height)
         var isClosed = false
         val canvas = ReadableCanvas(Atlas())
         val ui = Ui(canvas, MenuRobot.MemoryClipboard).apply { isAnimated = false }
@@ -90,7 +107,7 @@ class HudTest {
         fun frame() {
             now += 16
             ui.input.beginFrame(mouseX, mouseY)
-            ui.begin(width, height, ScreenScale.of(width, height), now)
+            ui.begin(width, height, scale, now)
             editor.draw(width, height)
             ui.end()
         }
@@ -119,18 +136,19 @@ class HudTest {
 
     @Test
     fun `the panel follows the mouse`() {
-        Editor().drag(20f, 20f, 320f, 140f)
-        val box = HudPanel.place(1536f, 864f, settings)
-        assertEquals(306f, box.x, 0.5f)
-        assertEquals(126f, box.y, 0.5f)
+        val before = shown()
+        val editor = Editor()
+        editor.drag(20f, 20f, 320f, 140f)
+        assertEquals(before.x + 300f * editor.scale, shown().x, 0.5f)
+        assertEquals(before.y + 120f * editor.scale, shown().y, 0.5f)
     }
 
     @Test
     fun `the panel snaps to the middle of the screen`() {
         // À quatre unités du milieu, il s'y place de lui-même
-        Editor().drag(20f, 20f, 20f + 1536f / 2 - 93f - 6f + 4f, 140f)
-        val box = HudPanel.place(1536f, 864f, settings)
-        assertEquals(1536f / 2, box.centerX, 0.1f)
+        val editor = Editor()
+        editor.drag(20f, 20f, 20f + (width / 2f - shown().centerX) / editor.scale + 4f, 140f)
+        assertEquals(width / 2f, shown().centerX, 0.1f)
     }
 
     @Test
@@ -146,7 +164,7 @@ class HudTest {
         repeat(20) { wheel(1f) }
         assertEquals(2f, settings.hudScale)
         repeat(30) { wheel(-1f) }
-        assertEquals(0.6f, settings.hudScale)
+        assertEquals(0.5f, settings.hudScale)
     }
 
     @Test

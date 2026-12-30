@@ -11,6 +11,7 @@ import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.entity.projectile.EntityPotion
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
@@ -18,10 +19,13 @@ import net.minecraft.potion.Potion
 import net.minecraft.potion.PotionEffect
 import net.minecraft.util.BlockPos
 import net.minecraft.util.ChatComponentText
+import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import net.minecraft.world.WorldServer
 import net.minecraftforge.event.entity.living.LivingHurtEvent
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
@@ -43,6 +47,7 @@ class Duel(
     /** Une flèche tirée sur le joueur. */
     class ArrowFaced(val arrow: EntityArrow, val distance: Double) {
         @Volatile var isHit = false
+        @Volatile var isParried = false
         val isOver: Boolean
             get() = isHit || arrow.isDead || arrow.ticksExisted > 40
     }
@@ -77,14 +82,20 @@ class Duel(
     @Volatile var consumed = 0
         private set
 
-    /** Ce que le joueur a lancé. */
+    /** Ce que le joueur a lancé. Une flèche lâchée trop tôt pour porter loin, en renonçant à un tir, est comptée à part. */
     @Volatile var arrows = 0
+        private set
+    @Volatile var droppedArrows = 0
         private set
     @Volatile var rods = 0
         private set
     @Volatile var pearls = 0
         private set
     @Volatile var potions = 0
+        private set
+
+    /** Ticks de combat que le joueur a passés sans arc en main. */
+    @Volatile var bowlessTicks = 0
         private set
 
     /** Usure de sa canne : elle casse au-delà de 64. */
@@ -118,6 +129,18 @@ class Duel(
 
     /** Plus longue durée, en ticks, passée par le joueur à moins d'un bloc du même endroit. */
     @Volatile var longestStop = 0
+        private set
+
+    /** Ticks passés presque à portée d'un adversaire tourné vers le joueur, et ceux où le joueur regardait ailleurs. */
+    @Volatile var facedTicks = 0
+        private set
+    @Volatile var lookAwayTicks = 0
+        private set
+
+    /** Ticks passés par le joueur tout près d'un mur, dont ceux passés tout près de deux : un coin. */
+    @Volatile var walledTicks = 0
+        private set
+    @Volatile var corneredTicks = 0
         private set
 
     /** Blocs parcourus par le joueur, sans la hauteur. */
@@ -310,7 +333,21 @@ class Duel(
             stopTicks = 0
         }
         longestStop = maxOf(longestStop, ++stopTicks)
+        if (distance <= 4.5 && angleBetween(rival, player) < 45) {
+            facedTicks++
+            if (angleBetween(player, rival) > 45) lookAwayTicks++
+        }
+        val walls = rules.wallsWithin(NEAR_WALL, player.posX, player.posZ)
+        if (walls > 0) walledTicks++
+        if (walls > 1) corneredTicks++
+        if (player.heldItem?.item !is ItemBow) bowlessTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
+    }
+
+    /** Angle entre le regard de [who] et [other], vus de dessus, en degrés. */
+    private fun angleBetween(who: EntityPlayer, other: EntityPlayer): Double {
+        val yaw = Math.toDegrees(atan2(other.posZ - who.posZ, other.posX - who.posX)) - 90
+        return abs(MathHelper.wrapAngleTo180_double(who.rotationYaw - yaw))
     }
 
     /** De loin, le feu s'allume sur le chemin du joueur ; de près, sous ses pieds. Comme avec un vrai briquet. */
@@ -380,7 +417,10 @@ class Duel(
         }
         if (event.source.entity is EntityPlayer) count(victim, event.source.sourceOfDamage)
         val arrow = event.source.sourceOfDamage
-        if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.isHit = true
+        if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.let {
+            it.isHit = true
+            it.isParried = player.isBlocking
+        }
         if (rules.isHarmless || scene != null) event.ammount = 0f
         // Un seul coup suffit : presque mort, il tiendrait l'adversaire à distance avec sa canne
         if (isRigged) event.ammount *= if (victim === player) 20f else 0.1f
@@ -410,18 +450,22 @@ class Duel(
     fun onSpawn(entity: Entity) {
         if (state != State.FIGHTING) return
         when (entity) {
-            is EntityArrow -> if (entity.shootingEntity === player) {
-                arrows++
-                if (!player.canEntityBeSeen(rival)) blindArrows++
-                val flight = ArrowFlight(entity.posX, entity.posY, entity.posZ, entity.motionX, entity.motionY, entity.motionZ)
-                flights[flight] = Vec3(entity.motionX, entity.motionY, entity.motionZ).lengthVector()
-            } else {
-                arrowsFaced += ArrowFaced(entity, distance)
-            }
+            is EntityArrow -> if (entity.shootingEntity === player) onShot(entity) else arrowsFaced += ArrowFaced(entity, distance)
             is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
             is EntityPotion -> if (entity.thrower === player) potions++
         }
+    }
+
+    private fun onShot(arrow: EntityArrow) {
+        val speed = Vec3(arrow.motionX, arrow.motionY, arrow.motionZ).lengthVector()
+        if (speed < AIMED_SPEED) {
+            droppedArrows++
+            return
+        }
+        arrows++
+        if (!player.canEntityBeSeen(rival)) blindArrows++
+        flights[ArrowFlight(arrow.posX, arrow.posY, arrow.posZ, arrow.motionX, arrow.motionY, arrow.motionZ)] = speed
     }
 
     fun onConsumed(entity: EntityPlayer) {
@@ -496,6 +540,12 @@ class Duel(
 
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10
+
+        /** Plus près d'un mur, le joueur n'a plus la place de reculer. */
+        const val NEAR_WALL = 4.0
+
+        /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
+        const val AIMED_SPEED = 2.3
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0

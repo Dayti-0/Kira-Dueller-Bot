@@ -5,7 +5,8 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
-import best.spaghetcodes.kira.bot.features.ArrowDodge
+import best.spaghetcodes.kira.bot.features.Approach
+import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
@@ -14,6 +15,7 @@ import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
 import best.spaghetcodes.kira.bot.features.Strafe
+import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.features.lookDown
 import best.spaghetcodes.kira.bot.features.splashAtFeet
@@ -47,8 +49,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val opponentWatch = OpponentWatch(values)
     private val bow = BowShooter()
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
-    private val arrowDodge = ArrowDodge(bow)
+    private val arrows = ArrowDefence(bow, opponentWatch, SwordParry())
     private val chase = Chase()
+    private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
 
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
@@ -96,6 +99,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     }
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        approach.stop()
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
         chase.observe(player, opponent, distance)
@@ -113,7 +117,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Aim.heldPitch = null
         Aim.isFleeing = false
         Mouse.startClicking()
-        if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
 
         updateJump(distance)
         moveForward(distance)
@@ -133,7 +137,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
         if (!areHandsTaken() && tryBow(distance, turnsAway)) return
-        strafe(player, distance, turnsAway)
+        if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, distance, turnsAway)
     }
 
     /** Un lancer ou un tir est en cours. */

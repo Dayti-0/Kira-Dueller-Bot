@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.commands.KiraCommand
 import best.spaghetcodes.kira.core.CameraController
+import best.spaghetcodes.kira.core.LookSmoother
 import best.spaghetcodes.kira.core.Config
 import best.spaghetcodes.kira.core.DefaultSettings
 import best.spaghetcodes.kira.core.KeyBindings
@@ -47,7 +48,7 @@ class Kira {
 
         KeyBindings.register()
         ClientCommandHandler.instance.registerCommand(KiraCommand)
-        listOf(Bot, KeyBindings, CameraController, RemoteMonitor, Hud).forEach(MinecraftForge.EVENT_BUS::register)
+        listOf(Bot, KeyBindings, CameraController, LookSmoother, RemoteMonitor, Hud).forEach(MinecraftForge.EVENT_BUS::register)
 
         Runtime.getRuntime().addShutdownHook(Thread { settings.save(); Background.flush() })
         KiraLog.info("Kira ${BuildInfo.VERSION} prêt, mode ${settings.mode.displayName}")

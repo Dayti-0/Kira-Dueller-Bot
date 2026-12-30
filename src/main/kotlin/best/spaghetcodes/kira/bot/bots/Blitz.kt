@@ -5,7 +5,8 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
-import best.spaghetcodes.kira.bot.features.ArrowDodge
+import best.spaghetcodes.kira.bot.features.Approach
+import best.spaghetcodes.kira.bot.features.ArrowDefence
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.OpponentWatch
@@ -15,6 +16,7 @@ import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
 import best.spaghetcodes.kira.bot.features.Strafe
+import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.features.splashAtFeet
 import best.spaghetcodes.kira.bot.features.throwPotion
@@ -40,8 +42,9 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
     private val opponentWatch = OpponentWatch(stillStep = 0.014, stillCount = 10, slowStep = 0.08, slowCount = 3)
     private val bow = BowShooter()
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
-    private val arrowDodge = ArrowDodge(bow)
+    private val arrows = ArrowDefence(bow, opponentWatch, SwordParry())
     private val chase = Chase()
+    private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
 
     /** Potion ou repas : un seul à la fois, et sans frapper pendant ce temps. */
@@ -62,6 +65,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
     override fun onHitLanded() = Movement.wTap(100)
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        approach.stop()
         opponentWatch.update(opponent)
         rod.observe(opponent, distance)
         chase.observe(player, opponent, distance)
@@ -74,7 +78,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
         }
 
         Mouse.startClicking()
-        if (!rod.isBusy && arrowDodge.tick(player, distance)) return
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (!areHandsTaken()) {
             if (!Inventory.isHolding("sword")) Inventory.select("sword")
             if (now() - actionAt > ACTION_PAUSE_MS && useItem(player, distance)) return
@@ -87,7 +91,7 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
-        strafe(player, opponent, distance)
+        if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken())) strafe(player, opponent, distance)
     }
 
     private fun areHandsTaken(): Boolean =

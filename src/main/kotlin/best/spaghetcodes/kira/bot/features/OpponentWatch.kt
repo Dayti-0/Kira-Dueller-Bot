@@ -31,6 +31,7 @@ class OpponentWatch(
     private var lastZ = Double.NaN
     private var slowFor = 0
     private var rodSeenAt = 0L
+    private var bowSeenAt = 0L
 
     private var busySince = 0L
     private var busySeenAt = 0L
@@ -46,8 +47,16 @@ class OpponentWatch(
         private set
     var holdsRod = false
         private set
-    var isDrawingBow = false
-        private set
+
+    /** Début du tir en cours, ou 0. */
+    private var drawingSince = 0L
+
+    val isDrawingBow: Boolean
+        get() = drawingSince != 0L
+
+    /** Temps passé à bander l'arc, en millisecondes : le tir est au plus fort au bout d'une seconde. */
+    val drawnMs: Long
+        get() = if (isDrawingBow) Clock.now() - drawingSince else 0L
 
     /** Il tient un arc, et il est arrêté ou ralenti comme quelqu'un qui vise. */
     val isAiming: Boolean
@@ -69,8 +78,9 @@ class OpponentWatch(
         val usesItem = opponent.isUsingItem || opponent.itemInUseCount > 0
         holdsBow = held is ItemBow
         holdsRod = held is ItemFishingRod
-        isDrawingBow = holdsBow && usesItem
+        if (!holdsBow || !usesItem) drawingSince = 0L else if (drawingSince == 0L) drawingSince = Clock.now()
         if (holdsRod) rodSeenAt = Clock.now()
+        if (holdsBow) bowSeenAt = Clock.now()
 
         val velocity = opponent.getVelocity()
         val isSlow = abs(velocity.xCoord) + abs(velocity.zCoord) <= 0.05
@@ -90,6 +100,8 @@ class OpponentWatch(
     }
 
     fun usedRodWithin(ms: Long): Boolean = Clock.now() - rodSeenAt <= ms
+
+    fun usedBowWithin(ms: Long): Boolean = Clock.now() - bowSeenAt <= ms
 
     private companion object {
         /** Assez long pour ignorer les coups d'épée bloqués en rythme. */

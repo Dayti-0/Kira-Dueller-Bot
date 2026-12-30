@@ -7,6 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ChaseTest {
@@ -33,6 +34,29 @@ class ChaseTest {
         for (start in 0 until 360 step 40) {
             val distance = chase(start)
             assertTrue(distance < 4, "encore à $distance blocs en partant de $start degrés")
+        }
+    }
+
+    @Test
+    fun `a close opponent who stands or comes is charged, not dodged`() {
+        assertTrue(Chase.isWithinReach(distance = 5f, leaving = 0.0))
+        assertTrue(Chase.isWithinReach(distance = 4.2f, leaving = -0.2))
+        assertFalse(Chase.isWithinReach(distance = 5f, leaving = 0.2), "il recule : il faut encore éviter sa canne")
+        assertFalse(Chase.isWithinReach(distance = 7f, leaving = 0.0), "il ne peut pas encore frapper")
+    }
+
+    @Test
+    fun `facing the opponent, the bot steers with the keys and barely turns its head`() {
+        for (angle in -180..180 step 5) {
+            val path = Chase.Path.at(angle.toFloat())
+            assertTrue(abs(path.look) <= 20f, "$angle : le regard s'écarte de ${path.look} degrés")
+            val keys = when (path.side) {
+                Side.LEFT -> 45f
+                Side.RIGHT -> -45f
+                null -> 0f
+            }
+            // Jusqu'à 65°, le regard et les touches suffisent à suivre exactement le chemin voulu
+            if (abs(angle) <= 65) assertTrue(abs(keys + path.look - angle) <= 3f, "$angle : part à ${keys + path.look}")
         }
     }
 

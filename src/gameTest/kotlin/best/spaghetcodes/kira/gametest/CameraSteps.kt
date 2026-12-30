@@ -14,12 +14,37 @@ suspend fun Steps.cinematicCamera() {
     startBot(BotMode.CLASSIC)
     listOf(BotMode.CLASSIC, BotMode.SUMO, BotMode.BOW).forEach { filmed(it) }
     Kira.settings.lobbyOnStop = false
+    val before = departures()
     Bot.stop()
     pause(500)
     hasOwnView("Il les retrouve dès que le bot s'arrête")
-    Report.check("Sans l'option qui ramène au lobby, il reste dans la salle", departures() == 0)
+    Report.check("Sans l'option qui ramène au lobby, il reste dans la salle", departures() == before)
     Kira.settings.lobbyOnStop = true
     Kira.settings.cinematicCamera = false
+}
+
+/** Un duel dans la vue normale : l'image suit les mouvements de tête du bot sans ses saccades. */
+suspend fun Steps.smoothLook() {
+    startBot(BotMode.CLASSIC)
+    FilmProbe.start()
+    val duel = duelIn(BotMode.CLASSIC)
+    val frames = FilmProbe.stop().filter { it.isFight }
+    stopBot()
+    if (duel == null || frames.size < 100) return
+
+    val own = shake(frames) { it.ownYaw }
+    val shown = shake(frames) { it.yaw }
+    Report.check("Vue normale : les mouvements de tête sont fluides", shown < own / 2, "secousses de %.0f, contre %.0f sans ce lissage".format(shown, own))
+    val late = frames.map { abs(FilmProbe.turn(it.yaw, it.ownYaw)) }.average()
+    Report.check("Vue normale : l'image reste sur ce que vise le bot", late < 8, "%.1f degrés d'écart en moyenne".format(late))
+    val changed = FilmProbe.changedLooks
+    Report.check("Vue normale : la visée du bot n'en sait rien", changed == 0, "$changed images sur ${frames.size}")
+}
+
+/** De combien la vitesse du regard change d'une image à l'autre, en degrés par seconde. */
+private fun shake(frames: List<FilmProbe.Frame>, yaw: (FilmProbe.Frame) -> Double): Double {
+    val speeds = frames.zipWithNext { a, b -> FilmProbe.turn(yaw(a), yaw(b)) / ((b.time - a.time) / 1e9) }
+    return speeds.zipWithNext { a, b -> abs(b - a) }.average()
 }
 
 private suspend fun Steps.hasOwnView(what: String) {

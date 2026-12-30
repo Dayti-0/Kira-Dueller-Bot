@@ -60,6 +60,9 @@ suspend fun Steps.arrowsToDodge() {
     }
     val far = arrows.filter { it.distance >= 18 }
     val hits = far.count { it.isHit }
+    val near = arrows.filter { it.distance < 14 && it.isHit }
+    Report.note("Parmi celles qui l'ont touché, tirées de moins de 14 blocs : ${near.count { it.isParried }} parées sur ${near.size}")
+    Report.note("Adversaire proche qui lui fait face : ${duel.lookAwayTicks} ticks à regarder ailleurs sur ${duel.facedTicks}")
     Report.check("Il esquive les flèches tirées de loin", far.size >= 8 && hits * 3 <= far.size, "touché $hits fois sur ${far.size}")
 }
 
@@ -70,6 +73,8 @@ suspend fun Steps.bowFromAfar() {
     Report.note("Bow : flèches reçues, tirées de plus de 18 blocs : ${far.count { it.isHit }} sur ${far.size}")
     Report.check("Bow : il touche de loin", duel.arrowHits >= 5, "${duel.arrowHits} sur ${duel.arrows} en ${duel.seconds} s")
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
+    val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
+    Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
     keepsMoving(duel)
 }
 
@@ -115,6 +120,8 @@ suspend fun Steps.evaders() {
         val detail = "${it.swordHits} coups d'épée en ${it.seconds} s, touché par ${it.hooksTaken} hameçons sur ${it.hooksFaced}"
         Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
         Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
+        val isWatched = it.facedTicks < 20 || it.lookAwayTicks * 3 <= it.facedTicks
+        Report.check("Il ne quitte pas des yeux un adversaire proche qui lui fait face", isWatched, "${it.lookAwayTicks} ticks sur ${it.facedTicks}")
     }
 }
 
@@ -123,17 +130,23 @@ suspend fun Steps.recovery() {
     var seconds = 0
     var taken = 0
     var given = 0
+    var walled = 0
+    var cornered = 0
     val duel = scene(BotMode.CLASSIC_V2, Scene.WEAK, seconds = 90) {
-        if (seconds == 0 && it.healths.first >= 18f) {
-            seconds = it.seconds
+        if (seconds == 0) {
             taken = it.hitsTaken
             given = it.swordHits
+            walled = it.walledTicks
+            cornered = it.corneredTicks
+            if (it.healths.first >= 18f) seconds = it.seconds
         }
         seconds > 0 && it.swordHits >= given + 3
     } ?: return
     val health = duel.healths.first / 2
     Report.check("Presque mort, il reprend des forces", seconds > 0, if (seconds > 0) "9 cœurs en $seconds s" else "$health cœurs après ${duel.seconds} s")
     Report.check("Sa canne tient l'adversaire à distance", seconds > 0 && taken <= 5, "$taken coups reçus, ${duel.rodHits} hameçons sur ${duel.rods} ont touché")
+    val walls = "%.1f s tout près d'un mur, dont %.1f s dans un coin".format(walled / 20f, cornered / 20f)
+    Report.check("Il ne recule pas dans un coin", cornered <= 40, walls)
     Report.check("Il retourne ensuite se battre", seconds > 0 && duel.swordHits >= given + 3, "${duel.swordHits - given} coups d'épée")
 }
 

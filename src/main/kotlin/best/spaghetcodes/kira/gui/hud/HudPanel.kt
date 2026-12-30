@@ -57,12 +57,15 @@ object HudPanel {
     private const val BACKGROUND = 0xC20A0D16.toInt()
     private const val BORDER = 0x22FFFFFF
 
+    /** Échelle du panneau quand « Taille de l'affichage » est à 100 %. À 1, il était trop petit. */
+    const val NORMAL_SCALE = 1.2f
+
     private val VALUE = TextStyle(FontFace.SEMIBOLD, 14f)
     private val LABEL = TextStyle(FontFace.MEDIUM, 10f)
 
     /** Pixels par unité du panneau. */
     fun scale(pixelWidth: Int, pixelHeight: Int, settings: Settings): Float =
-        ScreenScale.of(pixelWidth, pixelHeight) * settings.hudScale
+        ScreenScale.of(pixelWidth, pixelHeight) * NORMAL_SCALE * settings.hudScale
 
     private fun height(hasDetails: Boolean) = HEADER_HEIGHT + (if (hasDetails) 2 else 1) * ROW_HEIGHT + BOTTOM
 

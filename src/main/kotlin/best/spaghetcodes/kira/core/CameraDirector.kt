@@ -6,7 +6,6 @@ import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sign
 import kotlin.math.sin
@@ -389,27 +388,5 @@ class CameraDirector(private val isSolid: (Point) -> Boolean) {
         private const val FASTEST = 10.0
 
         private fun gapBetween(player: Actor, opponent: Actor) = (opponent.feet - player.feet).length
-    }
-}
-
-/** Une valeur qui rejoint sa cible en douceur, sans la dépasser, à la même allure quel que soit le nombre d'images par seconde. */
-private class Glide {
-    var value = 0.0
-    private var speed = 0.0
-
-    fun set(value: Double) {
-        this.value = value
-        speed = 0.0
-    }
-
-    /** [seconds] est à peu près le retard pris sur une cible qui avance. */
-    fun follow(target: Double, seconds: Double, dt: Double, fastest: Double = Double.MAX_VALUE) {
-        val pull = 2 / seconds
-        val gap = (value - target).coerceIn(-fastest * seconds, fastest * seconds)
-        val goal = value - gap
-        val push = (speed + pull * gap) * dt
-        val fade = exp(-pull * dt)
-        value = goal + (gap + push) * fade
-        speed = (speed - pull * push) * fade
     }
 }

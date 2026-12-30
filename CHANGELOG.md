@@ -20,6 +20,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Diagnostic.** Le mod vérifie ce qui empêche le plus souvent le bot de marcher, et prépare un rapport à copier.
 - **Affichage en jeu.** Il se déplace à la souris, change de taille et peut n'afficher que l'essentiel.
 - **Caméra cinématique.** Entièrement refaite. Elle garde les deux joueurs dans l'image, de plus près, tourne lentement autour d'eux et évite les murs. Quand l'adversaire est loin, elle filme par-dessus l'épaule du bot. Le viseur disparaît, et le joueur retrouve sa vue dès que le bot s'arrête. Sa distance se règle.
+- **Mouvements de tête fluides.** Dans la vue normale, l'image suit le regard du bot sans saccades. Sa visée ne change pas. Si l'adversaire se téléporte hors du champ de vision, le bot se retourne aussi moins vite.
 - **Commande `/kira`.** Elle sait aussi démarrer ou arrêter le bot, choisir un mode et donner les résultats.
 - **Plusieurs modes à la fois.** Un clic sur la page d'accueil ajoute ou retire un mode, et le bot passe tout seul de l'un à l'autre pour gagner le plus souvent possible. Il garde un mode tant qu'il y gagne. Après une défaite, il prend celui où il a le plus de chances de gagner, surtout d'après la session en cours. Les autres sont quand même retestés de temps en temps. Il attend dix minutes avant de revenir dans un mode sans adversaire, puis plus longtemps si personne n'y vient. Il peut aussi les jouer à tour de rôle, avec autant de modes que voulu au lieu de trois.
 - **Retour au lobby.** Arrêter le bot juste avant un duel, ou juste après, ramène au lobby. Avant, il fallait taper `/hub` à temps, sinon le duel commençait. Un combat en cours n'est jamais quitté. Se coupe dans le menu.
@@ -31,12 +32,15 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 - La canne, l'arc et les perles suivent la trajectoire calculée par Minecraft et visent là où l'adversaire sera. Avant, un lancer de canne sur deux était perdu, et les flèches tombaient trop court au-delà de 27 blocs environ.
 - Les flèches ne passent plus sous les pieds d'un adversaire qui saute.
-- De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine. À moins de 14 blocs, il ne se détourne pas.
+- De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
+- De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, mais sans quitter l'adversaire des yeux : il court en biais et change de côté juste avant le tir. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
+- Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
+- Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer. Il ne pare jamais une flèche qui va le manquer.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
-- Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches.
+- Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
-- À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
+- À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
@@ -45,7 +49,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
 - **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.
-- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
+- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Il ne jette plus ses perles : elles coûtent 2,5 cœurs et faisaient perdre plus de duels qu'elles n'en sauvaient.
 - **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat.
 
 ### Corrigé

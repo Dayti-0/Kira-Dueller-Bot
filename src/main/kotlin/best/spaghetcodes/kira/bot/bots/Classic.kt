@@ -10,10 +10,6 @@ import net.minecraft.entity.player.EntityPlayer
 /** Classic, première version : fonce en sautant dès le début, jusqu'au premier tir à l'arc. */
 class Classic(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
-    private val parryMinDist = values["parryMinDist"].toFloat()
-    private val parryCloseCancelDist = values["parryCloseCancelDist"].toFloat()
-    private val parryDelayMs = values["allowParryDelayMs"].toLong()
-
     private var isRushing = true
     private var jumpedAt = 0L
 
@@ -27,7 +23,6 @@ class Classic(match: Match, values: ParamValues) : RodBowFighter(match, values) 
 
     override fun updateJump(player: EntityPlayer, distance: Float) {
         if (isRushing) Movement.startJumping() else Movement.stopJumping()
-        if (parry.isActive && distance < parryCloseCancelDist) parry.cancel()
     }
 
     override fun onBowDrawn() {
@@ -43,10 +38,6 @@ class Classic(match: Match, values: ParamValues) : RodBowFighter(match, values) 
         }
         if (now() - jumpedAt >= pause) hop(150..230)
     }
-
-    override fun shouldParry(distance: Float): Boolean =
-        !isRushing && distance >= parryCloseCancelDist && distance >= parryMinDist &&
-            now() >= fightStartedAt + parryDelayMs
 
     private fun hop(holdMs: IntRange) {
         Movement.singleJump(RandomUtils.randomIntInRange(holdMs))

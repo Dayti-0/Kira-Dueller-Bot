@@ -8,7 +8,9 @@ import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
 import net.minecraftforge.client.event.RenderGameOverlayEvent
 import net.minecraftforge.client.event.RenderWorldLastEvent
+import net.minecraftforge.fml.common.eventhandler.EventPriority
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+import net.minecraftforge.fml.common.gameevent.TickEvent
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.util.glu.GLU
@@ -23,6 +25,7 @@ import kotlin.math.cos
 object FilmProbe {
 
     /**
+     * @property ownYaw ce que le jeu montrerait du regard du joueur, si Kira n'y touchait pas
      * @property feet place du joueur dans le monde
      * @property distance de la caméra à la tête du joueur
      * @property isFight les deux joueurs se battent encore
@@ -34,6 +37,7 @@ object FilmProbe {
         val time: Long,
         val camera: Vec3,
         val yaw: Double,
+        val ownYaw: Double,
         val feet: Vec3,
         val distance: Double,
         val isFight: Boolean,
@@ -47,6 +51,12 @@ object FilmProbe {
     var crosshairs = 0
         private set
 
+    /** Images après lesquelles le joueur n'a pas retrouvé son vrai regard. */
+    var changedLooks = 0
+        private set
+
+    private var ownYaw = 0.0
+    private var ownLook = 0f to 0f
     private val frames = ArrayList<Frame>()
     private var isRecording = false
 
@@ -58,12 +68,27 @@ object FilmProbe {
     fun start() {
         frames.clear()
         crosshairs = 0
+        changedLooks = 0
         isRecording = true
     }
 
     fun stop(): List<Frame> {
         isRecording = false
         return frames.toList()
+    }
+
+    /** Avant et après le dessin de chaque image. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    fun onRenderTick(event: TickEvent.RenderTickEvent) {
+        val player = mc.thePlayer
+        if (!isRecording || player == null) return
+        val look = player.rotationYaw to player.rotationPitch
+        if (event.phase == TickEvent.Phase.START) {
+            ownLook = look
+            ownYaw = player.prevRotationYaw + (player.rotationYaw - player.prevRotationYaw) * event.renderTickTime.toDouble()
+        } else if (look != ownLook) {
+            changedLooks++
+        }
     }
 
     @SubscribeEvent
@@ -88,6 +113,7 @@ object FilmProbe {
             time = System.nanoTime(),
             camera = camera,
             yaw = yaw,
+            ownYaw = ownYaw,
             feet = origin,
             distance = camera.distanceTo(origin.addVector(0.0, player.height.toDouble(), 0.0)),
             isFight = opponent != null,
