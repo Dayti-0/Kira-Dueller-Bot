@@ -15,8 +15,14 @@ import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.Vec3
 
-/** S'éloigne d'un coup avec une perle, lancée là où il y a le plus de place, plutôt dos à l'adversaire. */
-class PearlEscape {
+/**
+ * S'éloigne d'un coup avec une perle, lancée là où il y a le plus de place, plutôt dos à l'adversaire.
+ *
+ * Sur le serveur, une perle ne blesse pas : elle sert donc même presque mort.
+ *
+ * @param weapon ce que le bot reprend en main ensuite
+ */
+class PearlEscape(private val weapon: String) {
 
     private val gesture = Script()
     private var retryAt = 0L
@@ -25,9 +31,9 @@ class PearlEscape {
     val isActive: Boolean
         get() = gesture.isRunning
 
-    /** Direction où lancer la perle, ou rien si le bot n'en a pas, est trop blessé ou n'a pas la place. */
+    /** Direction où lancer la perle, ou rien si le bot n'en a pas ou n'a pas la place. */
     fun findWay(player: EntityPlayer, opponent: EntityPlayer): Vec3? {
-        if (isActive || Clock.now() < retryAt || player.health < MIN_HEALTH || !Inventory.has("pearl")) return null
+        if (isActive || Clock.now() < retryAt || !Inventory.has("pearl")) return null
         retryAt = Clock.now() + RETRY_MS
         val away = Vec3(player.posX - opponent.posX, 0.0, player.posZ - opponent.posZ).normalize()
         return widest(player, away, BEHIND) ?: widest(player, away, PAST_HIM)
@@ -50,13 +56,10 @@ class PearlEscape {
         Aim.heldYaw = null
         Aim.heldPitch = null
         Movement.stopForward()
-        Inventory.select("bow")
+        Inventory.select(weapon)
     }
 
     private companion object {
-        /** Une perle coûte 5 points de vie : blessé, le bot n'aurait plus de quoi profiter de la distance gagnée. */
-        const val MIN_HEALTH = 10f
-
         /** Angles comptés dos à l'adversaire. Dos au mur, la perle passe à côté de lui. */
         val BEHIND = listOf(0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0)
         val PAST_HIM = listOf(120.0, -120.0, 150.0, -150.0)

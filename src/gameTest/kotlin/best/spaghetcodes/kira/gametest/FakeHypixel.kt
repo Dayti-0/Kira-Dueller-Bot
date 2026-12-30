@@ -15,6 +15,7 @@ import net.minecraft.world.Teleporter
 import net.minecraft.world.WorldServer
 import net.minecraftforge.common.DimensionManager
 import net.minecraftforge.event.entity.EntityJoinWorldEvent
+import net.minecraftforge.event.entity.living.EnderTeleportEvent
 import net.minecraftforge.event.entity.living.LivingAttackEvent
 import net.minecraftforge.event.entity.living.LivingDeathEvent
 import net.minecraftforge.event.entity.living.LivingHurtEvent
@@ -210,6 +211,12 @@ object FakeHypixel {
     @SubscribeEvent
     fun onSpawn(event: EntityJoinWorldEvent) {
         if (!event.world.isRemote) duel?.onSpawn(event.entity)
+    }
+
+    /** Comme sur le vrai serveur, une perle ne blesse pas. */
+    @SubscribeEvent
+    fun onPearl(event: EnderTeleportEvent) {
+        event.attackDamage = 0f
     }
 
     @SubscribeEvent

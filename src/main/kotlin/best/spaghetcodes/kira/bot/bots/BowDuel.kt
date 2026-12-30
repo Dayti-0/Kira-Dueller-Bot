@@ -31,7 +31,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private val bow = BowShooter()
     private val dash = Dash()
     private val arrowDodge = ArrowDodge(bow, dash)
-    private val pearl = PearlEscape()
+    private val pearl = PearlEscape("bow")
 
     /** Côté du dernier élan. */
     private var side = Side.random()
@@ -73,8 +73,10 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
     /** De près, chacun touche presque à chaque tir : une perle ramène à la distance qui avantage le bot. */
     private fun escape(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        if (distance > ESCAPE_DISTANCE || bow.isBusy) return false
+        val isShooting = if (bow.isDrawing) bow.remainingMs <= FINISH_SHOT_MS else bow.isBusy
+        if (distance > ESCAPE_DISTANCE || isShooting) return false
         val way = pearl.findWay(player, opponent) ?: return false
+        bow.giveUp()
         arrowDodge.stop()
         dash.stop()
         pearl.start(way)
@@ -150,6 +152,9 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
         /** Plus près, l'adversaire touche presque à chaque tir ; à plus de vingt blocs, une fois sur dix. */
         const val ESCAPE_DISTANCE = 12f
+
+        /** Le tir est presque prêt : autant le finir avant de s'échapper. */
+        const val FINISH_SHOT_MS = 400L
 
         const val DEGREES_PER_BLOCK = 6.0
         val CIRCLE_ANGLES = listOf(90.0, 60.0, 30.0, 120.0, 150.0)

@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
 import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.HotbarRefill
+import best.spaghetcodes.kira.bot.features.PearlEscape
 import best.spaghetcodes.kira.bot.features.Potions
 import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.Strafe
@@ -35,6 +36,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
     private val chase = Chase()
     private val healing = SplashHealing()
     private val refill = HotbarRefill()
+    private val escape = PearlEscape("sword")
 
     /** Boire, manger ou lancer une perle : une seule chose à la fois. */
     private val action = Script()
@@ -56,11 +58,12 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         get() = !isBusy
 
     private val isBusy: Boolean
-        get() = action.isRunning || healing.isActive || refill.isActive
+        get() = action.isRunning || healing.isActive || refill.isActive || escape.isActive
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         chase.observe(player, opponent, distance)
-        if (!healing.isActive && !refill.isActive && needsHealing(player) && healing.has() && canThrow(player, distance)) {
+        if (!isBusy && isInDanger(player, distance) && flee(player, opponent)) return
+        if (!healing.isActive && !refill.isActive && !escape.isActive && needsHealing(player) && healing.has() && canThrow(player, distance)) {
             action.cancel()
             chase.stop()
             Aim.projectile = null
@@ -87,6 +90,21 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
     private fun canThrow(player: EntityPlayer, distance: Float): Boolean =
         distance >= SAFE_DISTANCE || player.hurtTime >= JUST_HURT || player.health <= params.doubleHealHealth
 
+    private fun isInDanger(player: EntityPlayer, distance: Float): Boolean =
+        player.health <= ESCAPE_HEALTH && distance < SAFE_DISTANCE && !healing.isHealing && healing.has()
+
+    /** Une perle ne blesse pas : elle met hors de portée, le temps de jeter une potion tranquillement. */
+    private fun flee(player: EntityPlayer, opponent: EntityPlayer): Boolean {
+        if (!canPearl()) return false
+        val way = escape.findWay(player, opponent) ?: return false
+        pearlAt = now()
+        chase.stop()
+        Aim.projectile = null
+        Mouse.stopClicking()
+        escape.start(way)
+        return true
+    }
+
     /** Profite de la distance pour remplir la barre, boire ou manger. Vrai si le bot s'y met. */
     private fun prepare(player: EntityPlayer, distance: Float): Boolean {
         if (now() < retryAt) return false
@@ -99,7 +117,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
                 action.run { drink(BUFFS.first { isMissing(player, it) && Potions.find(it) >= 0 }) }
             distance >= DRINK_DISTANCE && player.foodStats.foodLevel <= HUNGRY && foodSlot() >= 0 ->
                 action.run { if (!consume { Inventory.selectSlot(foodSlot()) }) retryLater() }
-            canPearl() && distance > params.chasePearlDistance && player.health > PEARL_HEALTH -> action.run { throwPearl() }
+            canPearl() && distance > params.chasePearlDistance -> action.run { throwPearl() }
             else -> return false
         }
         return true
@@ -151,8 +169,8 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         const val MIN_TAKEN = 2
         const val CONTACT = 4.5f
 
-        /** Vie au-dessus de laquelle les 5 points que coûte une perle ne mettent pas en danger. */
-        const val PEARL_HEALTH = 15f
+        /** Plus tôt, il gâcherait la perle ; plus tard, il serait mort avant qu'elle arrive. */
+        const val ESCAPE_HEALTH = 8f
         const val HUNGRY = 12
         const val PEARL_COOLDOWN_MS = 16_000L
     }

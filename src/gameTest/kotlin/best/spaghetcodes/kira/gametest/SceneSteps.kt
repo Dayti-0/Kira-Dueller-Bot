@@ -208,6 +208,7 @@ suspend fun Steps.splashHealing() {
     } ?: return
     val average = duel.healed / duel.potions.coerceAtLeast(1)
     val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 8".format(average)
+    Report.note("NoDebuff : ${duel.pearls} perles lancées")
     Report.check("NoDebuff : il jette ses potions de soin", duel.potions >= 8, detail)
     Report.check("NoDebuff : elles éclatent sur lui", average >= 4, detail)
     Report.check("NoDebuff : il remplit sa barre depuis l'inventaire", opened > 0 && duel.potions > 4, "$opened fois")
