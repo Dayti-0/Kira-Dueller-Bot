@@ -28,7 +28,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Retour au lobby.** Arrêter le bot juste avant un duel, ou juste après, ramène au lobby. Avant, il fallait taper `/hub` à temps, sinon le duel commençait. Un combat en cours n'est jamais quitté. Se coupe dans le menu.
 - **Salle d'attente.** Avant le combat, le bot court en courbes toujours différentes et son regard tourne en douceur. Avant, il faisait des allers-retours et se retournait d'un coup. Sur un grand terrain, il saute sans arrêt. Sur la plateforme de Sumo, il saute de temps en temps et reste loin du vide.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
-- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot calcule quand l'adversaire peut le toucher, lève l'épée juste avant et la baisse dès que c'est à lui de frapper. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot lève l'épée en même temps qu'il donne un coup, si l'adversaire peut riposter, et la baisse à temps pour le coup suivant. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Parer sans frapper.** Une attitude à part, coupée au départ : le bot lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut le toucher.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
 ### Combat
@@ -48,7 +49,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
-- Avant de tirer à l'arc, le bot fait un tour complet sur lui-même pendant qu'il bande la corde, puis vise. Seulement si l'adversaire est à plus de 15 blocs, et sauf quand il esquive une flèche. Se coupe dans le menu.
+- Avant de tirer à l'arc, le bot fait de temps en temps un tour complet sur lui-même pendant qu'il bande la corde, puis vise. Seulement si l'adversaire est à plus de 25 blocs, et sauf quand il esquive une flèche. Se coupe dans le menu.
+- D'autres gestes ne servent qu'au style, chacun avec son réglage dans la nouvelle partie « Style » de la page « Combat » : saluer l'adversaire au début du duel, faire défiler ses objets en courant, faire un tour complet en sautant, tourner sur soi-même après une victoire. Le bot ne les fait que de temps en temps, et quand il ne risque presque rien. « Narguer un adversaire qui fuit » et la « Danse de la victoire » sont maintenant au même endroit.
 - Le bot saute à l'instant même où un coup d'épée le touche, dans tous les modes : il recule moins et riposte plus tôt. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.

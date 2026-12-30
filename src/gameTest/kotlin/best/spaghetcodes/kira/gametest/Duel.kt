@@ -150,6 +150,19 @@ class Duel(
     private var lastYaw = 0f
     private var drawnTurn = 0f
 
+    /** Tours complets sans arc bandé : pour chacun, la distance à l'adversaire, ou -1 après une victoire. */
+    val spins = CopyOnWriteArrayList<Double>()
+    private val recentTurns = ArrayDeque<Float>()
+
+    /** Fois où il a salué l'adversaire, et où il a fait défiler ses objets. */
+    @Volatile var greetings = 0
+        private set
+    @Volatile var scrolls = 0
+        private set
+    private var wasBowing = false
+    private var lastSeenYaw = 0f
+    private val recentSlots = ArrayDeque<Int>()
+
     /** Usure de sa canne : elle casse au-delà de 64. */
     @Volatile var rodWear = 0
         private set
@@ -163,6 +176,11 @@ class Duel(
     /** Fois où le joueur a bloqué à l'épée. */
     @Volatile var blocks = 0
         private set
+
+    /** Fois où il a bloqué sans avoir donné un coup juste avant. */
+    @Volatile var idleBlocks = 0
+        private set
+    private var struckAt = 0
 
     /** Distance à laquelle il s'est éloigné de son point de départ pendant l'attente. */
     @Volatile var wandered = 0.0
@@ -273,6 +291,7 @@ class Duel(
             State.OVER -> if (ticks == endedAt + 10) summary()
             State.FINISHED -> {}
         }
+        if (state != State.WAITING) countFlair()
         if (player.isSneaking && !wasSneaking) onSneak()
         wasSneaking = player.isSneaking
     }
@@ -436,6 +455,28 @@ class Duel(
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
     }
 
+    /** Les gestes faits pour le style, vus du serveur. */
+    private fun countFlair() {
+        recentSlots.addLast(player.inventory.currentItem)
+        if (recentSlots.size > SCROLL_TICKS) recentSlots.removeFirst()
+        if (recentSlots.distinct().size >= 8) {
+            scrolls++
+            recentSlots.clear()
+        }
+        val isBowing = player.isSneaking && player.rotationPitch > 40
+        if (isBowing && !wasBowing) greetings++
+        wasBowing = isBowing
+
+        val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastSeenYaw)
+        lastSeenYaw = player.rotationYaw
+        if (player.isUsingItem) return recentTurns.clear()
+        recentTurns.addLast(turned)
+        if (recentTurns.size > SPIN_TICKS) recentTurns.removeFirst()
+        if (abs(recentTurns.sum()) < FULL_TURN) return
+        recentTurns.clear()
+        spins += if (won == null) distance else -1.0
+    }
+
     private fun countBowSpins() {
         val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastYaw)
         lastYaw = player.rotationYaw
@@ -547,7 +588,7 @@ class Duel(
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
-                if (weapon is EntityArrow) arrowHits++ else swordHits++
+                if (weapon is EntityArrow) arrowHits++ else { swordHits++; struckAt = fightTicks }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
             }
@@ -598,7 +639,9 @@ class Duel(
     }
 
     fun onBlocked(entity: EntityPlayer) {
-        if (state == State.FIGHTING && entity === player) blocks++
+        if (state != State.FIGHTING || entity !== player) return
+        blocks++
+        if (struckAt == 0 || fightTicks - struckAt > BLOCK_AFTER_HIT_TICKS) idleBlocks++
     }
 
     private fun end(isWon: Boolean) {
@@ -667,6 +710,9 @@ class Duel(
         const val DRAIN = 4f
         const val DRAIN_PERIOD = 40
 
+        /** Au-delà, un blocage ne suit plus le coup donné. */
+        const val BLOCK_AFTER_HIT_TICKS = 8
+
         /** Dix secondes de régénération II, deux minutes d'absorption. */
         const val HEAD_REGENERATION_TICKS = 200
         const val HEAD_ABSORPTION_TICKS = 2400
@@ -694,6 +740,10 @@ class Duel(
 
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
         const val FULL_TURN = 330f
+
+        /** Durée la plus longue d'un tour complet et d'un défilement des objets, avec un peu de marge. */
+        const val SPIN_TICKS = 14
+        const val SCROLL_TICKS = 12
         const val RANKED = "§b[MVP§c+§b] ${Rival.NAME}"
         const val LINE = "§a▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
     }

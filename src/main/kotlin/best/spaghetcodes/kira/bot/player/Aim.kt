@@ -56,9 +56,20 @@ object Aim {
     private val slowTurn = SlowTurn()
     private val fullTurn = FullTurn()
     private var wantsFullTurn = false
+    private var pace = FullTurn.Pace.CALM
+
+    /**
+     * Là où le bot regarderait sans le tour complet qu'il fait en courant, ou null hors d'un tel tour. Celui qu'il fait
+     * en bandant son arc ne compte pas.
+     */
+    var courseWhileTurning: Float? = null
+        private set
 
     /** Hauteur du regard imposée, en degrés (0 à l'horizontale, 90 vers le sol), le temps de jeter une potion. */
     var heldPitch: Float? = null
+
+    /** Comme [heldPitch], mais pour un salut : le regard y va vite, même de loin, et tout autre geste passe avant. */
+    var nodPitch: Float? = null
 
     /** Cap imposé, comme l'angle de Minecraft : le temps de courir ailleurs que vers l'adversaire. */
     var heldYaw: Float? = null
@@ -83,9 +94,13 @@ object Aim {
         tracking = false
     }
 
-    /** Fait un tour complet avant de viser avec [projectile], à condition que l'adversaire soit assez loin. */
-    fun turnAround() {
+    /**
+     * Fait un tour complet. Au rythme [FullTurn.Pace.CALM], c'est avant de viser avec [projectile], à condition que
+     * l'adversaire soit assez loin. Aux autres, celui qui le demande a déjà vérifié que c'était le moment.
+     */
+    fun turnAround(pace: FullTurn.Pace = FullTurn.Pace.CALM) {
         wantsFullTurn = true
+        this.pace = pace
     }
 
     /** À appeler quand le bot lâche la corde : cette flèche-là servira à corriger les suivantes. */
@@ -97,11 +112,15 @@ object Aim {
     fun reset() {
         tracking = false
         projectile = null
+        fullTurn.cancel()
+        wantsFullTurn = false
+        courseWhileTurning = null
         arrowAim = null
         lastArrow = null
         feetHeight.clear()
         slowTurn.reset()
         heldPitch = null
+        nodPitch = null
         heldYaw = null
         isHurried = false
         isFleeing = false
@@ -109,6 +128,7 @@ object Aim {
 
     /** Appelé à chaque demi-tick. */
     fun tick(player: EntityPlayer, target: EntityPlayer?) {
+        courseWhileTurning = null
         if (!tracking || target == null) return slowTurn.reset()
         feetHeight.add(target.posY)
         slowTurn.see(target.posX, target.posZ)
@@ -132,8 +152,10 @@ object Aim {
         // Un cap imposé sert à courir ou à esquiver : il n'attend pas
         if (heldYaw != null || isFleeing) slowTurn.cancel()
         val maxYaw = slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw
-        val maxPitch = settings.lookSpeedVertical * slowdown
+        val nod = nodPitch?.takeIf { heldPitch == null }
+        val maxPitch = if (nod == null) settings.lookSpeedVertical * slowdown else NOD_SPEED
         player.rotationYaw += showOff(yaw, distance) ?: yaw.coerceIn(-maxYaw, maxYaw)
+        if (fullTurn.isActive && pace != FullTurn.Pace.CALM) courseWhileTurning = wanted[0]
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)
         error = hypot(wanted[0] - player.rotationYaw, wanted[1] - player.rotationPitch)
         settledFor = if (error <= SETTLED_ERROR) settledFor + 1 else 0
@@ -141,11 +163,13 @@ object Aim {
 
     /** De combien tourner pour le tour complet demandé par [turnAround], ou null s'il n'y en a pas. */
     private fun showOff(gap: Float, distance: Float): Float? {
-        if (heldYaw != null || isFleeing || distance < FULL_TURN_DISTANCE) {
+        val isBusy = if (pace == FullTurn.Pace.CALM) heldYaw != null || distance < FULL_TURN_DISTANCE
+        else heldPitch != null || nodPitch != null || Movement.isDashing
+        if (isBusy || isFleeing) {
             fullTurn.cancel()
             wantsFullTurn = false
         }
-        if (wantsFullTurn) fullTurn.start(gap)
+        if (wantsFullTurn && (pace != FullTurn.Pace.CALM || distance >= FULL_TURN_START_DISTANCE)) fullTurn.start(gap, pace)
         wantsFullTurn = false
         return fullTurn.step(gap)
     }
@@ -159,7 +183,7 @@ object Aim {
                 fleeRotation = it
             }
         }
-        heldPitch?.let { rotation[1] = it }
+        (heldPitch ?: nodPitch)?.let { rotation[1] = it }
         heldYaw?.let { rotation[0] = player.rotationYaw + MathHelper.wrapAngleTo180_float(it - player.rotationYaw) }
         return rotation
     }
@@ -291,8 +315,14 @@ object Aim {
     /** Au-delà, il ne s'agit plus de suivre l'adversaire mais de se retourner : autant le faire vite. */
     private const val LARGE_TURN = 30f
 
+    /** En degrés par demi-tick : baisser la tête prend un cinquième de seconde. */
+    private const val NOD_SPEED = 7f
+
     /** De plus près, ne plus voir l'adversaire pendant une demi-seconde serait risqué. */
     private const val FULL_TURN_DISTANCE = 15f
+
+    /** Pour commencer un tour à l'arc : l'adversaire a le temps de se rapprocher avant la fin. */
+    private const val FULL_TURN_START_DISTANCE = 25f
 
     /** Jusqu'à cette distance, le regard suit l'adversaire de près. Écarts tolérés, en degrés. */
     private const val CLOSE = 6.0

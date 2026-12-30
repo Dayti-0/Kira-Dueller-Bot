@@ -64,8 +64,12 @@ object SettingsCatalog {
         ),
         SettingsSection(
             "attitude", Icon.FIST,
-            Switch(Settings::recoilJump), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence), Switch(Settings::tauntSneak),
-            Switch(Settings::bowSpin)
+            Switch(Settings::recoilJump), Switch(Settings::idleGuard), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence)
+        ),
+        SettingsSection(
+            "style", Icon.CROWN,
+            Switch(Settings::greeting), Switch(Settings::hotbarScroll), Switch(Settings::jumpSpin), Switch(Settings::bowSpin),
+            Switch(Settings::tauntSneak), Switch(Settings::winSneak), Switch(Settings::winSpin)
         ),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
     )
@@ -116,7 +120,6 @@ object SettingsCatalog {
             "waiting", Icon.HOURGLASS,
             Switch(Settings::lobbyOnStop),
             Switch(Settings::lobbyMovement),
-            Switch(Settings::winSneak),
             Switch(Settings::antiDetection)
         )
     )

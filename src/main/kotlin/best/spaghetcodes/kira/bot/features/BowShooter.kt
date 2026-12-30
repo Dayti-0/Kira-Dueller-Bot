@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot.features
 
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Script
+import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -35,7 +36,7 @@ class BowShooter {
             readyAt = Clock.now() + hold
             Mouse.stopClicking()
             Aim.projectile = Projectile.arrow(hold)
-            if (Kira.settings.bowSpin) Aim.turnAround()
+            if (Kira.settings.bowSpin && Whim.strikes(SPIN_CHANCE)) Aim.turnAround()
             Mouse.rightClick(hold + EXTRA_AIM_MS)
             yield(hold.toLong())
             waitUntil(EXTRA_AIM_MS) { Aim.error <= AIM_TOLERANCE }
@@ -93,6 +94,9 @@ class BowShooter {
 
     private companion object {
         val FULL_DRAW_MS = 1030..1110
+
+        /** Un tour complet à chaque tir lasserait vite. En pour cent, parmi les tirs de loin. */
+        const val SPIN_CHANCE = 30
         const val EXTRA_AIM_MS = 200
         const val AIM_TOLERANCE = 1.5f
         const val RELEASE_MS = 100L

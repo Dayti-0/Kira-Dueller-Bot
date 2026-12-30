@@ -19,8 +19,13 @@ interface Settings {
     var tauntSneak: Boolean
     var rodDefence: Boolean
     var recoilJump: Boolean
+    var idleGuard: Boolean
     var boxingStepBack: Boolean
     var bowSpin: Boolean
+    var jumpSpin: Boolean
+    var hotbarScroll: Boolean
+    var greeting: Boolean
+    var winSpin: Boolean
     var antiDetection: Boolean
     var boxingFish: Boolean
 
@@ -164,8 +169,13 @@ open class DefaultSettings : Settings {
     override var tauntSneak = true
     override var rodDefence = true
     override var recoilJump = true
+    override var idleGuard = false
     override var boxingStepBack = true
     override var bowSpin = true
+    override var jumpSpin = true
+    override var hotbarScroll = true
+    override var greeting = true
+    override var winSpin = true
     override var antiDetection = false
     override var boxingFish = false
 

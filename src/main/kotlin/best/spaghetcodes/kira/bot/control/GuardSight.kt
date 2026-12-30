@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot.control
 
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemSword
 import net.minecraft.util.MathHelper
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -38,11 +39,18 @@ class GuardSight {
     /** L'adversaire a de quoi frapper en main, regarde le bot et le voit à portée. */
     fun isThreatened(player: EntityPlayer, opponent: EntityPlayer): Boolean {
         val place = opponentPlace ?: return false
-        if (opponent.heldItem?.item is ItemBow || opponent.isUsingItem) return false
-        if (angleTo(opponent, player) > FACING) return false
+        if (opponent.isUsingItem || !canHitBack(player, opponent)) return false
         val now = foresee(place, opponentSpeed, opponent.rotationYaw, opponent.onGround, LAG_TICKS)
         return now.distanceTo(places.first()) <= HIS_REACH
     }
+
+    /** L'adversaire a de quoi frapper en main et regarde le bot : touché de près, il peut rendre le coup. */
+    fun canHitBack(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        angleTo(opponent, player) <= FACING && when (opponent.heldItem?.item) {
+            is ItemBow -> false
+            is ItemSword -> true
+            else -> !opponent.isUsingItem
+        }
 
     /** Le bot a l'adversaire devant lui, à portée d'épée ou presque. */
     fun canStrike(player: EntityPlayer, opponent: EntityPlayer): Boolean {

@@ -10,17 +10,31 @@ import kotlin.math.abs
  */
 class FullTurn {
 
+    /** Vitesses en degrés par demi-tick. [braking] : part de ce qui reste à tourner, au plus, en un demi-tick. */
+    enum class Pace(val gain: Float, val fastest: Float, val braking: Float) {
+        /** Un peu plus d'une demi-seconde : le temps de bander l'arc le permet. */
+        CALM(4f, 24f, 0.3f),
+
+        /**
+         * Moins d'une demi-seconde : finit avant la fin d'un saut. Bien plus vite, l'image lissée prendrait plus d'un
+         * demi-tour de retard et repartirait dans l'autre sens.
+         */
+        LEAP(6f, 30f, 0.35f)
+    }
+
     /** Ce qu'il reste à tourner, en degrés, ou null hors d'un tour. */
     private var left: Float? = null
     private var speed = 0f
+    private var pace = Pace.CALM
 
     val isActive: Boolean
         get() = left != null
 
     /** [gap] : angle qui sépare le regard de l'adversaire, entre -180 et 180. */
-    fun start(gap: Float) {
-        left = if (gap < 0) gap - FULL else gap + FULL
+    fun start(gap: Float, pace: Pace = Pace.CALM, turns: Int = 1) {
+        left = if (gap < 0) gap - FULL * turns else gap + FULL * turns
         speed = 0f
+        this.pace = pace
     }
 
     /**
@@ -35,7 +49,7 @@ class FullTurn {
             cancel()
             return null
         }
-        speed = minOf(speed + GAIN, FASTEST, abs(now) * BRAKING)
+        speed = minOf(speed + pace.gain, pace.fastest, abs(now) * pace.braking)
         val turn = if (now < 0) -speed else speed
         left = now - turn
         return turn
@@ -50,10 +64,5 @@ class FullTurn {
 
         /** Assez près de l'adversaire pour que la visée ordinaire prenne la suite. */
         const val ARRIVED = 14f
-
-        // En degrés par demi-tick. Un tour dure un peu plus d'une demi-seconde
-        const val GAIN = 4f
-        const val FASTEST = 24f
-        const val BRAKING = 0.3f
     }
 }

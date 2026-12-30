@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.core
 
+import best.spaghetcodes.kira.bot.player.FullTurn
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,5 +57,22 @@ class SmoothLookTest {
         look.tick(90.0, 10.0)
         val first = look.show(90.0, 10.0, 0.3)
         assertEquals(90.0 to 10.0, first.yaw to first.pitch)
+    }
+
+    @Test
+    fun `a full turn is shown whole, even the fastest one`() {
+        for (pace in FullTurn.Pace.values()) {
+            val turn = FullTurn()
+            turn.start(0f, pace)
+            var yaw = 0f
+            val yaws = List(40) {
+                repeat(2) { turn.step(Math.IEEEremainder(-yaw.toDouble(), 360.0).toFloat())?.let { step -> yaw += step } }
+                yaw.toDouble()
+            }
+            val angles = shown(yaws.size) { yaws[it] }
+            look.restart()
+            assertTrue(angles.steps().all { it > -1e-9 }, "$pace : l'image repart en arrière")
+            assertEquals(yaws.last(), angles.last(), 0.1, "$pace")
+        }
     }
 }

@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Phase
+import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.core.HitBlockMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
@@ -30,11 +31,14 @@ suspend fun Steps.duelOptions() {
         duelIn(if (kind == HitBlockMode.HITS) BotMode.COMBO else BotMode.CLASSIC)?.also {
             Report.check("« Hit & Block », réglage $kind : il bloque à l'épée", it.blocks > 0, "${it.blocks} fois pour ${it.swordHits} coups")
             if (kind == HitBlockMode.PREDICTION) {
-                Report.check("Il pare les coups qu'il a prévus", it.parriedHits > 0, "${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
+                Report.note("Prédiction : ${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
+                // Une flèche impossible à esquiver se pare aussi, sans avoir frappé
+                Report.check("Il ne bloque qu'en donnant un coup", it.idleBlocks <= it.arrowsFaced.size, "${it.idleBlocks} fois sans coup, ${it.arrowsFaced.size} flèches")
             }
             Report.check("Son épée finit ses coups en parant", SwordProbe.blockHitFrames > 0, "visible sur ${SwordProbe.blockHitFrames} images")
         }
     }
+    settings.hitBlock = false
     pause(2000)
     Report.check("Il bouge dans la salle d'attente", duels.all { it.wandered > 3 }, duels.map { "%.1f blocs".format(it.wandered) })
     Report.check("Il envoie son message de début", FakeHypixel.commands.count { it == "/ac bonne chance" } == duels.size)
@@ -42,7 +46,26 @@ suspend fun Steps.duelOptions() {
     Report.check("Il fête ses victoires accroupi", victories.isNotEmpty() && victories.all { it.sneaks >= 3 }, victories.map { "${it.sneaks} fois" })
     settings.sendStartMessage = false
     settings.winSneak = false
-    settings.hitBlock = false
+}
+
+/** Des gestes pour le style, dans des duels où il se bat quand même. */
+suspend fun Steps.flair() {
+    Whim.isConstant = true
+    val duels = listOf(BotMode.OP, BotMode.BOXING, BotMode.CLASSIC, BotMode.CLASSIC_V2).mapNotNull { mode ->
+        if (!Bot.isRunning) startBot(mode)
+        duelIn(mode)?.also {
+            val spins = it.spins.joinToString { distance -> if (distance < 0) "après" else "%.0f".format(distance) }
+            Report.note("${mode.displayName} : ${it.greetings} saluts, ${it.scrolls} défilements, tours complets à [$spins] blocs")
+        }
+    }
+    pause(1500)
+    Whim.isConstant = false
+    val spins = duels.flatMap { it.spins }
+    Report.check("Il salue l'adversaire une fois par duel, au plus", duels.all { it.greetings <= 1 } && duels.count { it.greetings == 1 } >= 2, duels.map { it.greetings })
+    val leaps = spins.filter { it >= 0 }
+    Report.check("Il fait un tour complet en sautant, de loin", leaps.any { it > 5 }, leaps.map { "%.0f".format(it) })
+    val victories = duels.filter { it.won == true }
+    Report.check("Il tourne sur lui-même après une victoire", victories.isNotEmpty() && victories.all { it.spins.count { d -> d < 0 } in 1..2 }, victories.map { it.spins.count { d -> d < 0 } })
 }
 
 /** Hypixel ne répond pas toujours à une demande, et en refuse parfois. */

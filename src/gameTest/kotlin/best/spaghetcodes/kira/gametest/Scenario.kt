@@ -46,7 +46,8 @@ object Scenario {
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },
             Chapter("Feu au sol") { fire() },
-            Chapter("Coups reçus et donnés") { exchanges() }
+            Chapter("Coups reçus et donnés") { exchanges() },
+            Chapter("Parer sans frapper") { idleGuard() }
         ),
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },
@@ -69,6 +70,7 @@ object Scenario {
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
+            Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
             Chapter("Partie jouée à la main") { ownGame() }

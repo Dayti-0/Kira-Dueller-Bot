@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.gametest
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.ArrowFlight
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
@@ -73,14 +74,17 @@ suspend fun Steps.arrowsToDodge() {
 
 /** À l'arc, il se déplace sans cesse, même quand l'adversaire est loin. */
 suspend fun Steps.bowFromAfar() {
-    val duel = scene(BotMode.BOW, Scene.ARCHER, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
+    Whim.isConstant = true
+    val duel = scene(BotMode.BOW, Scene.ARCHER, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 }
+    Whim.isConstant = false
+    if (duel == null) return
     val far = duel.arrowsFaced.filter { it.isOver && it.distance >= 18 }
     Report.note("Bow : flèches reçues, tirées de plus de 18 blocs : ${far.count { it.isHit }} sur ${far.size}")
     Report.check("Bow : il touche de loin", duel.arrowHits >= 5, "${duel.arrowHits} sur ${duel.arrows} en ${duel.seconds} s")
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
     val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
     Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
-    Report.check("Bow : il fait un tour complet en bandant son arc", duel.bowSpins >= 3, "${duel.bowSpins} fois pour ${duel.arrows} flèches")
+    Report.check("Bow : de loin, il fait un tour complet en bandant son arc", duel.bowSpins >= 1, "${duel.bowSpins} fois pour ${duel.arrows} flèches")
     keepsMoving(duel)
 }
 
@@ -122,11 +126,17 @@ suspend fun Steps.fire() {
 
 /** Un adversaire qui fuit pour manger est nargué, mais pas à chaque fois. */
 suspend fun Steps.taunts() {
-    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) { it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 } ?: return
+    // Son salut du début serait compté parmi les accroupissements
+    Kira.settings.greeting = false
+    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) { it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 }
+    Kira.settings.greeting = true
+    if (duel == null) return
     val taunts = duel.taunts
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
+    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
+    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
@@ -155,6 +165,16 @@ suspend fun Steps.exchanges() {
     Report.check("Sans l'option, il ne recule pas après son coup", standing.stepsBack == 0, "${standing.stepsBack} sur ${standing.given}")
     val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
     Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
+}
+
+/** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */
+suspend fun Steps.idleGuard() {
+    Kira.settings.idleGuard = true
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) { it.idleBlocks >= 3 }?.let {
+        val detail = "${it.idleBlocks} fois sur ${it.blocks} en ${it.seconds} s, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
+        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", it.idleBlocks > 0, detail)
+    }
+    Kira.settings.idleGuard = false
 }
 
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
