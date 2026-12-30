@@ -65,7 +65,8 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         // Changer d'objet fait disparaître l'hameçon : on attend qu'il soit arrivé
         val flight = Aim.flightMs
         pause(flight..flight + 50)
-        Inventory.select("sword")
+        // Le bot a pu se mettre à manger entre-temps : l'épée lui prendrait la place, et resterait levée
+        if (Inventory.isHolding("rod")) Inventory.select("sword")
         isSwordBack = true
         yield(SWAP_BACK_MS)
     }

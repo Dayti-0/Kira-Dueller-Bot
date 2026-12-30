@@ -64,7 +64,8 @@ class HitBlock(private val match: Match, delay: HitDelay) {
      */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, areHandsFree: Boolean) {
         sight.observe(player, opponent)
-        if (!predicts && !parries) return lower()
+        // Mort ou devenu spectateur, il ne menace plus personne
+        if (!predicts && !parries || !opponent.isEntityAlive || opponent.isInvisible) return lower()
         val parriesNow = parries && sight.isThreatened(player, opponent)
         val wantsGuard = guard.update(Clock.now(), parriesNow, sight.canStrike(player, opponent))
         if (wantsGuard && areHandsFree && isHoldingSword(player)) raise() else lower()
@@ -81,7 +82,7 @@ class HitBlock(private val match: Match, delay: HitDelay) {
     fun onHurt() = guard.onHurt(Clock.now())
 
     private fun raise() {
-        if (!isGuarding) hold = Mouse.rightClick(MAX_HOLD_MS)
+        if (!isGuarding && Mouse.isRightSeen) hold = Mouse.rightClick(MAX_HOLD_MS)
     }
 
     private fun lower() {
@@ -145,6 +146,6 @@ class HitBlock(private val match: Match, delay: HitDelay) {
         const val SPRINT_RESET_MS = 150L
 
         /** Quoi qu'il arrive, le bouton est relâché au bout de ce temps. */
-        const val MAX_HOLD_MS = 2000
+        const val MAX_HOLD_MS = 800
     }
 }

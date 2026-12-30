@@ -136,6 +136,7 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     // Le jeu n'est pas averti des coups qui suivent la canne
     val visible = duel.swordHits - duel.silentHits
     Report.check("$name : le bot compte bien ses coups", abs(landed - visible) <= 2, "$landed pour lui, $visible pour le serveur")
+    Report.check("$name : il ne reste pas bloqué l'épée levée", duel.longestGuard <= MAX_GUARD_TICKS, "%.1f s au plus".format(duel.longestGuard / 20f))
     if (mustLose) {
         Report.check("$name : le duel truqué est perdu", duel.won == false)
     } else {
@@ -153,6 +154,9 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     noErrors("pendant $name")
     return duel
 }
+
+/** Parer une flèche prend une seconde et demie, au plus. */
+private const val MAX_GUARD_TICKS = 32
 
 private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 

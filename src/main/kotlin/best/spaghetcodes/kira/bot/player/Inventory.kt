@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.bot.player
 import best.spaghetcodes.kira.core.mc
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.enchantment.EnchantmentHelper
+import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 
 /** Barre d'objets du joueur (les neuf cases du bas). */
@@ -39,6 +40,9 @@ object Inventory {
     fun selectSlot(slot: Int): Boolean {
         val inventory = mc.thePlayer?.inventory ?: return false
         if (slot !in HOTBAR) return false
+        // Un clic droit ne vaut que pour l'objet en main : gardé, il lèverait l'épée ou lancerait l'objet suivant.
+        // L'arc est à part, car le relâcher ferait partir la flèche
+        if (slot != inventory.currentItem && Mouse.isRightDown && inventory.getCurrentItem()?.item !is ItemBow) Mouse.releaseRight()
         inventory.currentItem = slot
         return true
     }

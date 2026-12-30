@@ -121,6 +121,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         rod.observe(opponent, distance)
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
+        parry.update()
         if (avoidHazards(player, opponent, distance)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()

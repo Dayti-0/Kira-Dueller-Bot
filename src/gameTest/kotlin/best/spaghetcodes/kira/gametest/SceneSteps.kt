@@ -8,8 +8,10 @@ import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.ArrowFlight
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.Learning
+import best.spaghetcodes.kira.core.HitBlockMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
+import net.minecraft.client.gui.GuiChat
 import net.minecraft.client.gui.inventory.GuiInventory
 import net.minecraft.potion.Potion
 import java.io.File
@@ -186,6 +188,28 @@ suspend fun Steps.idleGuard() {
     Kira.settings.idleGuard = false
 }
 
+/** Le chat s'ouvre alors que l'épée est levée : le jeu ne voit plus le bouton se relâcher, mais il doit continuer à frapper. */
+suspend fun Steps.guardBehindScreen() {
+    val settings = Kira.settings
+    settings.hitBlock = true
+    settings.hitBlockMode = HitBlockMode.PREDICTION.ordinal
+    var openedAt = 0
+    var hits = 0
+    val duel = scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) {
+        if (openedAt == 0 && it.swordHits > 0 && mc.thePlayer.isBlocking) {
+            mc.displayGuiScreen(GuiChat())
+            openedAt = it.fightTicks
+            hits = it.swordHits
+        }
+        openedAt > 0 && it.fightTicks > openedAt + SCREEN_TICKS
+    }
+    mc.displayGuiScreen(null)
+    settings.hitBlock = false
+    if (duel == null) return
+    val detail = "${duel.swordHits - hits} coups, épée levée %.1f s au plus".format(duel.longestGuard / 20f)
+    Report.check("Derrière le chat ouvert, il baisse son épée et continue à frapper", openedAt > 0 && duel.swordHits >= hits + 3 && duel.longestGuard <= 20, detail)
+}
+
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
 suspend fun Steps.evaders() {
     scene(BotMode.CLASSIC_V2, Scene.FUGITIVE, seconds = 75) { it.swordHits >= 12 }?.let {
@@ -250,6 +274,9 @@ private fun explain(vararg checks: Boolean) {
 }
 
 private const val TRACE_PERIOD = 5
+
+/** Temps passé derrière le chat ouvert. */
+private const val SCREEN_TICKS = 160
 
 /** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger, à l'abri de sa lave, puis reprendre celle-ci. */
 suspend fun Steps.uhcMeals() {

@@ -198,6 +198,7 @@ object Bot {
         reconnector.reset()
         Celebration.cancel()
         Controls.stopAll()
+        mc.thePlayer?.let(Mouse::letGo)
         Keys.enabled = false
         KiraLog.info("Bot arrêté" + if (reason == null) "" else " : ${tr(reason)}")
         if (reason == null && settings.lobbyOnStop && !flow.isFighting) {

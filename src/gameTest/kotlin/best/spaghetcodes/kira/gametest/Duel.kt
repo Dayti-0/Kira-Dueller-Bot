@@ -186,6 +186,11 @@ class Duel(
         private set
     private var struckAt = 0
 
+    /** Plus longue parade sans relâcher, en ticks. */
+    @Volatile var longestGuard = 0
+        private set
+    private var guardTicks = 0
+
     /** Distance à laquelle il s'est éloigné de son point de départ pendant l'attente. */
     @Volatile var wandered = 0.0
         private set
@@ -523,6 +528,8 @@ class Duel(
 
     private fun fightingTick() {
         fightTicks++
+        guardTicks = if (player.isBlocking) guardTicks + 1 else 0
+        longestGuard = maxOf(longestGuard, guardTicks)
         followPlayer()
         if (!rules.healsWithTime) stopHealing()
         when (scene) {

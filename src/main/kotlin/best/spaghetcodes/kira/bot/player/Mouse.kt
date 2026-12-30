@@ -81,6 +81,18 @@ object Mouse {
         Keys.release(Key.USE)
     }
 
+    /** Faux derrière un menu ou le chat : le jeu n'y voit ni les clics droits, ni le bouton qui se relâche. */
+    val isRightSeen: Boolean
+        get() = mc.currentScreen?.allowUserInput != false
+
+    /**
+     * Le bouton a été relâché derrière un menu : c'est au bot de le dire au jeu. Sinon l'épée resterait levée, et le bot
+     * ne frapperait plus, jusqu'à ce que le menu se ferme.
+     */
+    fun letGo(player: EntityPlayer) {
+        if (!isRightSeen && !Keys.isDown(Key.USE) && player.isUsingItem) mc.playerController.onStoppedUsingItem(player)
+    }
+
     /**
      * Appelé à chaque demi-tick.
      *
@@ -88,6 +100,7 @@ object Mouse {
      */
     fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean, isWorthClicking: Boolean) {
         this.isWorthClicking = isWorthClicking
+        if (isEndOfTick) letGo(player)
         val canClick = clicking && target != null && canReach(player, target)
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend

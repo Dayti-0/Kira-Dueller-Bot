@@ -47,7 +47,8 @@ object Scenario {
             Chapter("Adversaire qui fuit") { taunts() },
             Chapter("Feu au sol") { fire() },
             Chapter("Coups reçus et donnés") { exchanges() },
-            Chapter("Parer sans frapper") { idleGuard() }
+            Chapter("Parer sans frapper") { idleGuard() },
+            Chapter("Chat ouvert pendant une parade") { guardBehindScreen() }
         ),
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },
