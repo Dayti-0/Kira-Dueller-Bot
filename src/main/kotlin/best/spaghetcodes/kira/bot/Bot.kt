@@ -98,6 +98,9 @@ object Bot {
 
     /** Le serveur confirme un coup en un aller-retour, au plus. */
     private const val HIT_ANSWER_MS = 500L
+
+    /** Distance entre l'hameçon et les pieds de celui qu'il accroche, avec un peu de marge pour le retard du jeu. */
+    private const val HOOK_DISTANCE = 2.5f
     private const val ACTION_BAR: Byte = 2
 
     private val flow = MatchFlow(Clock::now)
@@ -328,7 +331,7 @@ object Bot {
             attackedId -> {
                 attackedId = NOBODY
                 // Trop tard pour un coup d'épée : c'est la canne ou une flèche qui vient de toucher
-                if (Clock.now() - attackedAt > HIT_ANSWER_MS) return
+                if (Clock.now() - attackedAt > HIT_ANSWER_MS || isHooking(player, entityId)) return
                 match.hitLanded(Clock.now())
                 val fight = fight ?: return
                 guarded(fight) { fight.strategy.onHitLanded() }
@@ -336,6 +339,12 @@ object Bot {
             }
             player.entityId -> match.hitTaken(Clock.now())
         }
+    }
+
+    /** L'hameçon du joueur est sur cet adversaire : c'est lui qui vient de toucher. */
+    private fun isHooking(player: EntityPlayer, entityId: Int): Boolean {
+        val target = mc.theWorld?.getEntityByID(entityId) ?: return false
+        return player.fishEntity?.let { it.getDistanceToEntity(target) < HOOK_DISTANCE } == true
     }
 
     /** Une erreur dans une stratégie ne doit ni arrêter le jeu, ni remplir le journal. */
