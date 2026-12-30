@@ -18,7 +18,9 @@ import net.minecraft.init.Items
 import net.minecraft.util.BlockPos
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 
 /**
@@ -72,7 +74,9 @@ class Buckets {
 
     // --- Reprendre ce qui est versé
 
-    private class Poured(val liquid: Set<Block>, val near: BlockPos, val takeBackAt: Long, val expiresAt: Long)
+    private class Poured(val liquid: Set<Block>, val near: BlockPos, var takeBackAt: Long, val expiresAt: Long) {
+        var failures = 0
+    }
 
     private var poured: Poured? = null
 
@@ -96,11 +100,18 @@ class Buckets {
     private suspend fun ScriptScope.scoop(player: EntityPlayer, liquid: Poured) {
         val slot = Inventory.find { it.item === Items.bucket }
         if (slot < 0) return
+        // Le serveur peut refuser le seau : si la source est encore là un peu plus tard, le bot y reviendra. Sans cette
+        // pause, un geste manqué recommencerait sans fin, et le bot resterait à tourner sur place
+        liquid.takeBackAt = Clock.now() + RETRY_MS
         takeInHand(slot)
+        // En courant, il passerait au-dessus avant d'avoir baissé les yeux
+        if (source(liquid)?.let { hypot(it.xCoord - player.posX, it.zCoord - player.posZ) < NEXT_TO } == true) {
+            Strafe.stop()
+            Movement.stopForward()
+        }
         val isAimed = holdAim(MAX_AIM_MS) { source(liquid) ?: player.positionVector }
-        if (!isAimed || source(liquid) == null || !click(slot)) return
-        // Le serveur a pu refuser le seau : si la source est encore là un peu plus tard, il y reviendra
-        poured = Poured(liquid.liquid, liquid.near, Clock.now() + RETRY_MS, liquid.expiresAt)
+        val isDone = isAimed && source(liquid) != null && click(slot)
+        if (!isDone && ++liquid.failures >= MAX_FAILURES) poured = null
     }
 
     /**
@@ -183,11 +194,19 @@ class Buckets {
     private fun lookAt(player: EntityPlayer, point: Vec3): Float {
         val dx = point.xCoord - player.posX
         val dz = point.zCoord - player.posZ
+        if (abs(dx) < SAME_CELL && abs(dz) < SAME_CELL) {
+            // Sous ses pieds, la direction n'a plus de sens : la suivre le ferait tourner comme une toupie
+            Aim.heldYaw = null
+            Aim.heldPitch = STRAIGHT_DOWN
+            return STRAIGHT_DOWN - player.rotationPitch
+        }
         val yaw = Math.toDegrees(atan2(dz, dx)).toFloat() - 90f
         val pitch = -Math.toDegrees(atan2(point.yCoord - player.posY - player.eyeHeight, hypot(dx, dz))).toFloat()
         Aim.heldYaw = yaw
         Aim.heldPitch = pitch
-        return hypot(MathHelper.wrapAngleTo180_float(yaw - player.rotationYaw), pitch - player.rotationPitch)
+        // Plus le regard est bas, moins le cap compte
+        val turn = MathHelper.wrapAngleTo180_float(yaw - player.rotationYaw) * cos(Math.toRadians(pitch.toDouble())).toFloat()
+        return hypot(turn, pitch - player.rotationPitch)
     }
 
     private fun isInReach(player: EntityPlayer, point: Vec3): Boolean =
@@ -224,6 +243,16 @@ class Buckets {
 
         /** Le temps que le serveur montre si le liquide est repris. */
         const val RETRY_MS = 1000L
+
+        /** Après tant d'essais manqués, tant pis pour ce seau : la réserve en contient un deuxième. */
+        const val MAX_FAILURES = 3
+
+        /** De plus près, en blocs, il s'arrête pour reprendre le liquide. */
+        const val NEXT_TO = 1.5
+
+        /** Le bot est dans la case de la source : il n'a qu'à regarder ses pieds. */
+        const val SAME_CELL = 0.45
+        const val STRAIGHT_DOWN = 90f
 
         /** Passé ce temps, le liquide est loin derrière. */
         const val FORGET_MS = 60_000L

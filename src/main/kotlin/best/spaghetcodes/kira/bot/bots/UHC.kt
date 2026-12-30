@@ -73,7 +73,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             if (useItems(player, opponent, distance)) return
             if (!cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
         }
-        if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
+        if (isPerched(player, opponent) && shootUp(distance)) return
         super.onTick(player, opponent, distance)
     }
 
@@ -83,7 +83,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val canEat = now() >= retryAt && canHeal(player, health)
         when {
             player.isBurning && buckets.hasWater -> begin { buckets.extinguish(player) }
-            distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_DISTANCE - 3 } }
+            distance >= SETUP_DISTANCE && !opponentWatch.isDrawingBow && setup.isIncomplete() ->
+                begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
             canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
@@ -146,6 +147,14 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     // --- L'adversaire est monté sur ses blocs
 
+    private var perchedSince = 0L
+
+    /** Vrai s'il est là-haut depuis un moment : celui qu'un coup a projeté en l'air retombe tout de suite. */
+    private fun isPerched(player: EntityPlayer, opponent: EntityPlayer): Boolean {
+        if (opponent.posY - player.posY < PERCH_HEIGHT) perchedSince = 0L else if (perchedSince == 0L) perchedSince = now()
+        return perchedSince != 0L && now() - perchedSince >= PERCH_MS
+    }
+
     /** L'épée ne l'atteint pas : le bot recule un peu et lui tire dessus. Faux s'il n'a plus de flèche. */
     private fun shootUp(distance: Float): Boolean {
         if (!bow.isBusy && (Inventory.count("arrow") == 0 || !Inventory.has("bow"))) return false
@@ -206,8 +215,13 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             { it.item === Items.diamond_axe },
             Cover::isPlank
         )
-        /** Le temps de prendre un objet dans l'inventaire, comme la deuxième lave si la première est restée loin derrière. */
-        const val SETUP_DISTANCE = 10f
+
+        /**
+         * Le temps de prendre un objet dans l'inventaire, comme le deuxième seau d'eau si le premier est resté derrière.
+         * Attendre d'être plus loin le laisserait sans eau presque tout le duel.
+         */
+        const val SETUP_DISTANCE = 6f
+        const val SETUP_CLOSE_DISTANCE = 3.5f
 
         const val JUMP_DISTANCE = 9f
 
@@ -233,6 +247,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
         const val PERCH_HEIGHT = 2.4
         const val PERCH_DISTANCE = 6f
+        const val PERCH_MS = 600L
 
         /** Une régénération presque finie n'empêche pas de manger. */
         const val ENDING_TICKS = 10

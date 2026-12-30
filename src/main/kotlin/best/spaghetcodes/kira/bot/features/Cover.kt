@@ -165,11 +165,17 @@ class Cover(private val watch: OpponentWatch) {
 
     private fun stays(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos, distance: Float, now: Long): Boolean {
         val isAway = hypot(wall.x + 0.5 - player.posX, wall.z + 0.5 - player.posZ) > MAX_GAP
-        if (isAway || distance < FIGHT_DISTANCE || now - waitFrom > MAX_WAIT_MS || mc.theWorld.isAirBlock(wall)) return false
+        if (isAway || distance < FIGHT_DISTANCE || now - waitFrom > MAX_WAIT_MS || isHidingTooLong(now) || mc.theWorld.isAirBlock(wall)) return false
         // Il a tourné autour de l'abri
         if (abs(offset(player, opponent, wall)) > MAX_OFFSET) return false
         return watch.isDrawingBow || watch.usedBowWithin(BOW_AWAY_MS)
     }
+
+    /**
+     * Tant qu'il peut répondre avec son arc, rester là laisserait l'adversaire tirer et manger sans risque. Sans flèches,
+     * attendre qu'il ait vidé son carquois gagne plus souvent.
+     */
+    private fun isHidingTooLong(now: Long): Boolean = now - builtAt > MAX_HIDE_MS && Inventory.count("arrow") > 0
 
     /** Écart entre le bot et l'ombre de l'abri, vers la gauche de l'adversaire. */
     private fun offset(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos): Double {
@@ -263,6 +269,9 @@ class Cover(private val watch: OpponentWatch) {
 
         /** Il garde la corde tendue en attendant que le bot sorte : inutile d'attendre plus que lui. */
         private const val MAX_WAIT_MS = 4000L
+
+        /** Celui qui tire sans arrêt le garderait là pendant des dizaines de secondes. */
+        private const val MAX_HIDE_MS = 2000L
         private const val BOW_AWAY_MS = 300L
 
         /** Une course assez longue pour gagner du terrain, assez courte pour s'abriter avant la flèche suivante. */

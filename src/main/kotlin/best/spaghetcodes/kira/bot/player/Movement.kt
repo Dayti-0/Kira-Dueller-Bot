@@ -33,9 +33,13 @@ object Movement {
     /** Un élan est en cours, par exemple pour éviter une flèche : rien ne doit le ralentir. */
     var isDashing = false
 
-    /** Pendant un [wTap], attend la fin du geste. */
+    /**
+     * Pendant un [wTap], attend la fin du geste. Relâche « reculer » : les deux touches ensemble s'annulent, et un geste
+     * interrompu qui en oublierait une laisserait le bot planté sur place.
+     */
     fun startForward() {
         wantsForward = true
+        stopBackward()
         if (!wTap.isPending) Keys.press(Key.FORWARD)
     }
 
@@ -44,7 +48,11 @@ object Movement {
         Keys.release(Key.FORWARD)
     }
 
-    fun startBackward() = Keys.press(Key.BACK)
+    fun startBackward() {
+        stopForward()
+        Keys.press(Key.BACK)
+    }
+
     fun stopBackward() = Keys.release(Key.BACK)
     fun startLeft() = Keys.press(Key.LEFT)
     fun stopLeft() = Keys.release(Key.LEFT)
@@ -89,8 +97,9 @@ object Movement {
     }
 
     private fun releaseForward(durationMs: Int) {
+        // Le bot s'est arrêté ou recule entre-temps, par exemple pour manger : rappuyer le bloquerait sur place
+        if (!wantsForward) return
         wTap?.cancel()
-        wantsForward = true
         Keys.release(Key.FORWARD)
         wTap = Tasks.match.after(durationMs, ::endWTap)
     }

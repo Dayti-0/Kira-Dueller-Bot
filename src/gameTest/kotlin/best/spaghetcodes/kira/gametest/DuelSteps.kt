@@ -115,7 +115,11 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     var landed = 0
     var frames = 0
     var ticks = 0
+    var jammedFor = 0
+    var longestJam = 0
     while (duel.won == null) {
+        jammedFor = if (Key.FORWARD.binding.isKeyDown && Key.BACK.binding.isKeyDown) jammedFor + 1 else 0
+        longestJam = maxOf(longestJam, jammedFor)
         Bot.match?.let { landed = it.hitsLanded }
         trace.add(duel)
         if (Bot.match != null) paces += Mouse.clicksPerSecond
@@ -137,6 +141,7 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     val visible = duel.swordHits - duel.silentHits
     Report.check("$name : le bot compte bien ses coups", abs(landed - visible) <= 2, "$landed pour lui, $visible pour le serveur")
     Report.check("$name : il ne reste pas bloqué l'épée levée", duel.longestGuard <= MAX_GUARD_TICKS, "%.1f s au plus".format(duel.longestGuard / 20f))
+    Report.check("$name : il ne tient pas « avancer » et « reculer » ensemble", longestJam <= MAX_JAM_TICKS, "$longestJam ticks de suite au plus")
     if (mustLose) {
         Report.check("$name : le duel truqué est perdu", duel.won == false)
     } else {
@@ -157,6 +162,9 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
 
 /** Parer une flèche prend une seconde et demie, au plus. */
 private const val MAX_GUARD_TICKS = 32
+
+/** Les deux touches ensemble le laissent planté sur place. */
+private const val MAX_JAM_TICKS = 2
 
 private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 
