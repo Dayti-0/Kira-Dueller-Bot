@@ -139,7 +139,9 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     )
     // Le jeu n'est pas averti des coups qui suivent la canne
     val visible = duel.swordHits - duel.silentHits
-    Report.check("$name : le bot compte bien ses coups", abs(landed - visible) <= 2, "$landed pour lui, $visible pour le serveur")
+    // En NoDebuff, l'épée met le feu : ses brûlures ressemblent à des coups
+    val tolerance = if (mode == BotMode.NODEBUFF) 5 else 2
+    Report.check("$name : le bot compte bien ses coups", abs(landed - visible) <= tolerance, "$landed pour lui, $visible pour le serveur")
     Report.check("$name : il ne reste pas bloqué l'épée levée", duel.longestGuard <= MAX_GUARD_TICKS, "%.1f s au plus".format(duel.longestGuard / 20f))
     Report.check("$name : il ne tient pas « avancer » et « reculer » ensemble", longestJam <= MAX_JAM_TICKS, "$longestJam ticks de suite au plus")
     if (mustLose) {

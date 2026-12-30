@@ -12,7 +12,6 @@ import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
-import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.Vec3
@@ -22,7 +21,8 @@ import kotlin.math.hypot
  * Sumo : le premier qui tombe a perdu.
  *
  * Fonce, relance son sprint à chaque coup pour projeter l'adversaire plus loin, et se décale vers
- * le centre de la plateforme dès que le vide approche.
+ * le centre de la plateforme dès que le vide approche. Ne saute pas pour s'approcher : en l'air au moment du contact,
+ * il laisserait le premier coup à l'adversaire et serait projeté plus loin.
  */
 class Sumo(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -31,12 +31,6 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
     /** Milieu entre les deux points de départ. */
     private var center: Vec3? = null
     private var spawn: Vec3? = null
-
-    // Sauts
-    private var hasHopped = false
-    private var isJumpArmed = true
-    private var jumpedAt = 0L
-    private var noJumpUntil = 0L
 
     // Coups
     private var clickUntil = 0L
@@ -56,7 +50,6 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onHitLanded() {
         zTap()
-        noJumpUntil = now() + NO_JUMP_MS
         pushUntil = now() + params.postHitDriveMs
     }
 
@@ -74,7 +67,6 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
         val alignment = alignmentWith(player, opponent)
         updateClicks(distance, alignment)
         moveForward(player, distance, isFacingVoid)
-        jump(player, distance, isFacingVoid)
         strafe(player, distance, isFacingVoid)
     }
 
@@ -113,34 +105,6 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
         }
     }
 
-    // --- Sauts
-
-    /** Un saut pour démarrer, puis un seul à chaque fois que l'adversaire est loin. */
-    private fun jump(player: EntityPlayer, distance: Float, isFacingVoid: Boolean) {
-        val now = now()
-        if (!hasHopped) {
-            if (player.onGround && now - match.startedAt >= params.startHopDelayMs) {
-                hasHopped = true
-                hop()
-            }
-            return
-        }
-        if (isJumpArmed) {
-            val isAllowed = now >= noJumpUntil && !isFacingVoid && now - jumpedAt >= params.blockZoneLockMs
-            if (isAllowed && distance > JUMP_DISTANCE) {
-                isJumpArmed = false
-                hop()
-            }
-        } else if (distance <= params.rearmInnerDist && now - jumpedAt >= params.zoneRearmDelayMs) {
-            isJumpArmed = true
-        }
-    }
-
-    private fun hop() {
-        jumpedAt = now()
-        Movement.singleJump(RandomUtils.randomIntInRange(120, 160))
-    }
-
     // --- Pas de côté
 
     private fun strafe(player: EntityPlayer, distance: Float, isFacingVoid: Boolean) {
@@ -163,13 +127,5 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
     private fun turnTo(newSide: Side) {
         side = newSide
         sideChangedAt = now()
-    }
-
-    private companion object {
-        /** De plus près, un saut laisserait le temps à l'adversaire de frapper le premier. */
-        const val JUMP_DISTANCE = 7f
-
-        /** Un saut pendant le Z-tap se ferait sans élan. */
-        const val NO_JUMP_MS = 175
     }
 }

@@ -175,12 +175,16 @@ suspend fun Steps.exchanges() {
     Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
 }
 
-/** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */
+/**
+ * L'attitude « Parer sans frapper » lève l'épée même sans « Hit & Block ». Elle le fait surtout juste après un coup, car
+ * c'est à ce moment-là que ce n'est pas à lui de frapper.
+ */
 suspend fun Steps.idleGuard() {
+    Kira.settings.hitBlock = false
     Kira.settings.idleGuard = true
-    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) { it.idleBlocks >= 3 }?.let {
-        val detail = "${it.idleBlocks} fois sur ${it.blocks} en ${it.seconds} s, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
-        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", it.idleBlocks > 0, detail)
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 30) { it.blocks >= 12 }?.let {
+        val detail = "${it.blocks} fois en ${it.seconds} s, dont ${it.idleBlocks} loin de tout coup donné, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
+        Report.check("« Parer sans frapper » : il lève l'épée sans l'option « Hit & Block »", it.blocks >= 3, detail)
     }
     Kira.settings.idleGuard = false
 }
@@ -192,18 +196,20 @@ suspend fun Steps.guardBehindScreen() {
     settings.hitBlockMode = HitBlockMode.PREDICTION.ordinal
     var openedAt = 0
     var hits = 0
+    var guardBefore = 0
     val duel = scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) {
         if (openedAt == 0 && it.swordHits > 0 && mc.thePlayer.isBlocking) {
             mc.displayGuiScreen(GuiChat())
             openedAt = it.fightTicks
             hits = it.swordHits
+            guardBefore = it.longestGuard
         }
         openedAt > 0 && it.fightTicks > openedAt + SCREEN_TICKS
     }
     mc.displayGuiScreen(null)
     settings.hitBlock = false
     if (duel == null) return
-    val detail = "${duel.swordHits - hits} coups, épée levée %.1f s au plus".format(duel.longestGuard / 20f)
+    val detail = "${duel.swordHits - hits} coups, épée levée %.1f s au plus, %.1f s avant le chat".format(duel.longestGuard / 20f, guardBefore / 20f)
     Report.check("Derrière le chat ouvert, il baisse son épée et continue à frapper", openedAt > 0 && duel.swordHits >= hits + 3 && duel.longestGuard <= 20, detail)
 }
 

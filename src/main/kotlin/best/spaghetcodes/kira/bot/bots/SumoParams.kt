@@ -6,12 +6,6 @@ import best.spaghetcodes.kira.bot.tuning.paramSpace
 /** Réglages du mode Sumo. Distances en blocs, durées en millisecondes. */
 class SumoParams(v: ParamValues) {
 
-    // Sauts
-    val startHopDelayMs by v.int
-    val blockZoneLockMs by v.int
-    val rearmInnerDist by v.float
-    val zoneRearmDelayMs by v.int
-
     // Coups
     val attackStartDist by v.float
     val attackLatchMs by v.int
@@ -35,10 +29,6 @@ class SumoParams(v: ParamValues) {
     companion object {
 
         val SUMO = paramSpace("sumo_tuner.json") {
-            param("startHopDelayMs", 40, 320, 20, 60)
-            param("blockZoneLockMs", 400, 900, 10, 600)
-            param("rearmInnerDist", 5.6, 6.8, 0.05, 6.2)
-            param("zoneRearmDelayMs", 1000, 2400, 20, 1400)
             param("attackStartDist", 3.8, 4.6, 0.02, 4.05)
             param("attackLatchMs", 180, 260, 5, 220)
             param("hardAttackDist", 4.6, 5.1, 0.02, 4.9)

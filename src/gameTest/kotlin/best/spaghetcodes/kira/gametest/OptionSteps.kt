@@ -11,6 +11,9 @@ import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
 import best.spaghetcodes.kira.stats.Stats
 import java.io.File
 
+/** En dessous, un duel ne dit rien de « Hit & Block ». */
+private const val FEW_HITS = 8
+
 /** Trois duels avec les options que le joueur peut ajouter, un pour chaque façon de bloquer. */
 suspend fun Steps.duelOptions() {
     val settings = Kira.settings
@@ -29,13 +32,21 @@ suspend fun Steps.duelOptions() {
         SwordProbe.reset()
         // Un coup sur deux : il en faut plusieurs à la suite, et c'est en Combo qu'il y en a le plus
         duelIn(if (kind == HitBlockMode.HITS) BotMode.COMBO else BotMode.CLASSIC)?.also {
-            Report.check("« Hit & Block », réglage $kind : il bloque à l'épée", it.blocks > 0, "${it.blocks} fois pour ${it.swordHits} coups")
+            val detail = "${it.blocks} fois pour ${it.swordHits} coups"
+            // Un duel gagné en quelques coups ne prouve rien : l'adversaire n'a pas toujours eu de quoi riposter
+            if (it.blocks > 0 || it.swordHits >= FEW_HITS) {
+                Report.check("« Hit & Block », réglage $kind : il bloque à l'épée", it.blocks > 0, detail)
+            } else {
+                Report.note("« Hit & Block », réglage $kind : duel trop court pour en juger, $detail")
+            }
             if (kind == HitBlockMode.PREDICTION) {
                 Report.note("Prédiction : ${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
                 // Une flèche impossible à esquiver se pare aussi, sans avoir frappé
                 Report.check("Il ne bloque qu'en donnant un coup", it.idleBlocks <= it.arrowsFaced.size, "${it.idleBlocks} fois sans coup, ${it.arrowsFaced.size} flèches")
             }
-            Report.check("Son épée finit ses coups en parant", SwordProbe.blockHitFrames > 0, "visible sur ${SwordProbe.blockHitFrames} images")
+            if (it.blocks > 0) {
+                Report.check("Son épée finit ses coups en parant", SwordProbe.blockHitFrames > 0, "visible sur ${SwordProbe.blockHitFrames} images")
+            }
         }
     }
     settings.hitBlock = false

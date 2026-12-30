@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.Task
 import best.spaghetcodes.kira.utils.Tasks
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemStack
 import kotlin.math.roundToInt
 
 /** Clics du bot. La visée est dans [Aim]. */
@@ -25,6 +26,9 @@ object Mouse {
         private set
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
+
+    /** L'épée levée au tick précédent. */
+    private var raisedSword: ItemStack? = null
 
     /** Faux tant qu'un clic ne ferait que freiner le bot. */
     private var isWorthClicking = true
@@ -88,10 +92,24 @@ object Mouse {
 
     /**
      * Le bouton a été relâché derrière un menu : c'est au bot de le dire au jeu. Sinon l'épée resterait levée, et le bot
-     * ne frapperait plus, jusqu'à ce que le menu se ferme.
+     * ne frapperait plus, jusqu'à ce que le menu se ferme. À appeler à la fin de chaque tick.
      */
     fun letGo(player: EntityPlayer) {
-        if (!isRightSeen && !Keys.isDown(Key.USE) && player.isUsingItem) mc.playerController.onStoppedUsingItem(player)
+        val held = player.heldItem
+        if (player.isUsingItem) {
+            raisedSword = if (Inventory.canBlock()) held else null
+            if (isRightSeen || Keys.isDown(Key.USE)) return
+        } else {
+            val raised = raisedSword ?: return
+            // Même épée, autre exemplaire : le serveur l'a renvoyée, par exemple usée par un coup. Le jeu l'a baissée
+            // sans prévenir le serveur, pour qui elle est toujours levée.
+            val isStillRaised = held != null && held !== raised && held.item === raised.item
+            if (isStillRaised && Keys.isDown(Key.USE) && isRightSeen) return
+            raisedSword = null
+            if (!isStillRaised) return
+        }
+        raisedSword = null
+        mc.playerController.onStoppedUsingItem(player)
     }
 
     /**
