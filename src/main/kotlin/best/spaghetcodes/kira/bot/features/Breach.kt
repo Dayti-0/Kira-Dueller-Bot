@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.yaw
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
@@ -33,6 +34,14 @@ class Breach {
     /** À appeler à chaque passage. Vrai si la stratégie ne doit rien faire d'autre. */
     fun tick(player: EntityPlayer, opponent: EntityPlayer): Boolean {
         val now = Clock.now()
+        // Il peut frapper : casser un bloc sous ses coups coûterait plus que le mur
+        val isFight = player.hurtTime > 0 ||
+            EntityUtils.getDistanceNoY(player, opponent) <= FIGHT_DISTANCE && player.canEntityBeSeen(opponent)
+        if (isFight) {
+            stop()
+            pausedUntil = maxOf(pausedUntil, now + FIGHT_MS)
+            return false
+        }
         val current = block
         if (current != null) {
             if (now - startedAt > MAX_DIG_MS) pausedUntil = now + PAUSE_MS
@@ -96,6 +105,10 @@ class Breach {
 
     private companion object {
         const val REACH = 3.5
+
+        /** Assez près pour échanger des coups, et temps à se battre avant de reprendre la hache. */
+        const val FIGHT_DISTANCE = 4f
+        const val FIGHT_MS = 500L
         const val LOW_REACH = 1.5
 
         /** Le temps de voir qu'il ne s'agit pas d'un simple frôlement, puis d'un pilier qu'il contourne en marchant. */

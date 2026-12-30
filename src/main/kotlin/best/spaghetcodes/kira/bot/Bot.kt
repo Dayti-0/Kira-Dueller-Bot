@@ -252,7 +252,7 @@ object Bot {
                 guarded(fight) { fight.strategy.onSearch(player) }
             }
             fight.strategy.avoidFire(player, opponent)
-            StepJump.tick(player, opponent)
+            StepJump.tick(player, opponent) { top -> opponent == null || fight.strategy.mayClimb(player, opponent, top) }
             LowCeiling.tick(player)
             Movement.keepCourse(player)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)

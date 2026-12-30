@@ -18,21 +18,26 @@ import kotlin.math.hypot
  */
 object StepJump {
 
-    /** À appeler à chaque demi-tick, une fois les touches choisies. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer?) {
+    /**
+     * À appeler à chaque demi-tick, une fois les touches choisies.
+     *
+     * @param mayClimb vrai si la stratégie accepte de monter à cette hauteur
+     */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer?, mayClimb: (Double) -> Boolean) {
         if (!player.onGround || Movement.isJumping) return
         // Sauter en visant ferait partir la flèche trop haut ou trop bas
         if (player.isUsingItem && player.heldItem?.item is ItemBow) return
         val direction = Movement.direction(player) ?: return
         val speed = player.getVelocity().let { hypot(it.xCoord, it.zCoord) }
-        val gap = distanceToStep(player, direction, TOUCHING + speed * RISE_TICKS) ?: return
+        val (gap, top) = nextStep(player, direction, TOUCHING + speed * RISE_TICKS) ?: return
         // L'adversaire est devant la marche : c'est lui qui arrête le bot
         if (opponent != null && EntityUtils.getDistanceNoY(player, opponent) < gap + OPPONENT_MARGIN) return
+        if (!mayClimb(top)) return
         Movement.singleJump(RandomUtils.randomIntInRange(150, 240))
     }
 
-    /** Distance à parcourir avant de buter sur une marche, ou null s'il n'y en a pas à moins de [reach] blocs. */
-    private fun distanceToStep(player: EntityPlayer, direction: Vec3, reach: Double): Double? {
+    /** Distance à parcourir avant de buter sur une marche et hauteur de celle-ci, ou null s'il n'y en a pas à moins de [reach] blocs. */
+    private fun nextStep(player: EntityPlayer, direction: Vec3, reach: Double): Pair<Double, Double>? {
         val body = player.entityBoundingBox
         var gap = 0.0
         while (gap < reach) {
@@ -42,7 +47,7 @@ object StepJump {
             val rise = top - body.minY
             val isLowEnough = rise <= JUMP_HEIGHT
             val hasRoom = isFree(player, body.offset(0.0, rise, 0.0)) && isFree(player, ahead.offset(0.0, rise, 0.0))
-            return if (isLowEnough && hasRoom) gap else null
+            return if (isLowEnough && hasRoom) gap to top else null
         }
         return null
     }

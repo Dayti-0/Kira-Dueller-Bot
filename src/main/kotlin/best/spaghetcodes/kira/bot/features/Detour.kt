@@ -22,7 +22,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Rejoint l'adversaire quand il y a de la lave entre les deux : en fait le tour, ou saute là où elle est mince.
+ * Rejoint l'adversaire quand il y a de la lave ou un mur entre les deux : en fait le tour, ou saute la lave là où elle
+ * est mince.
  *
  * [best.spaghetcodes.kira.bot.player.FireAvoidance] ne voit qu'à une demi-seconde de marche : devant une barrière, il
  * ne saurait que s'arrêter.
@@ -87,8 +88,8 @@ class Detour {
         path = emptyList()
         if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
         val ground = WorldUtils.groundBelow(player)
-        val reaches = HashMap<BlockPos, Int>()
-        val map = LavaMap { x, z -> groundAt(player, x, z, ground, reaches) }
+        if (searchAroundWall(player, opponent, distance, ground)) return
+        val map = mapAround(player, ground, CLIMB)
         this.map = map
         if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return hold()
         // De près, l'adversaire viendra tout seul : lui tourner autour offrirait des coups gratuits
@@ -100,19 +101,41 @@ class Detour {
         }.orEmpty()
     }
 
+    /**
+     * Un mur ou un escalier barre la ligne droite : en fait le tour, sans grimper, si ce n'est pas trop long. Casser le
+     * mur ou sauter dessus laisserait frapper l'adversaire.
+     */
+    private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, ground: Double): Boolean {
+        if (distance <= FIGHT_DISTANCE && player.canEntityBeSeen(opponent)) return false
+        val map = mapAround(player, ground, STEP)
+        if (!map.isWallOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return false
+        val around = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
+        val length = around.sumOf { hypot(it.to.centerX - it.from.centerX, it.to.centerZ - it.from.centerZ) }
+        if (around.isEmpty() || length > distance * MAX_STRETCH + MAX_EXTRA) return false
+        this.map = map
+        path = around
+        return true
+    }
+
+    /** @param climb hauteur que le bot accepte de monter */
+    private fun mapAround(player: EntityPlayer, ground: Double, climb: Double): LavaMap {
+        val reaches = HashMap<BlockPos, Int>()
+        return LavaMap { x, z -> groundAt(player, x, z, ground, climb, reaches) }
+    }
+
     /** Rien à contourner. */
     private fun hold() {
         blockedSince = 0L
     }
 
     /** @param reaches les cases de lave déjà regardées, voir [reachAt] */
-    private fun groundAt(player: EntityPlayer, x: Int, z: Int, ground: Double, reaches: MutableMap<BlockPos, Int>): Ground {
+    private fun groundAt(player: EntityPlayer, x: Int, z: Int, ground: Double, climb: Double, reaches: MutableMap<BlockPos, Int>): Ground {
         val feet = floor(ground + 0.01).toInt()
         return when {
             willBeLava(x, z) { cellX, cellZ -> reaches.getOrPut(BlockPos(cellX, 0, cellZ)) { reachAt(cellX, feet, cellZ) } } -> Ground.LAVA
             // L'eau ralentit, mais se traverse
             (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } -> Ground.FREE
-            WorldUtils.floorAt(player, x, z, ground, 1.0, 3.0) == null -> Ground.WALL
+            WorldUtils.floorAt(player, x, z, ground, climb, MAX_DROP) == null -> Ground.WALL
             else -> Ground.FREE
         }
     }
@@ -144,8 +167,11 @@ class Detour {
         val leap = path.indexOfFirst { it.leap > 0 }
         val walked = if (leap < 0) path else path.subList(0, leap)
         val map = map ?: return
-        // Couper au plus court tant que la ligne droite reste loin de la lave
-        val corner = walked.lastOrNull { !map.isLavaOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, CLEARANCE) }
+        // Couper au plus court tant que la ligne droite reste loin de la lave, et ne frotte aucun mur
+        val corner = walked.lastOrNull {
+            !map.isLavaOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, CLEARANCE) &&
+                !map.isWallOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, WALL_CLEARANCE)
+        }
         if (leap < 0) isBackingUp = false
         else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
         val next = (corner ?: walked.firstOrNull { !isNear(player, it.to) } ?: return).to
@@ -281,6 +307,18 @@ class Detour {
         const val LEVELS_PER_BLOCK = 2
         const val FALLING = 8
 
+        /** Une marche ordinaire se monte sans sauter, un bloc en sautant. */
+        const val STEP = 0.6
+        const val CLIMB = 1.0
+        const val MAX_DROP = 3.0
+
+        /** De plus près, s'il voit l'adversaire, il se bat au lieu de chercher un chemin. */
+        const val FIGHT_DISTANCE = 4f
+
+        /** Tour le plus long qu'il accepte de faire pour éviter un mur : au-delà, mieux vaut le casser ou monter dessus. */
+        const val MAX_STRETCH = 1.4f
+        const val MAX_EXTRA = 8f
+
         const val SEARCH_MS = 200L
         const val MAX_DISTANCE = 40f
 
@@ -297,6 +335,7 @@ class Detour {
 
         /** Place à garder avec la lave en coupant au plus court. */
         const val CLEARANCE = 0.6
+        const val WALL_CLEARANCE = 0.1
 
         /** De plus près, l'adversaire peut frapper : le garder dans le viseur. */
         const val WATCH_DISTANCE = 6f

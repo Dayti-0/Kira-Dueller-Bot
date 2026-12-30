@@ -90,6 +90,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         when {
             target == null || scene in WAITING -> waitThere()
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
+            scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             else -> fight(target)
         }
@@ -104,11 +105,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     override fun attackEntityFrom(source: DamageSource, amount: Float): Boolean =
         super.attackEntityFrom(source, if (amount == 0f) HARMLESS_DAMAGE else amount)
 
-    /** Attend sur place. Tombé de sa tour, il y remonte. */
+    /** Attend sur place. Tombé de sa tour ou de son escalier, il y remonte. */
     private fun waitThere() {
         rest()
-        val top = rules.towerTop
-        if (scene == Scene.PERCHED && target != null && posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
+        val top = if (scene == Scene.PERCHED) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
+        if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
     }
 
     private fun rest() {
@@ -157,6 +158,14 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
                 setJumping(false)
             }
         }
+    }
+
+    /** Mange sur place, à portée de l'épée. */
+    private fun snack() {
+        stand()
+        if (meal == 0) meal = MEAL_TICKS
+        if (!isUsingItem) setItemInUse(hold(Items.golden_apple), MEAL_TICKS)
+        if (--meal == 0) hold(Items.iron_sword)
     }
 
     private fun avoid(target: EntityPlayerMP) {
@@ -234,7 +243,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL)
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
@@ -242,6 +251,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f
 
+        private const val SNACK_PERIOD = 80
         private const val SPEED_UNIT = 8000.0
         private const val USING_ITEM_PACE = 0.2f
         private const val SPRINT_HIT_SLOWDOWN = 0.6

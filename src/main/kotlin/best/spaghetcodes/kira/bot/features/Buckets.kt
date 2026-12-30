@@ -9,7 +9,6 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
-import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.block.Block
@@ -52,18 +51,8 @@ class Buckets {
     /** Vrai si la case où sera l'adversaire est à portée du seau. */
     fun canReach(player: EntityPlayer, opponent: EntityPlayer): Boolean = isInReach(player, spotUnder(opponent))
 
-    /** Verse la lave là où l'adversaire va passer. Elle est reprise plus tard, voir [takeBack]. */
+    /** Verse la lave là où l'adversaire va passer, et la reprend dans le même geste : laissée là, il la volerait. */
     fun pourLava(player: EntityPlayer, opponent: EntityPlayer) = pour(player) { spotUnder(opponent) }
-
-    /** Verse la lave entre les deux joueurs : l'adversaire doit la contourner, ou brûler. */
-    fun pourBetween(player: EntityPlayer, opponent: EntityPlayer) = pour(player) {
-        val distance = EntityUtils.getDistanceNoY(player, opponent).toDouble().coerceAtLeast(0.1)
-        val share = minOf(MOAT_DISTANCE, distance - 0.5) / distance
-        Vec3(
-            player.posX + (opponent.posX - player.posX) * share, WorldUtils.groundBelow(player),
-            player.posZ + (opponent.posZ - player.posZ) * share
-        )
-    }
 
     private fun pour(player: EntityPlayer, spot: () -> Vec3) = gesture.run {
         val slot = Inventory.find { it.item === Items.lava_bucket }
@@ -72,7 +61,11 @@ class Buckets {
         lavaAt = Clock.now()
         if (holdAim(MAX_AIM_MS) { spot() } && isInReach(player, spot())) {
             val target = spot()
-            if (click(slot)) remember(LAVAS, target, LAVA_STAY_MS)
+            if (click(slot)) {
+                remember(LAVAS, target, 0)
+                yield(LAVA_STAY_MS)
+                poured?.let { scoop(player, it) }
+            }
         }
         release()
     }
@@ -217,11 +210,8 @@ class Buckets {
         /** Retard de l'affichage, puis temps que met le clic à compter. */
         const val LEAD_TICKS = 5.0
 
-        /** Distance, devant soi, de la lave qui protège un repas. */
-        const val MOAT_DISTANCE = 3.0
-
-        /** Temps laissé à l'adversaire pour marcher dans la lave. */
-        const val LAVA_STAY_MS = 250
+        /** Temps que la lave reste au sol : l'adversaire prend feu dès qu'il la touche. */
+        const val LAVA_STAY_MS = 100L
 
         /** Hauteur visée pour reprendre un liquide. */
         const val SURFACE = 0.5

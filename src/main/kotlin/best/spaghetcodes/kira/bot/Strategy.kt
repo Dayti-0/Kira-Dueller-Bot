@@ -36,6 +36,9 @@ abstract class Strategy(protected val match: Match) {
     /** Appelé après [onTick] : corrige les touches pour ne pas marcher dans le feu ni la lave. */
     open fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) = FireAvoidance.tick(player, opponent)
 
+    /** Faux pour rester au pied d'une marche, dont le haut est à la hauteur [top], au lieu de sauter dessus. */
+    open fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean = true
+
     /** Un coup a touché. Sert surtout à relancer le sprint : pas appelé si bloquer à l'épée vient de le faire. */
     open fun onHitLanded() = zTap()
 

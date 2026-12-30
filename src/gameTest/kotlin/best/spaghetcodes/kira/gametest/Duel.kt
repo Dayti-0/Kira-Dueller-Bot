@@ -130,6 +130,10 @@ class Duel(
     val fullBuckets: Int
         get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
 
+    /** Ticks pendant lesquels il manquait au joueur un seau qu'il a versé. */
+    @Volatile var emptyBucketTicks = 0
+        private set
+
     /** Planches posées pendant le combat, comptées à chaque tick : l'inventaire est vidé dès qu'il se termine. */
     @Volatile var planksUsed = 0
         private set
@@ -138,6 +142,14 @@ class Duel(
     @Volatile var lavaTicks = 0
         private set
     @Volatile var nearLavaTicks = 0
+        private set
+
+    /** Planches que le joueur a cassées dans le mur de [Scene.SHIELD]. */
+    @Volatile var shieldBroken = 0
+        private set
+
+    /** Ticks passés debout plus haut que l'adversaire. */
+    @Volatile var aboveTicks = 0
         private set
 
     /** Ticks passés sous le plafond bas, et chemin fait là-dessous. */
@@ -384,7 +396,7 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
-            Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                 }
@@ -421,6 +433,8 @@ class Duel(
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
             Scene.PLANKS -> rules.setPlanks(world, isChanged)
+            Scene.SHIELD -> rules.setShield(world, isChanged)
+            Scene.STAIRS -> rules.setStairs(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
@@ -450,6 +464,9 @@ class Duel(
     private fun followPlayer() {
         val place = Vec3(player.posX, 0.0, player.posZ)
         walked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
+        // Aucune planche : le mur n'est pas encore dressé, ou il vient d'être enlevé
+        if (scene == Scene.SHIELD) rules.shieldLeft(world).let { if (it > 0) shieldBroken = maxOf(shieldBroken, Rules.SHIELD_PLANKS - it) }
+        if (player.onGround && player.posY > rival.posY + 0.5) aboveTicks++
         if (scene == Scene.TUNNEL && abs(place.zCoord - rules.center.z - 0.5) < Rules.TUNNEL_HALF_LENGTH) {
             tunnelTicks++
             tunnelWalked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
@@ -470,6 +487,7 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
+        if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
         // Un inventaire vide n'est pas encore garni, ou ne l'est déjà plus
         if (planksLeft > 0) planksUsed = maxOf(planksUsed, PLANKS - planksLeft)

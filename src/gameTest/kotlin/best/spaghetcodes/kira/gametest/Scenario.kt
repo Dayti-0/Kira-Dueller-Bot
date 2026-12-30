@@ -57,10 +57,12 @@ object Scenario {
         ),
         "uhc" to listOf(
             Chapter("Un duel en UHC") { duels(BotMode.UHC) },
-            Chapter("Têtes, pommes et lave") { uhcMeals() },
+            Chapter("Têtes et pommes") { uhcMeals() },
+            Chapter("Lave posée et reprise") { uhcLavaTrick() },
             Chapter("Touche enfoncée par erreur") { strayKeys() },
             Chapter("En feu") { uhcFire() },
             Chapter("Mur de planches et tour") { uhcBlocks() },
+            Chapter("Petit mur et escalier") { uhcBuilds() },
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }

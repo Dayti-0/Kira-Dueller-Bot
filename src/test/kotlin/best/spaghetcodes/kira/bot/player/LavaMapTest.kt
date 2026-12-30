@@ -45,6 +45,16 @@ class LavaMapTest {
     }
 
     @Test
+    fun `goes around a small wall`() {
+        val map = LavaMap { x, z -> if (z == 0 && abs(x) <= 3) Ground.WALL else Ground.FREE }
+        assertTrue(map.isWallOnWay(0.5, -9.5, 0.5, 10.5, 0.0))
+        assertFalse(map.isWallOnWay(6.5, -9.5, 6.5, 10.5, 0.0))
+        val path = map.cross()
+        assertNotNull(path)
+        assertTrue(path!!.none { it.to.z == 0 && abs(it.to.x) <= 3 })
+    }
+
+    @Test
     fun `between two walls, leaps where the two lavas barely touch`() {
         val path = lava(-3 to 0, 3 to 0, halfWidth = 5).cross()
         assertNotNull(path)

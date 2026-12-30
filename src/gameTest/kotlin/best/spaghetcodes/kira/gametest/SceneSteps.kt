@@ -286,22 +286,30 @@ private const val SWORD = 0
 /** Temps passé l'épée en main avant la touche suivante. */
 private const val STRAY_TICKS = 30
 
-/** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger, à l'abri de sa lave, puis reprendre celle-ci. */
+/** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger. */
 suspend fun Steps.uhcMeals() {
-    var full = 0
-    var left = 0
-    val duel = scene(BotMode.UHC, Scene.DRAINED, seconds = 75) {
-        left = it.fullBuckets
-        full = maxOf(full, left)
-        it.heads == 3 && it.consumed >= 4 && it.lavaPoured > 0 && left == full
-    } ?: return
+    val duel = scene(BotMode.UHC, Scene.DRAINED, seconds = 75) { it.heads == 3 && it.consumed >= 4 } ?: return
     val detail = "${duel.heads} têtes et ${duel.consumed} pommes en ${duel.seconds} s"
     explain(
         Report.check("UHC : il mange ses têtes et ses pommes", duel.heads == 3 && duel.consumed >= 4, detail),
-        Report.check("UHC : il verse de la lave pour manger", duel.lavaPoured > 0, "${duel.lavaPoured} fois"),
-        // Frappé sans arrêt, il est parfois repoussé trop loin pour la reprendre : il a une deuxième lave pour cela
-        Report.check("UHC : il ne perd pas plus d'une lave", left >= full - 1, "$left seaux pleins sur $full, ${duel.bucketUses}"),
         Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
+    )
+}
+
+/** Il verse sa lave sous l'adversaire qui mange, et la reprend dans le même geste : laissée au sol, il la lui prendrait. */
+suspend fun Steps.uhcLavaTrick() {
+    var full = 0
+    var left = 0
+    val duel = scene(BotMode.UHC, Scene.EATER, seconds = 60) {
+        left = it.fullBuckets
+        full = maxOf(full, left)
+        it.lavaPoured >= 4 && left == full
+    } ?: return
+    val poured = duel.lavaPoured + duel.waterPoured
+    val average = duel.emptyBucketTicks / 20f / poured.coerceAtLeast(1)
+    explain(
+        Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 3, "${duel.lavaPoured} fois en ${duel.seconds} s"),
+        Report.check("UHC : il la reprend aussitôt", left == full && average <= 1.5, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
     )
 }
 
@@ -362,6 +370,22 @@ suspend fun Steps.uhcTunnel() {
         val speed = it.tunnelWalked * 20 / it.tunnelTicks.coerceAtLeast(1)
         val detail = "%.1f blocs par seconde pendant ${it.tunnelTicks} ticks".format(speed)
         explain(Report.check("UHC : il saute sans arrêt sous un plafond bas", it.tunnelTicks > 0 && speed >= 8, detail))
+    }
+}
+
+/** Un mur se contourne, et l'adversaire monté sur son escalier se frappe d'en bas. */
+suspend fun Steps.uhcBuilds() {
+    scene(BotMode.UHC, Scene.SHIELD, seconds = 40) { it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : il contourne un petit mur sans le casser", it.shieldBroken == 0, "${it.shieldBroken} planches cassées"),
+            Report.check("UHC : il frappe l'adversaire caché derrière", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
+    scene(BotMode.UHC, Scene.STAIRS, seconds = 40) { it.swordHits >= 5 }?.let {
+        explain(
+            Report.check("UHC : il frappe d'en bas l'adversaire monté sur son escalier", it.swordHits >= 5, "${it.swordHits} coups en ${it.seconds} s"),
+            Report.check("UHC : il ne monte pas plus haut que lui", it.aboveTicks == 0, "${it.aboveTicks} ticks")
+        )
     }
 }
 

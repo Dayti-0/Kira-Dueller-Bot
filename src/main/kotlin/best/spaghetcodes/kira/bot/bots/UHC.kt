@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.bot.features.Cover
 import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
+import best.spaghetcodes.kira.bot.features.LowGround
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -27,8 +28,8 @@ import net.minecraft.potion.Potion
  * UHC : épée, canne, arc, trois têtes en or, six pommes en or, lave et eau. La vie ne remonte pas toute seule.
  *
  * Se bat comme en Classic. Le duel se gagne surtout en mangeant bien : une pomme dès le départ, une tête d'un clic en
- * plein combat, et une pomme derrière la lave, que l'adversaire doit contourner. Le bot éteint avec son eau le feu
- * qu'il a sur lui, et reprend toujours ses seaux.
+ * plein combat, et une pomme après un coup de canne. Le bot verse sa lave sous l'adversaire qui mange, éteint avec
+ * son eau le feu qu'il a sur lui, et reprend aussitôt ses seaux.
  */
 class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
@@ -37,11 +38,11 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val breach = Breach()
     private val detour = Detour()
     private val cover = Cover(opponentWatch)
+    private val lowGround = LowGround()
     private val setup = HotbarSetup(NEEDED)
     private val meal = Script()
     private var hasEatenFirst = false
     private var retryAt = 0L
-    private var mealEndedAt = 0L
 
     /** Rien ne rend la vie en attendant : se tenir à l'écart ne sert à rien. */
     override val canWaitForHealth: Boolean
@@ -70,7 +71,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return
-            if (!cover.isHiding && breach.tick(player, opponent)) return
+            if (!cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
         }
         if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
         super.onTick(player, opponent, distance)
@@ -84,7 +85,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             player.isBurning && buckets.hasWater -> begin { buckets.extinguish(player) }
             distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_DISTANCE - 3 } }
             canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
-            canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(player, opponent, distance) }
+            canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             canPourLava(player, opponent, distance) -> begin { buckets.pourLava(player, opponent) }
             else -> return false
@@ -92,9 +93,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         return true
     }
 
-    /** Juste après un repas, la lave est encore devant lui : c'est là qu'elle se reprend le mieux. */
+    /** Un seau que le geste n'a pas pu reprendre tout de suite attend que l'adversaire soit loin, ou repoussé. */
     private fun isTakeBackTime(opponent: EntityPlayer, distance: Float): Boolean =
-        distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT || now() - mealEndedAt < AFTER_MEAL_MS
+        distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT
 
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()
@@ -120,16 +121,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter. */
     private fun isAppleTime(opponent: EntityPlayer, distance: Float, health: Float): Boolean {
         if (!hasEatenFirst && distance >= OPENING_DISTANCE) return true
-        return health <= params.appleHealth && (distance >= params.appleDistance || opponent.hurtTime >= JUST_HIT + 2 ||
-            buckets.hasLava && distance >= MIN_MOAT_DISTANCE || isRodReady && distance >= MIN_ROD_DISTANCE)
+        return health <= params.appleHealth && (distance >= params.appleDistance || opponent.hurtTime >= JUST_HIT + 2)
     }
 
-    private fun eatApple(player: EntityPlayer, opponent: EntityPlayer, distance: Float) = meal.run {
+    private fun eatApple(opponent: EntityPlayer, distance: Float) = meal.run {
         hasEatenFirst = true
-        if (buckets.hasLava && distance in MOAT_DISTANCE) {
-            buckets.pourBetween(player, opponent)
-            waitUntil(MOAT_TIMEOUT_MS) { !buckets.isActive }
-        } else if (isRodReady && distance in ROD_DISTANCE) {
+        if (isRodReady && distance in ROD_DISTANCE) {
             castRod(opponent, distance)
             waitUntil(ROD_TIMEOUT_MS) { !isBusy() }
         }
@@ -138,7 +135,6 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         if (!consume { Inventory.select("apple") }) retryAt = now() + RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
-        mealEndedAt = now()
     }
 
     // --- La lave en attaque
@@ -189,6 +185,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     // --- Déplacements
 
+    override fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean = lowGround.mayClimb(player, opponent, top)
+
     override fun updateJump(player: EntityPlayer, distance: Float) {
         if (distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
     }
@@ -219,9 +217,6 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         /** Ticks rouges restants chez un adversaire tout juste touché : il recule et ne peut pas frapper. */
         const val JUST_HIT = 6
 
-        const val MIN_MOAT_DISTANCE = 3f
-        val MOAT_DISTANCE = 2.5f..8f
-        const val MOAT_TIMEOUT_MS = 1200
         const val MIN_ROD_DISTANCE = 3.5f
         val ROD_DISTANCE = MIN_ROD_DISTANCE..7f
         const val ROD_TIMEOUT_MS = 500
@@ -229,7 +224,6 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val LAVA_DISTANCE = 2f..4.2f
         const val LAVA_PAUSE_MS = 3000L
         const val TAKE_BACK_DISTANCE = 5f
-        const val AFTER_MEAL_MS = 2500L
 
         /** Le temps de s'arrêter en pleine course. */
         const val BRAKING_TICKS = 5

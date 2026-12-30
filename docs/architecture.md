@@ -184,6 +184,10 @@ Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passa
 
 `Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Une case où la lave va s'étaler compte déjà comme de la lave : son niveau dit jusqu'où elle ira. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
 
+## Les blocs de l'adversaire
+
+En UHC, `Detour` fait aussi le tour d'un mur ou d'un escalier, avec la même carte : tout ce qui oblige à sauter y compte comme un mur. `Breach` ne casse un bloc que si aucun tour assez court n'existe, et s'arrête dès que l'adversaire peut frapper. `LowGround` décide si `StepJump` peut monter sur un bloc près de l'adversaire : d'ordinaire non, car l'avantage est à celui qui est dessous. Resté bloqué au pied, le bot finit par monter.
+
 ## L'interface
 
 Le menu ne dépend ni de Minecraft ni d'OpenGL jusqu'au tout dernier moment, ce qui permet de le tester et d'en faire des images sans lancer le jeu.

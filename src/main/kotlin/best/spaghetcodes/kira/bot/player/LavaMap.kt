@@ -41,6 +41,10 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
     fun isLavaOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double): Boolean =
         isOnWay(fromX, fromZ, toX, toZ, margin) { it == Ground.LAVA }
 
+    /** Vrai si un mur barre la ligne droite, ou passe à moins de [margin] blocs d'elle. */
+    fun isWallOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double): Boolean =
+        isOnWay(fromX, fromZ, toX, toZ, margin) { it == Ground.WALL }
+
     private inline fun isOnWay(
         fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double, matches: (Ground) -> Boolean
     ): Boolean {

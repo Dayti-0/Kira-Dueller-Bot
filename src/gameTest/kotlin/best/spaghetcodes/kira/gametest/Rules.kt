@@ -151,6 +151,24 @@ enum class Rules(
     fun setTunnel(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, 1 - HALF_WIDTH until HALF_WIDTH, 2..2, -TUNNEL_HALF_LENGTH..TUNNEL_HALF_LENGTH, Blocks.planks)
 
+    /** Dresse devant l'adversaire un mur de planches de trois blocs de haut et de sept de large, ou l'enlève. */
+    fun setShield(world: WorldServer, isRaised: Boolean) =
+        fill(world, isRaised, -SHIELD_HALF_WIDTH..SHIELD_HALF_WIDTH, 0..2, SHIELD_OFFSET..SHIELD_OFFSET, Blocks.planks)
+
+    /** Planches qui restent du mur de [setShield]. */
+    fun shieldLeft(world: WorldServer): Int = (-SHIELD_HALF_WIDTH..SHIELD_HALF_WIDTH).sumOf { x ->
+        (0..2).count { y -> world.getBlockState(center.add(x, y, SHIELD_OFFSET)).block === Blocks.planks }
+    }
+
+    /** Le haut de l'escalier de [setStairs]. */
+    val stairsTop: Vec3
+        get() = Vec3(center.x + 0.5, center.y + 2.0, center.z + STAIRS_OFFSET + 0.5)
+
+    /** Dresse l'escalier où l'adversaire se tient, puis une marche plus haute derrière lui, ou l'enlève. */
+    fun setStairs(world: WorldServer, isRaised: Boolean) {
+        for (step in 0..2) fill(world, isRaised, -1..1, 0..step, STAIRS_OFFSET + step - 1..STAIRS_OFFSET + step - 1, Blocks.planks)
+    }
+
     /** Le haut de la tour de [setTower]. */
     val towerTop: Vec3
         get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
@@ -195,6 +213,10 @@ enum class Rules(
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9
         const val TUNNEL_HALF_LENGTH = 8
+        private const val SHIELD_HALF_WIDTH = 3
+        private const val SHIELD_OFFSET = 17
+        const val SHIELD_PLANKS = (2 * SHIELD_HALF_WIDTH + 1) * 3
+        private const val STAIRS_OFFSET = 8
         private const val TOWER_HEIGHT = 4
         private const val TOWER_OFFSET = 8
 

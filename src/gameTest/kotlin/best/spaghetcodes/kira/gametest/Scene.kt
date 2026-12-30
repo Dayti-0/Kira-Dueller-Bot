@@ -47,6 +47,15 @@ enum class Scene {
     /** Un mur de planches barre tout le terrain, et l'adversaire attend derrière. */
     PLANKS,
 
+    /** L'adversaire se bat comme d'habitude, mais s'arrête souvent au contact pour manger une pomme en or. */
+    EATER,
+
+    /** L'adversaire attend derrière un petit mur de planches, facile à contourner. */
+    SHIELD,
+
+    /** L'adversaire attend en haut d'un escalier de planches, deux blocs au-dessus du sol. */
+    STAIRS,
+
     /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
     TUNNEL,
 
