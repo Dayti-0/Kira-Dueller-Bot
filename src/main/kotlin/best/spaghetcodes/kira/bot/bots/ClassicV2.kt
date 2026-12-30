@@ -50,6 +50,10 @@ class ClassicV2(match: Match, values: ParamValues) : RodBowFighter(match, values
         return true
     }
 
+    /** Un duel se finit en une quinzaine de secondes : une flèche gardée est une flèche perdue. */
+    override val freeShotDistance: ClosedFloatingPointRange<Float>
+        get() = EARLY_SHOT_DISTANCE
+
     override fun onSearch(player: EntityPlayer) {
         if (isReady(player)) updateJump(player, Float.MAX_VALUE)
     }

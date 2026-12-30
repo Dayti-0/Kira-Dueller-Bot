@@ -40,9 +40,6 @@ class BlitzParams(v: ParamValues) {
             fixed("openVolleyMax", 6)
             fixed("openSpacingMin", 100)
             fixed("openSpacingMax", 200)
-            fixed("reserveTightMs", 0)
-            fixed("earlyReserve", 0)
-            fixed("midReserve", 0)
             fixedRodTimings()
         }
     }
