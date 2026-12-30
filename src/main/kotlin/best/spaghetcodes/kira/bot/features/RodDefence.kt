@@ -10,6 +10,7 @@ import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.Vec3
+import kotlin.math.hypot
 
 /**
  * En dernier recours, tient l'adversaire à distance à coups de canne, le temps de regagner de la vie.
@@ -50,8 +51,7 @@ class RodDefence(
         isHolding = true
         Movement.stopJumping()
         move(player, opponent)
-        val range = if (opponentWatch.isDrawingBow) LONG_CAST else CAST
-        if (!rod.isBusy && distance <= range && canPush(opponent, distance)) rod.cast(opponent, distance)
+        if (!rod.isBusy && distance <= CAST && canPush(player, opponent, distance)) rod.cast(opponent, distance)
         return true
     }
 
@@ -74,8 +74,15 @@ class RodDefence(
     }
 
     /** Un coup de plus ne repousse pas l'adversaire tant qu'il recule du précédent : l'hameçon doit arriver après. */
-    private fun canPush(opponent: EntityPlayer, distance: Float): Boolean =
-        opponent.hurtTime <= distance / HOOK_SPEED + 1
+    private fun canPush(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        opponent.hurtTime <= distance / HOOK_SPEED + 1 && speedAway(player, opponent) <= FLYING_AWAY
+
+    /** Vitesse à laquelle l'adversaire s'éloigne du bot, en blocs par tick. */
+    private fun speedAway(player: EntityPlayer, opponent: EntityPlayer): Double {
+        val x = opponent.posX - player.posX
+        val z = opponent.posZ - player.posZ
+        return ((opponent.posX - opponent.lastTickPosX) * x + (opponent.posZ - opponent.lastTickPosZ) * z) / hypot(x, z).coerceAtLeast(0.1)
+    }
 
     private fun move(player: EntityPlayer, opponent: EntityPlayer) {
         val now = Clock.now()
@@ -106,10 +113,10 @@ class RodDefence(
         const val BOW_MS = 10_000L
 
         /** Plus loin, un hameçon manque souvent sa cible. */
-        const val CAST = 9f
+        const val CAST = 11f
 
-        /** Celui qui bande son arc ne bouge presque plus, et l'hameçon dévie son tir. */
-        const val LONG_CAST = 11f
+        /** Plus vite, il est projeté en arrière : l'hameçon ne le rattraperait pas. */
+        const val FLYING_AWAY = 0.05
 
         /** En blocs par tick. Plus que la vraie vitesse : un lancer un peu tôt vaut mieux qu'un adversaire déjà au contact. */
         const val HOOK_SPEED = 2f
