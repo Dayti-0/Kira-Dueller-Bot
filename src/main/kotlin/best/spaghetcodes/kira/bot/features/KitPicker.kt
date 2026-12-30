@@ -21,7 +21,7 @@ import net.minecraft.item.ItemStack
  * Prend un kit de Blitz dans la salle d'attente, comme un joueur : il s'arrête, clique avec l'objet qui ouvre le menu des
  * kits, puis clique sur le kit.
  *
- * Rien ne dit d'avance où est le kit dans le menu : le bot le cherche par son nom. S'il ne trouve pas l'objet ou le kit, il
+ * Le menu a deux pages de 21 kits, mais leur place peut changer : le bot cherche le kit par son nom. S'il ne trouve pas l'objet ou le kit, il
  * écrit dans le journal ce qu'il a vu, et joue avec le kit que le serveur lui donne.
  *
  * @param onDone appelé quand le menu est refermé, pour se remettre à marcher
@@ -109,6 +109,12 @@ class KitPicker(private val onDone: () -> Unit) {
             waitUntil(FILL_TIMEOUT_MS) { offers().isNotEmpty() }
             pause(300..600)
             val offers = offers()
+            // Déjà choisi avant : le menu le dit, et cliquer dessus ne changerait rien
+            val current = offers.values.map { it.displayName }.firstOrNull { SELECTED.containsMatchIn(BlitzKit.simplify(it)) }?.let(BlitzKit::inText)
+            if (current == kits.first()) {
+                picked = current
+                return KiraLog.info("Kit déjà choisi : ${current.displayName}")
+            }
             val next = offers.entries.firstOrNull { (_, stack) -> NEXT_PAGE.containsMatchIn(BlitzKit.simplify(stack.displayName)) }?.key
             // Le premier choix est peut-être sur une autre page
             for (kit in if (next == null) kits else kits.take(1)) {
@@ -157,7 +163,10 @@ class KitPicker(private val onDone: () -> Unit) {
     companion object {
         private val SELECTOR = Regex("\\bkits?\\b")
         private val EDITOR = Regex("\\b(edit|editor|layout|editeur|disposition|modifier)\\b")
-        private val NEXT_PAGE = Regex("\\b(next|suivante?)\\b")
+        private val NEXT_PAGE = Regex("\\b(next|prochaine?|suivante?)\\b")
+
+        /** « Sélectionné actuellement - Pêcheur », et « Pêcheur - SELECTIONNE » sur le kit lui-même. */
+        private val SELECTED = Regex("\\b(selected|selectionnee?)\\b")
         private val LOCKED = Regex("\\b(locked|unlock|verrouille|debloquer|pas debloque)\\b")
         private val COLOR = Regex("§.")
 

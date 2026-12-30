@@ -186,9 +186,10 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
 
         val results = kitResults[kit.displayName]
         val isRecommended = kit in BlitzKit.RECOMMENDED
-        canvas.text(kit.displayName, box.x + 10f, box.centerY, Theme.BODY, Theme.TEXT, maxWidth = box.width - 18f)
+        val name = tr("kira.kit.${kit.key}")
+        canvas.text(name, box.x + 10f, box.centerY, Theme.BODY, Theme.TEXT, maxWidth = box.width - 18f)
         // À côté d'un nom long, le résultat ne se lit qu'en passant la souris
-        val room = box.width - 24f - canvas.textWidth(kit.displayName, Theme.BODY)
+        val room = box.width - 24f - canvas.textWidth(name, Theme.BODY)
         if (results != null) {
             val rate = Format.percent(results.winRate)
             if (canvas.textWidth(rate, Theme.SMALL) <= room) canvas.text(rate, box.right - 9f, box.centerY, Theme.SMALL, Theme.TEXT_SOFT, Align.RIGHT)
@@ -240,7 +241,7 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         const val MODES_PER_ROW = 4
         const val MODE_HEIGHT = 56f
         const val RECENT_GAMES = 5
-        const val KIT_MIN_WIDTH = 134f
+        const val KIT_MIN_WIDTH = 150f
         const val KIT_HEIGHT = 30f
         const val KIT_GAP = 6f
     }
@@ -264,7 +265,8 @@ object GameRow {
         canvas.text(game.mode, modeX, y, Theme.LABEL, Theme.TEXT, maxWidth = 92f)
         val opponentX = modeX + 104f
         val opponent = game.opponent?.let { tr("kira.stats.against", it) } ?: ""
-        val detail = listOf(game.kit.orEmpty(), opponent, if (game.byBot) "" else tr("kira.stats.byPlayer")).filter { it.isNotEmpty() }.joinToString(" · ")
+        val kit = game.kit?.let { name -> BlitzKit.byName(name)?.let { tr("kira.kit.${it.key}") } ?: name }.orEmpty()
+        val detail = listOf(kit, opponent, if (game.byBot) "" else tr("kira.stats.byPlayer")).filter { it.isNotEmpty() }.joinToString(" · ")
         canvas.text(detail, opponentX, y, Theme.BODY, Theme.TEXT_SOFT, maxWidth = right - 148f - opponentX)
         if (!isLast) canvas.rect(Box(box.x + 16f, box.bottom - 0.5f, box.width - 32f, 1f), Theme.LINE)
     }

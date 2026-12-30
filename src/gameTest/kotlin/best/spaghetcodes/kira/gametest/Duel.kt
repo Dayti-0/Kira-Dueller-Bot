@@ -379,7 +379,7 @@ class Duel(
         lastPlace = rules.start
         stopPlace = rules.start
         rules.equip(player)
-        kitMenu.chosen?.equip(player)
+        if (rules == Rules.BLITZ) KitMenu.equip(player)
         prepare()
         rival.target = player
         say(LINE)
@@ -791,7 +791,7 @@ class Duel(
         /** Deux piles, dans le kit du mode UHC. */
         const val PLANKS = 128
         const val PAPER_SLOT = 7
-        const val KIT_SLOT = 4
+        const val KIT_SLOT = 0
 
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
         const val FULL_TURN = 330f

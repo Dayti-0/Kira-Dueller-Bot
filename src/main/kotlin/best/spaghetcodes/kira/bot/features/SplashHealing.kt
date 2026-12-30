@@ -14,9 +14,11 @@ import best.spaghetcodes.kira.utils.Extensions.yaw
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.potion.Potion
+import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
@@ -26,8 +28,10 @@ import kotlin.math.sin
  * reçoit en entier, et loin de l'adversaire, qu'elle aiderait aussi.
  *
  * @param effects ce que doit faire la potion
+ * @param isHasty jette dès que le regard est à peu près posé, sans saut ni détour : la potion rend un peu moins, mais le bot
+ * tourne moins longtemps le dos. Avec les trois ou quatre petites potions d'un kit de Blitz, c'est ce qui compte le plus
  */
-class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal)) {
+class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false) {
 
     private val gesture = Script()
     private var thrownAt = 0L
@@ -67,7 +71,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal)) {
             seenTick = -1
             waitUntil(MAX_TURN_MS) { isReady(player, opponent, direction) && Clock.now() - thrownAt >= CLICK_GAP_MS }
             // Tourner encore l'éloignerait de sa potion
-            Aim.heldYaw = player.prevRotationYaw
+            if (!isHasty) Aim.heldYaw = player.prevRotationYaw
             // Le jeu impose un délai entre deux clics droits : tenir le bouton jusqu'à ce que la potion parte
             val before = count()
             Mouse.rightClick(MAX_CLICK_MS)
@@ -94,11 +98,15 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal)) {
 
     /** Vise le meilleur lancer. Vrai quand celui que donnerait le regard actuel le vaut presque. */
     private fun aim(player: EntityPlayer, opponent: EntityPlayer, direction: Vec3): Boolean {
-        val (way, best) = TURNS.map { direction.rotateLeft(it) }.filter { WorldUtils.hasRoom(player, it, STEPS) }.ifEmpty { listOf(direction) }
-            .map { it to SplashThrow.best(run(player, it)) }
+        val (way, best) = (if (isHasty) listOf(0.0) else TURNS).map { direction.rotateLeft(it) }.filter { WorldUtils.hasRoom(player, it, STEPS) }.ifEmpty { listOf(direction) }
+            .map { it to SplashThrow.best(run(player, it), mayJump = !isHasty) }
             .maxByOrNull { (_, thrown) -> thrown.worth }!!
         Aim.heldYaw = way.yaw
         Aim.heldPitch = best.pitch
+        if (isHasty) {
+            next = best
+            return hypot(MathHelper.wrapAngleTo180_float(way.yaw - player.rotationYaw), best.pitch - player.rotationPitch) <= HASTY_TOLERANCE
+        }
         // Le serveur jettera avec le dernier regard qu'il a reçu : celui d'avant le demi-tick en cours
         val turned = Math.toRadians(player.prevRotationYaw.toDouble())
         val look = Vec3(-sin(turned), 0.0, cos(turned))
@@ -149,6 +157,9 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal)) {
         /** Part de potion que le bot accepte de perdre pour la jeter plus tôt. */
         const val MISSED_SHARE = 0.1
         const val JUMP_MS = 60
+
+        /** Écart accepté avec le bon regard, en degrés, quand il faut faire vite. */
+        const val HASTY_TOLERANCE = 14f
 
         /** Le jeu refuse deux clics droits à moins de quatre ticks d'écart. */
         const val CLICK_GAP_MS = 225L

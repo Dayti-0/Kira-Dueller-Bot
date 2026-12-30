@@ -78,7 +78,7 @@ class PreviewTest {
             settings.hitBlock = true
             settings.enableModeRotation = true
             settings.rotation = listOf(BotMode.CLASSIC, BotMode.OP, BotMode.BLITZ)
-            settings.playedKits = listOf(BlitzKit.ARCHER, BlitzKit.ROGUE, BlitzKit.PALADIN)
+            settings.playedKits = listOf(BlitzKit.WARLOCK, BlitzKit.ROGUE, BlitzKit.KNIGHT)
             train(BotMode.CLASSIC, 420)
             shootArrows(128)
         }
@@ -89,7 +89,7 @@ class PreviewTest {
             save(page.id, menu.canvas.list)
         }
         menu.open("home")
-        menu.find(BlitzKit.CREEPERTAMER.displayName)
+        menu.find("Dompteur de creepers")
         save("home-kits", menu.canvas.list)
     }
 
