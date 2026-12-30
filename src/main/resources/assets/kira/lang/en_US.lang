@@ -262,7 +262,7 @@ kira.setting.cinematicCamera.info=Films the bot while it plays, without the cros
 kira.setting.cameraDistance=Camera distance
 kira.setting.cameraDistance.info=It moves back on its own when the opponent gets further away.
 
-kira.section.menu=Menu and chat
+kira.section.menu=Menu
 kira.setting.interfaceScale=Menu size
 kira.setting.interfaceScale.info=The normal size already adapts to the screen.
 kira.setting.interfaceScale.small=Small
@@ -270,8 +270,6 @@ kira.setting.interfaceScale.normal=Normal
 kira.setting.interfaceScale.large=Large
 kira.setting.interfaceAnimations=Animations
 kira.setting.interfaceAnimations.info=Smooth transitions in the menu.
-kira.setting.disableChatMessages=Hide the messages of the mod
-kira.setting.disableChatMessages.info=No longer writes the results and the mode changes in the chat.
 
 kira.section.tracking=Tracking
 kira.setting.trackOwnGames=Count my games
@@ -316,24 +314,17 @@ kira.unit.minutes_or_never=%s min
 kira.unit.seconds=%s s
 kira.unit.milliseconds=%s s
 
-# Chat messages
-kira.msg.started=Bot running, %s mode.
-kira.msg.stopped=Bot stopped.
-kira.msg.backToLobby=Back to the lobby.
-kira.msg.leftServer=You left the server: the bot has stopped.
-kira.msg.banned=This account is banned from this server: the bot has stopped.
-kira.msg.reconnectFailed=Could not reconnect: the bot has stopped.
-kira.msg.strategyError=Too many errors during the fight: the bot has stopped. Details are in /kira, Diagnostics page.
+# Why the bot stopped by itself, under "Stopped" in the in-game display and on the home page of the menu
+kira.stop.games=Number of games reached
+kira.stop.minutes=Playing time reached
+kira.stop.losses=15 losses in a row
+kira.stop.leftServer=You left the server
+kira.stop.banned=Banned from this server
+kira.stop.reconnectFailed=Could not reconnect
+kira.stop.strategyError=Errors, see Diagnostics
+
+# Replies in the chat
 kira.msg.screenError=The menu could not be displayed. /kira report copies what is needed to report the problem.
-kira.msg.won=Victory! Session: %s won, %s lost, ratio %s.
-kira.msg.lost=Defeat. Session: %s won, %s lost, ratio %s.
-kira.msg.rotation.games=Next mode: %s.
-kira.msg.rotation.best=Next mode: %s, where Kira is most likely to win.
-kira.msg.rotation.retry=Next mode: %s, to see if Kira wins more there now.
-kira.msg.rotation.noOpponent=No opponent for two minutes, switching to %s.
-kira.msg.autoStop.games=Number of games reached: the bot is stopping.
-kira.msg.autoStop.minutes=Playing time reached: the bot is stopping.
-kira.msg.autoStop.losses=15 losses in a row: the bot is stopping.
 kira.msg.mode=Mode chosen: %s.
 kira.msg.modes=Possible modes: %s.
 kira.msg.stats.session=Session: %s wins, %s losses.

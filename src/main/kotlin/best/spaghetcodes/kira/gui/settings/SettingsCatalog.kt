@@ -142,8 +142,7 @@ object SettingsCatalog {
                 "interfaceScale", listOf("small", "normal", "large"),
                 { it.interfaceScale.coerceIn(-1, 1) + 1 }, { s, i -> s.interfaceScale = i - 1 }
             ),
-            Switch(Settings::interfaceAnimations),
-            Switch(Settings::disableChatMessages)
+            Switch(Settings::interfaceAnimations)
         ),
         SettingsSection(
             "tracking", Icon.PULSE,

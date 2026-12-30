@@ -34,7 +34,6 @@ import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.Chat
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.EntityUtils
-import best.spaghetcodes.kira.utils.Format
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.Tasks
 import best.spaghetcodes.kira.utils.tr
@@ -107,7 +106,7 @@ object Bot {
     private val autoStop = AutoStop(Clock::now)
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
     private val lobbyReturn = LobbyReturn(Tasks.client, Clock::now) {
-        Chat.info("kira.msg.backToLobby")
+        KiraLog.info("Retour au lobby")
         Chat.send("/hub")
     }
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
@@ -122,6 +121,10 @@ object Bot {
     private var pastRunningMs = 0L
 
     var isRunning = false
+        private set
+
+    /** Pourquoi le bot s'est arrêté tout seul : la clé d'un texte. Null s'il est en marche, ou arrêté par le joueur. */
+    var stopReason: String? = null
         private set
 
     /** Le duel en cours, que ce soit le bot ou le joueur qui le joue. */
@@ -152,13 +155,13 @@ object Bot {
     fun start() {
         if (isRunning) return
         isRunning = true
+        stopReason = null
         runningSince = Clock.now()
         Keys.enabled = true
         lobbyReturn.cancel()
         autoStop.onBotStarted()
         rotation.reset()
         KiraLog.info("Bot activé, mode ${settings.mode.displayName}")
-        Chat.info("kira.msg.started", settings.mode.displayName, always = true)
 
         when (phase) {
             Phase.PLAYING -> beginFight()
@@ -167,12 +170,13 @@ object Bot {
         }
     }
 
-    /** [reason] est la clé d'un texte affiché au joueur quand ce n'est pas lui qui a arrêté le bot. */
+    /** [reason] devient [stopReason] : à donner quand ce n'est pas le joueur qui arrête le bot. */
     fun stop(reason: String? = null) {
         if (!isRunning) return
         // Une partie dont le vainqueur est connu compte, même si le joueur n'attend pas le récapitulatif
         if (match?.won != null) closeMatch(null)
         isRunning = false
+        stopReason = reason
         pastRunningMs += Clock.now() - runningSince
         fight?.let { ending ->
             guarded(ending) { ending.strategy.onEnd(null) }
@@ -186,9 +190,9 @@ object Bot {
         Controls.stopAll()
         Keys.enabled = false
         KiraLog.info("Bot arrêté" + if (reason == null) "" else " : ${tr(reason)}")
-        Chat.info("kira.msg.stopped", always = true)
-        if (reason != null) return Chat.warn(reason, always = true)
-        if (settings.lobbyOnStop && !flow.isFighting) lobbyReturn.start(isInRoom = phase != Phase.LOBBY, isRoomAsked = queue.isRoomAsked)
+        if (reason == null && settings.lobbyOnStop && !flow.isFighting) {
+            lobbyReturn.start(isInRoom = phase != Phase.LOBBY, isRoomAsked = queue.isRoomAsked)
+        }
     }
 
     /** Le joueur choisit un mode. Un combat en cours se termine avec l'ancien. */
@@ -271,7 +275,7 @@ object Bot {
 
     private fun onConnected(isLocal: Boolean) {
         reconnector.onConnected(isLocal)
-        if (isRunning) if (isLocal) stop("kira.msg.leftServer") else queue.retryLater()
+        if (isRunning) if (isLocal) stop("kira.stop.leftServer") else queue.retryLater()
     }
 
     private fun onDisconnected() {
@@ -340,7 +344,7 @@ object Bot {
             action()
         } catch (e: Exception) {
             KiraLog.error("Erreur dans la stratégie ${fight.match.mode.displayName}", e)
-            if (++fight.errors == MAX_STRATEGY_ERRORS) Tasks.client.post { stop("kira.msg.strategyError") }
+            if (++fight.errors == MAX_STRATEGY_ERRORS) Tasks.client.post { stop("kira.stop.strategyError") }
         }
     }
 
@@ -424,12 +428,6 @@ object Bot {
         val mode = if (byBot) match.mode.displayName else flow.summaryTitle?.let(::modeInTitle) ?: "Duel"
         val duration = durationMs ?: (Clock.now() - match.startedAt)
         Stats.record(GameRecord(System.currentTimeMillis(), mode, won, duration, match.opponentName, byBot))
-        if (!byBot) return
-        val session = Stats.session()
-        Chat.info(
-            if (won) "kira.msg.won" else "kira.msg.lost",
-            session.wins, session.losses, Format.ratio(session.ratio)
-        )
     }
 
     /** « Classic Duel » donne « Classic ». */
@@ -480,25 +478,24 @@ object Bot {
 
     private fun changeMode(switch: ModeRotation.Switch, delayMs: Int) {
         Kira.changeMode(switch.mode)
-        val message = when (switch.reason) {
-            ModeRotation.Reason.GAMES_PLAYED -> "kira.msg.rotation.games"
-            ModeRotation.Reason.BEST_CHANCES -> "kira.msg.rotation.best"
-            ModeRotation.Reason.RETRY -> "kira.msg.rotation.retry"
-            ModeRotation.Reason.NO_OPPONENT -> "kira.msg.rotation.noOpponent"
+        val reason = when (switch.reason) {
+            ModeRotation.Reason.GAMES_PLAYED -> "à son tour"
+            ModeRotation.Reason.BEST_CHANCES -> "où Kira a le plus de chances de gagner"
+            ModeRotation.Reason.RETRY -> "pour voir si Kira y gagne plus maintenant"
+            ModeRotation.Reason.NO_OPPONENT -> "faute d'adversaire depuis deux minutes"
         }
-        KiraLog.info(tr(message, switch.mode.displayName))
-        Chat.info(message, switch.mode.displayName)
+        KiraLog.info("Mode suivant : ${switch.mode.displayName}, $reason")
         queue.requestNewMode(delayMs)
     }
 
     /** Retourne au lobby, puis quitte le serveur et arrête le bot. */
     private fun leaveAndStop(reason: AutoStop.Reason) {
-        val message = when (reason) {
-            AutoStop.Reason.GAMES -> "kira.msg.autoStop.games"
-            AutoStop.Reason.MINUTES -> "kira.msg.autoStop.minutes"
-            AutoStop.Reason.LOSING_STREAK -> "kira.msg.autoStop.losses"
+        val key = when (reason) {
+            AutoStop.Reason.GAMES -> "kira.stop.games"
+            AutoStop.Reason.MINUTES -> "kira.stop.minutes"
+            AutoStop.Reason.LOSING_STREAK -> "kira.stop.losses"
         }
-        stop(message)
+        stop(key)
         val afterMessage = if (settings.sendAutoGG) settings.ggDelay else 0
         Tasks.client.after(afterMessage + RandomUtils.randomIntInRange(900, 1700)) { Chat.send("/l duels") }
         Tasks.client.after(afterMessage + RandomUtils.randomIntInRange(4000, 6000)) { if (!isRunning) Reconnector.quit() }

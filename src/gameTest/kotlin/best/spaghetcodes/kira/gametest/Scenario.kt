@@ -142,6 +142,8 @@ object Scenario {
         }
         val learned = BotMode.values().sumOf { Learning.of(it).games }
         Report.check("L'apprentissage a retenu toutes les parties", learned == games, "$learned sur $games")
+        val unasked = newLinesFromKira()
+        Report.check("Kira n'a rien écrit de lui-même dans le chat", unasked.isEmpty(), unasked.firstOrNull())
         Report.note("Dessin du menu : ${Camera.menuTimer}")
         Report.note("Dessin de l'affichage en jeu : ${Camera.hudTimer}")
         noErrors("de tout l'essai")

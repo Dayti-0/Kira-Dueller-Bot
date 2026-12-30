@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.gui
 
 import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.core.KeyBindings
 import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.mc
@@ -85,7 +86,7 @@ private abstract class KiraScreen : GuiScreen() {
         } catch (e: Exception) {
             // Mieux vaut perdre le menu que la partie en cours
             KiraLog.error("Erreur d'affichage, écran fermé", e)
-            Chat.warn("kira.msg.screenError", always = true)
+            Chat.warn("kira.msg.screenError")
             mc.displayGuiScreen(null)
             return
         }
@@ -154,7 +155,7 @@ private class HudEditorScreen(private val parent: GuiScreen?) : KiraScreen() {
 
     override fun drawUi() {
         Hud.draw()
-        editor.draw(mc.displayWidth, mc.displayHeight)
+        editor.draw(mc.displayWidth, mc.displayHeight, hasReason = Bot.stopReason != null)
     }
 
     override fun onKey(key: KeyPress) {

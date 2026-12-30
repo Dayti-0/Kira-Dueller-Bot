@@ -36,9 +36,9 @@ object KiraCommand : CommandBase() {
             "hud" -> Screens.openHudEditor()
             "rapport", "report" -> {
                 GuiScreen.setClipboardString(Diagnostics.report())
-                Chat.info("kira.msg.reportCopied", always = true)
+                Chat.reply("kira.msg.reportCopied")
             }
-            else -> (1..HELP_LINES).forEach { Chat.info("kira.msg.help.$it", always = true) }
+            else -> (1..HELP_LINES).forEach { Chat.reply("kira.msg.help.$it") }
         }
     }
 
@@ -54,18 +54,18 @@ object KiraCommand : CommandBase() {
     private fun chooseMode(name: String?) {
         val mode = name?.let(BotMode::byName)
         if (mode == null) {
-            Chat.warn("kira.msg.modes", BotMode.values().joinToString(", ") { it.displayName }, always = true)
+            Chat.warn("kira.msg.modes", BotMode.values().joinToString(", ") { it.displayName })
             return
         }
         Bot.chooseMode(mode)
-        Chat.info("kira.msg.mode", mode.displayName, always = true)
+        Chat.reply("kira.msg.mode", mode.displayName)
     }
 
     private fun showStats() {
         val session = Stats.session()
         val total = Stats.total()
-        Chat.info("kira.msg.stats.session", session.wins, session.losses, always = true)
-        Chat.info("kira.msg.stats.total", total.wins, total.losses, always = true)
+        Chat.reply("kira.msg.stats.session", session.wins, session.losses)
+        Chat.reply("kira.msg.stats.total", total.wins, total.losses)
     }
 
     private const val HELP_LINES = 6
