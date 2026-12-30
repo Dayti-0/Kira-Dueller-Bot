@@ -127,19 +127,22 @@ suspend fun Steps.exchanges() {
     val standing = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
     settings.recoilJump = true
+    // Sans rendre les coups : sinon, il en reçoit parfois trop peu pour juger ses sauts
+    settings.kiraHit = false
     val jumping = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { jumping.isOver(it) }
+    settings.kiraHit = true
     settings.boxingStepBack = true
     val steppingBack = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
 
-    for ((label, seen) in listOf("sans rien" to standing, "avec le saut" to jumping, "avec le saut et le recul" to steppingBack)) {
+    for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
         Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
     }
     Report.check("Sans l'option, il ne saute pas en recevant un coup", standing.jumps == 0, "${standing.jumps} sur ${standing.blows}")
     val jumped = "${jumping.jumps} sur ${jumping.blows}"
     Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
-    Report.check("Sans l'option, il ne recule pas après son coup", jumping.stepsBack == 0, "${jumping.stepsBack} sur ${jumping.given}")
+    Report.check("Sans l'option, il ne recule pas après son coup", standing.stepsBack == 0, "${standing.stepsBack} sur ${standing.given}")
     val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
     Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
 }
