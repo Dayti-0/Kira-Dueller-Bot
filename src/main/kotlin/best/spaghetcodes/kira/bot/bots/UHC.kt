@@ -41,6 +41,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override val canWaitForHealth: Boolean
         get() = false
 
+    /** Les flèches sont comptées : aucune ne part dans un mur. */
+    override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+
     override fun onStart() {
         super.onStart()
         startFight()
@@ -61,7 +64,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return breach.stop()
-            if (breach.tick(player, opponent, distance)) return
+            if (breach.tick(player, opponent)) return
         }
         if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
         super.onTick(player, opponent, distance)

@@ -12,12 +12,14 @@ import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.WorldUtils
+import net.minecraft.block.Block
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.util.BlockPos
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import kotlin.math.atan2
-import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
@@ -70,14 +72,14 @@ class Buckets {
         lavaAt = Clock.now()
         if (holdAim(MAX_AIM_MS) { spot() } && isInReach(player, spot())) {
             val target = spot()
-            if (click(slot)) remember(slot, target, LAVA_STAY_MS)
+            if (click(slot)) remember(LAVAS, target, LAVA_STAY_MS)
         }
         release()
     }
 
     // --- Reprendre ce qui est versé
 
-    private class Poured(val slot: Int, val source: Vec3, val takeBackAt: Long, val expiresAt: Long)
+    private class Poured(val liquid: Set<Block>, val near: BlockPos, val takeBackAt: Long, val expiresAt: Long)
 
     private var poured: Poured? = null
 
@@ -85,24 +87,39 @@ class Buckets {
     val isPoured: Boolean
         get() = poured != null
 
-    private fun remember(slot: Int, point: Vec3, stayMs: Int) {
-        val source = Vec3(floor(point.xCoord) + 0.5, floor(point.yCoord + 0.01) + SURFACE, floor(point.zCoord) + 0.5)
-        poured = Poured(slot, source, Clock.now() + stayMs, Clock.now() + FORGET_MS)
+    private fun remember(liquid: Set<Block>, point: Vec3, stayMs: Int) {
+        poured = Poured(liquid, BlockPos(point.xCoord, point.yCoord + 0.01, point.zCoord), Clock.now() + stayMs, Clock.now() + FORGET_MS)
     }
 
     /** Vrai s'il est temps de reprendre le liquide, et qu'il est à portée. */
     fun canTakeBack(player: EntityPlayer): Boolean {
         val poured = poured ?: return false
         if (Clock.now() > poured.expiresAt) this.poured = null
-        return Clock.now() >= poured.takeBackAt && isInReach(player, poured.source)
+        return Clock.now() >= poured.takeBackAt && source(poured)?.let { isInReach(player, it) } == true
     }
 
     fun takeBack(player: EntityPlayer) = gesture.run {
-        val poured = poured ?: return@run
-        takeInHand(poured.slot)
-        if (holdAim(MAX_AIM_MS) { poured.source } && isInReach(player, poured.source) && click(poured.slot)) this@Buckets.poured = null
+        poured?.let { scoop(player, it) }
         release()
     }
+
+    private suspend fun ScriptScope.scoop(player: EntityPlayer, liquid: Poured) {
+        val slot = Inventory.find { it.item === Items.bucket }
+        if (slot < 0) return
+        takeInHand(slot)
+        val isAimed = holdAim(MAX_AIM_MS) { source(liquid) ?: player.positionVector }
+        if (isAimed && source(liquid) != null && click(slot)) poured = null
+    }
+
+    /**
+     * Là où le liquide est vraiment : le joueur a pu glisser d'un bloc entre le regard et le clic. Seule la case de
+     * la source remplit un seau, pas l'eau qui en coule.
+     */
+    private fun source(poured: Poured): Vec3? =
+        BlockPos.getAllInBox(poured.near.add(-SPREAD, -1, -SPREAD), poured.near.add(SPREAD, 1, SPREAD))
+            .filter { block -> mc.theWorld.getBlockState(block).let { it.block in poured.liquid && it.block.getMetaFromState(it) == 0 } }
+            .minByOrNull { it.distanceSq(poured.near) }
+            ?.let { Vec3(it.x + 0.5, it.y + SURFACE, it.z + 0.5) }
 
     /** Là où seront les pieds de l'adversaire quand le serveur recevra le clic. */
     private fun spotUnder(opponent: EntityPlayer): Vec3 {
@@ -123,9 +140,9 @@ class Buckets {
         lookDown(88..90)
         yield(SERVER_TICK_MS)
         if (click(slot)) {
-            remember(slot, player.positionVector, 0)
+            remember(WATERS, player.positionVector, 0)
             waitUntil(MAX_SOAK_MS) { !player.isBurning }
-            poured?.let { if (isInReach(player, it.source)) { holdAim(MAX_AIM_MS) { it.source }; if (click(slot)) poured = null } }
+            if (canTakeBack(player)) poured?.let { scoop(player, it) }
         }
         release()
     }
@@ -187,6 +204,12 @@ class Buckets {
     private companion object {
         const val LAVA = "bucketLava"
         const val WATER = "bucketWater"
+
+        val LAVAS by lazy { setOf<Block>(Blocks.lava, Blocks.flowing_lava) }
+        val WATERS by lazy { setOf<Block>(Blocks.water, Blocks.flowing_water) }
+
+        /** Écart possible, en blocs, entre la case visée et celle où le liquide est tombé. */
+        const val SPREAD = 2
 
         /** Portée d'un seau, avec une petite marge : cinq blocs depuis les yeux. */
         const val REACH = 4.7

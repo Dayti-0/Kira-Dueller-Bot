@@ -31,14 +31,14 @@ class Breach {
         get() = block != null
 
     /** À appeler à chaque passage. Vrai si la stratégie ne doit rien faire d'autre. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+    fun tick(player: EntityPlayer, opponent: EntityPlayer): Boolean {
         val now = Clock.now()
         val current = block
         if (current != null) {
             if (now - startedAt > MAX_DIG_MS) pausedUntil = now + PAUSE_MS
             if (now < pausedUntil || !isSolid(current) || !isInReach(player, current)) stop() else return dig(player, current)
         }
-        val obstacle = if (distance <= NEAR && now >= pausedUntil) obstacle(player, opponent) else null
+        val obstacle = if (now >= pausedUntil) obstacle(player, opponent) else null
         // Tant que le mur tombe bloc après bloc, inutile d'attendre d'être de nouveau arrêté
         val isStuck = player.isCollidedHorizontally || now - startedAt < MAX_DIG_MS
         if (obstacle == null || !isStuck) stuckSince = 0L else if (stuckSince == 0L) stuckSince = now
@@ -71,12 +71,22 @@ class Breach {
         return true
     }
 
-    /** Le premier bloc entre les yeux du bot et l'adversaire, s'il est à portée de main. */
+    /** Le premier bloc qui cache l'adversaire ou qui barre le passage, s'il est à portée de main. */
     private fun obstacle(player: EntityPlayer, opponent: EntityPlayer): BlockPos? {
         val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
         val chest = Vec3(opponent.posX, opponent.posY + 1.2, opponent.posZ)
-        val hit = mc.theWorld.rayTraceBlocks(eyes, chest, false, true, false) ?: return null
-        return hit.blockPos.takeIf { isInReach(player, it) }
+        val block = mc.theWorld.rayTraceBlocks(eyes, chest, false, true, false)?.blockPos ?: lowBlock(player, opponent)
+        return block?.takeIf { isInReach(player, it) }
+    }
+
+    /** Une fois le trou fait à hauteur des yeux, il reste le bloc du bas : à casser aussi, si l'on ne peut pas sauter dessus. */
+    private fun lowBlock(player: EntityPlayer, opponent: EntityPlayer): BlockPos? {
+        val dx = opponent.posX - player.posX
+        val dz = opponent.posZ - player.posZ
+        val step = LOW_REACH / hypot(dx, dz).coerceAtLeast(LOW_REACH)
+        val knees = Vec3(player.posX, player.posY + 0.5, player.posZ)
+        val ahead = Vec3(knees.xCoord + dx * step, knees.yCoord, knees.zCoord + dz * step)
+        return mc.theWorld.rayTraceBlocks(knees, ahead, false, true, false)?.blockPos?.takeIf { isSolid(it.add(0, 2, 0)) }
     }
 
     private fun isSolid(block: BlockPos): Boolean = !mc.theWorld.isAirBlock(block)
@@ -85,8 +95,8 @@ class Breach {
         player.getDistance(block.x + 0.5, block.y + 0.5 - player.eyeHeight, block.z + 0.5) <= REACH
 
     private companion object {
-        const val NEAR = 12f
         const val REACH = 3.5
+        const val LOW_REACH = 1.5
 
         /** Le temps de voir qu'il ne s'agit pas d'un simple frôlement. */
         const val PATIENCE_MS = 250L

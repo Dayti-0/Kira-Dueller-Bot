@@ -76,6 +76,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected open val canWaitForHealth: Boolean
         get() = true
 
+    /** Faux si tirer ne servirait à rien, par exemple dans un mur. */
+    protected open fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
+
     protected val isRodReady: Boolean
         get() = rod.isReady && Inventory.has("rod")
 
@@ -120,7 +123,8 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
-        if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
+        val canShoot = canShoot(player, opponent)
+        if (canShoot && chase.isKeptAway && tryBow(player, distance, turnsAway)) return
         if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return
 
         updateJump(player, distance)
@@ -131,7 +135,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
         // La canne repousserait un peu plus celui qui refuse déjà le contact
         if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, isBowThreat)) return
-        if (tryBow(player, distance, turnsAway)) return
+        if (canShoot && tryBow(player, distance, turnsAway)) return
         if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, distance, turnsAway)
     }
 
