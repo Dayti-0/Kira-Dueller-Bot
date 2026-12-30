@@ -11,6 +11,9 @@ import kotlin.math.hypot
 
 private const val WATCHED_SECONDS = 25
 
+/** Ses virages sont tirés au hasard : sur 3 000 attentes simulées, le plus long atteint 1 420°. L'ancien cercle en Sumo : 2 490°. */
+private const val MAX_SPIN = 1800f
+
 /** Le joueur, à un tick de son attente. */
 private class Moment(
     val x: Double, val y: Double, val z: Double, val yaw: Float, val pitch: Float,
@@ -50,12 +53,21 @@ private suspend fun Steps.waitIn(mode: BotMode): List<Moment>? {
     val fastest = turns.maxOf { abs(it) }
     val jolt = turns.zipWithNext { before, after -> abs(after - before) }.maxOf { it }
     Report.check("$name : son regard tourne sans à-coup", fastest < 8 && jolt < 1.5, "%.1f° par tick au plus, changement de %.1f°".format(fastest, jolt))
-    val (right, left) = turns.partition { it > 0 }.toList().map { abs(it.sum()) }
-    Report.check("$name : il tourne des deux côtés", right > 200 && left > 200, "%.0f° à droite, %.0f° à gauche".format(right, left))
+    val spin = longestSpin(turns)
+    Report.check("$name : il ne tourne pas en rond", spin < MAX_SPIN, "%.0f° d'affilée du même côté au plus".format(spin))
     val speed = moments.zipWithNext { before, after -> hypot(after.x - before.x, after.z - before.z) }.sum() / WATCHED_SECONDS
     Report.check("$name : il court sans s'arrêter", speed > 5, "%.1f blocs par seconde, ${jumps(moments)} sauts".format(speed))
     noErrors("pendant l'attente en $name")
     return moments
+}
+
+/** Degrés tournés d'affilée du même côté, au plus. */
+private fun longestSpin(turns: List<Float>): Float {
+    var spin = 0f
+    return turns.maxOf { turn ->
+        spin = if (spin * turn < 0) turn else spin + turn
+        abs(spin)
+    }
 }
 
 private fun jumps(moments: List<Moment>) = moments.zipWithNext().count { (before, after) -> before.isOnGround && !after.isOnGround }
