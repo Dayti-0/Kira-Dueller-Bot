@@ -255,9 +255,12 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         }
         if (ticksExisted % 20 == 0) spleefWhim = random.nextDouble() * 2 * Math.PI
         val way = spleefWalk.best(Walk(this, SpleefFloor.NOTHING, isUsingItem = false), floor, target.posX, target.posZ, spleefWhim, mayTurn = false)
-        moveForward = way.input.forward.toFloat()
-        moveStrafing = way.input.left.toFloat()
-        isSprinting = way.input.forward > 0
+        // Comme un vrai joueur, il ralentit pendant qu'il bande son arc
+        val isDrawing = shot != null && drawIn <= shot.draw
+        val pace = if (isDrawing) USING_ITEM_PACE else 1f
+        moveForward = way.input.forward * pace
+        moveStrafing = way.input.left * pace
+        isSprinting = way.input.forward > 0 && !isDrawing
         setJumping(way.input.jumps)
     }
 

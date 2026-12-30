@@ -39,7 +39,7 @@ object Scenario {
         "duels-1" to listOf(Chapter("Un duel par mode") { duels(BotMode.CLASSIC, BotMode.CLASSIC_V2, BotMode.OP, BotMode.COMBO) }),
         "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ, BotMode.NODEBUFF) }),
         "spleef" to listOf(
-            Chapter("Un duel en Bow Spleef") { duels(BotMode.BOW_SPLEEF) },
+            Chapter("Trois duels en Bow Spleef") { duels(BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF) },
             Chapter("Trou sous les pieds") { spleefChasms() }
         ),
         "situations-1" to listOf(

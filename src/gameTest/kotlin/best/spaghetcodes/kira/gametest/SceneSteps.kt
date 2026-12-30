@@ -37,7 +37,8 @@ private suspend fun Steps.scene(mode: BotMode, scene: Scene, seconds: Int, isOve
     if (!hasStarted) return null
     val duel = checkNotNull(FakeHypixel.duel)
     val trace = Trace("situation-${scene.name.lowercase()}-${mode.name.lowercase()}")
-    while (duel.fightTicks < seconds * 20 && !isOver(duel)) {
+    // Tombé dans le vide ou battu, le joueur ne verrait plus le temps passer
+    while (duel.won == null && duel.fightTicks < seconds * 20 && !isOver(duel)) {
         trace.add(duel)
         yield(Unit)
     }

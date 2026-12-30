@@ -16,6 +16,7 @@ import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.player.Walk
 import best.spaghetcodes.kira.bot.tuning.ParamValues
+import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.Extensions.yaw
@@ -260,7 +261,10 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         return floor.roomAround(seen.x + away.xCoord * PUSH, floor.under(player.posX, player.posY, player.posZ), seen.z + away.zCoord * PUSH) < FEW_BLOCKS
     }
 
-    override fun onEnd(won: Boolean?) = Movement.stopSneaking()
+    override fun onEnd(won: Boolean?) {
+        Movement.stopSneaking()
+        KiraLog.info("Bow Spleef : ${doubleJump.used} doubles sauts, délai mesuré de ${delay.ticks} ticks")
+    }
 
     private companion object {
         /** Deux appuis à moins de sept ticks l'un de l'autre valent un double saut. */

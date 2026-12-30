@@ -190,7 +190,10 @@ object FakeHypixel {
     /** Le jeu d'origine ignore les coups sans dégâts entre joueurs. Hypixel, non : la canne repousse. */
     @SubscribeEvent
     fun onAttack(event: LivingAttackEvent) {
-        if (event.entity.worldObj.isRemote || event.entity !is EntityPlayerMP || event.ammount != 0f) return
+        if (event.entity.worldObj.isRemote || event.entity !is EntityPlayerMP) return
+        // En Bow Spleef, les flèches rebondissent sur les joueurs, sans les repousser
+        if (duel?.spleef != null) event.isCanceled = true
+        if (event.isCanceled || event.ammount != 0f) return
         event.isCanceled = true
         event.entityLiving.attackEntityFrom(event.source, Rival.HARMLESS_DAMAGE)
     }

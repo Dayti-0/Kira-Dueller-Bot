@@ -13,9 +13,9 @@ class ServerDelay {
     private val pending = ArrayList<Pending>()
     private val samples = ArrayDeque<Double>()
 
-    /** La valeur du milieu écarte les blocs enlevés par quelqu'un d'autre. */
+    /** Une flèche déviée ne fait que retarder la mesure, quand une autre enlève son bloc : les plus courtes sont les bonnes. */
     val ticks: Int
-        get() = if (samples.size < ENOUGH) DEFAULT_TICKS else samples.sorted()[samples.size / 2].roundToInt()
+        get() = if (samples.size < ENOUGH) DEFAULT_TICKS else samples.sorted()[samples.size * PART / 100].roundToInt()
 
     fun onShot(impact: SpleefShot.Impact) {
         pending += Pending(impact)
@@ -46,5 +46,6 @@ class ServerDelay {
         const val MAX_TICKS = 15.0
         const val MAX_SAMPLES = 9
         const val ENOUGH = 3
+        const val PART = 30
     }
 }

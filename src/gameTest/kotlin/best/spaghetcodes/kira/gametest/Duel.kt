@@ -621,8 +621,7 @@ class Duel(
     fun onHurt(event: LivingHurtEvent) {
         val victim = event.entityLiving
         if (victim !== player && victim !== rival) return
-        // En Bow Spleef, une flèche rebondit sur un joueur
-        if (state != State.FIGHTING || spleef != null) {
+        if (state != State.FIGHTING) {
             event.isCanceled = true
             return
         }
