@@ -301,6 +301,7 @@ class Duel(
     private val flights = HashMap<ArrowFlight, Double>()
     @Volatile private var isStopped = false
 
+    val kitMenu = KitMenu(player)
     private val rival = Rival(world, rules, scene)
     private var sidebar: Sidebar? = null
     private var ticks = 0
@@ -337,7 +338,9 @@ class Duel(
 
     private fun waitingTick() {
         wandered = maxOf(wandered, hypot(player.posX - rules.start.xCoord, player.posZ - rules.start.zCoord))
+        kitMenu.tick()
         when (ticks) {
+            5 -> if (rules == Rules.BLITZ) player.inventory.setInventorySlotContents(KIT_SLOT, KitMenu.selector())
             10 -> say(if (isFrench) "${player.name} a rejoint (1/2) !" else "${player.name} has joined (1/2)!")
             40 -> {
                 say(if (isFrench) "$RANKED a rejoint (2/2) !" else "$RANKED has joined (2/2)!")
@@ -373,6 +376,7 @@ class Duel(
         lastPlace = rules.start
         stopPlace = rules.start
         rules.equip(player)
+        kitMenu.chosen?.equip(player)
         prepare()
         rival.target = player
         say(LINE)
@@ -784,6 +788,7 @@ class Duel(
         /** Deux piles, dans le kit du mode UHC. */
         const val PLANKS = 128
         const val PAPER_SLOT = 7
+        const val KIT_SLOT = 4
 
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
         const val FULL_TURN = 330f

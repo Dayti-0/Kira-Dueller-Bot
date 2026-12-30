@@ -21,12 +21,14 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Se soigne avec des potions jetables, sans s'arrêter de courir.
+ * Se soigne ou se renforce avec des potions jetables, sans s'arrêter de courir.
  *
  * Le bot tourne le dos à l'adversaire et jette la potion juste devant ses pas, voir [SplashThrow] : elle éclate sur
- * lui, et loin de l'adversaire, qu'elle soignerait aussi.
+ * lui, et loin de l'adversaire, qu'elle aiderait aussi.
+ *
+ * @param effects ce que doit faire la potion
  */
-class SplashHealing {
+class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal)) {
 
     private val gesture = Script()
     private var thrownAt = 0L
@@ -43,8 +45,8 @@ class SplashHealing {
 
     fun has(): Boolean = findPotion() >= 0
 
-    /** Nombre de potions de soin dans la barre. */
-    fun count(): Int = Potions.count(Inventory.HOTBAR, Potion.heal)
+    /** Nombre de ces potions dans la barre. */
+    fun count(): Int = Potions.count(Inventory.HOTBAR, *effects)
 
     /** Jette [count] potions d'affilée, s'il y en a assez. */
     fun start(player: EntityPlayer, opponent: EntityPlayer, count: Int) = gesture.run {
@@ -96,7 +98,7 @@ class SplashHealing {
             .let { away.rotateLeft(it) }
     }
 
-    private fun findPotion(): Int = Potions.find(Potion.heal, splash = true)
+    private fun findPotion(): Int = Potions.find(*effects, splash = true)
 
     private companion object {
         /** Vitesse de course au sol, en blocs par tick. */

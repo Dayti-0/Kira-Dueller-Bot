@@ -19,10 +19,10 @@ class SettingsCatalogTest {
     @AfterTest
     fun useFrench() = TestTexts.use("fr_FR")
 
-    /** Les valeurs enregistrées dans kira.toml. `mode`, `rotation`, `playedModes` et `requeue` n'en sont qu'une autre lecture. */
+    /** Les valeurs enregistrées dans kira.toml. `mode`, `rotation`, `playedModes`, `playedKits` et `requeue` n'en sont qu'une autre lecture. */
     private val stored: List<String> = Settings::class.java.methods.map { it.name }
         .filter { it.startsWith("set") }.map { it.removePrefix("set").replaceFirstChar(Char::lowercase) }
-        .filter { it !in setOf("mode", "rotation", "playedModes", "requeue") }
+        .filter { it !in setOf("mode", "rotation", "playedModes", "playedKits", "requeue") }
 
     private fun method(prefix: String, property: String): Method =
         Settings::class.java.methods.first { it.name == prefix + property.replaceFirstChar(Char::uppercase) }
@@ -42,8 +42,8 @@ class SettingsCatalogTest {
 
     @Test
     fun `every stored setting is in the menu, once, and can be reset`() {
-        // Les modes se choisissent sur la page d'accueil. Le dernier est un ancien réglage, encore lu dans kira.toml
-        for (property in stored - setOf("currentBot", "enableModeRotation", "rotationModes", "disableChatMessages")) {
+        // Les modes et les kits se choisissent sur la page d'accueil. Le dernier est un ancien réglage, encore lu dans kira.toml
+        for (property in stored - setOf("currentBot", "enableModeRotation", "rotationModes", "blitzKits", "disableChatMessages")) {
             val settings = DefaultSettings()
             assertTrue(SettingsCatalog.all.all { it.isDefault(settings) })
 

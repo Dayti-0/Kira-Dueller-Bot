@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui.menu
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Phase
 import best.spaghetcodes.kira.gui.icon
@@ -15,10 +16,11 @@ import best.spaghetcodes.kira.gui.ui.button
 import best.spaghetcodes.kira.gui.ui.buttonWidth
 import best.spaghetcodes.kira.stats.GameRecord
 import best.spaghetcodes.kira.stats.Stats
+import best.spaghetcodes.kira.stats.WinLoss
 import best.spaghetcodes.kira.utils.Format
 import best.spaghetcodes.kira.utils.tr
 
-/** Accueil : ce que fait le bot, la session en cours et le choix du mode. */
+/** Accueil : ce que fait le bot, la session en cours, le choix du mode et celui des kits. */
 class HomePage(private val openStats: () -> Unit, private val openRotation: () -> Unit) : Page("home", Icon.HOME) {
 
     override fun draw(menu: MenuContext, column: Box, top: Float): Float {
@@ -46,6 +48,8 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
             y += MODE_HEIGHT + 10f
         }
         y += SECTION_GAP - 10f
+
+        if (BotMode.BLITZ in menu.settings.playedModes) y = kits(menu, column, y) + SECTION_GAP
 
         y = heading(menu, column, y, tr("kira.home.recent"))
         return recentGames(menu, column, y)
@@ -147,6 +151,63 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         if (menu.settings.mode !in played) menu.host.chooseMode(played.first())
     }
 
+    // --- Kits du Blitz
+
+    private var kitResults = emptyMap<String?, WinLoss>()
+    private var kitResultsVersion = -1
+
+    /** Les kits ne servent qu'en Blitz : ils n'apparaissent que si ce mode est choisi. */
+    private fun kits(menu: MenuContext, column: Box, top: Float): Float {
+        if (kitResultsVersion != Stats.version) {
+            kitResultsVersion = Stats.version
+            kitResults = Stats.recentGames().filter { it.byBot }.groupBy { it.kit }
+                .mapValues { (_, games) -> games.fold(WinLoss()) { total, game -> total.plus(game.won) } }
+        }
+        val chosen = menu.settings.playedKits
+        val hint = tr(if (chosen.isEmpty()) "kira.home.kits.none" else "kira.home.kits.some")
+        menu.canvas.text(hint, column.right, top + 9f, Theme.SMALL, Theme.TEXT_FAINT, Align.RIGHT)
+        var y = heading(menu, column, top, tr("kira.home.kits"))
+        val perRow = ((column.width + KIT_GAP) / (KIT_MIN_WIDTH + KIT_GAP)).toInt()
+        for (line in BlitzKit.values().toList().chunked(perRow)) {
+            row(column, y, KIT_HEIGHT, perRow, gap = KIT_GAP) { i, box -> line.getOrNull(i)?.let { kitTile(menu, box, it, it in chosen) } }
+            y += KIT_HEIGHT + KIT_GAP
+        }
+        return y - KIT_GAP
+    }
+
+    private fun kitTile(menu: MenuContext, box: Box, kit: BlitzKit, isChosen: Boolean) {
+        val canvas = menu.canvas
+        val ui = menu.ui
+        val touch = ui.touch("home.kit.$kit", box)
+        val chosen = ui.animate("home.kit.$kit.chosen", isChosen)
+        val hover = ui.animate("home.kit.$kit.hover", touch.isHovered)
+        canvas.roundRect(box, Theme.RADIUS, mix(Theme.CARD, Theme.CARD_HOVER, maxOf(hover, chosen)))
+        if (chosen > 0f) canvas.outline(box, Theme.RADIUS, Theme.ACCENT.fade(chosen))
+
+        val results = kitResults[kit.displayName]
+        val isRecommended = kit in BlitzKit.RECOMMENDED
+        canvas.text(kit.displayName, box.x + 10f, box.centerY, Theme.BODY, Theme.TEXT, maxWidth = box.width - 18f)
+        // À côté d'un nom long, le résultat ne se lit qu'en passant la souris
+        val room = box.width - 24f - canvas.textWidth(kit.displayName, Theme.BODY)
+        if (results != null) {
+            val rate = Format.percent(results.winRate)
+            if (canvas.textWidth(rate, Theme.SMALL) <= room) canvas.text(rate, box.right - 9f, box.centerY, Theme.SMALL, Theme.TEXT_SOFT, Align.RIGHT)
+        } else if (isRecommended) {
+            canvas.icon(Icon.CROWN, box.right - 15f, box.centerY, 13f, Theme.ACCENT)
+        }
+        if (touch.isHovered) {
+            val record = results?.let { tr("kira.home.record", it.wins, it.losses) }
+            val advice = if (isRecommended) tr("kira.home.kits.recommended") else null
+            listOfNotNull(record, advice).takeIf { it.isNotEmpty() }?.let { ui.tooltip(it.joinToString(" · ")) }
+        }
+        if (touch.isClicked) {
+            ui.clickSound()
+            val kits = menu.settings.playedKits
+            menu.settings.playedKits = if (isChosen) kits - kit else kits + kit
+            menu.settingChanged()
+        }
+    }
+
     private fun recentGames(menu: MenuContext, column: Box, top: Float): Float {
         val games = Stats.recentGames().takeLast(RECENT_GAMES).asReversed()
         val height = if (games.isEmpty()) 64f else games.size * GameRow.HEIGHT + 12f
@@ -179,6 +240,9 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         const val MODES_PER_ROW = 4
         const val MODE_HEIGHT = 56f
         const val RECENT_GAMES = 5
+        const val KIT_MIN_WIDTH = 134f
+        const val KIT_HEIGHT = 30f
+        const val KIT_GAP = 6f
     }
 }
 
@@ -200,7 +264,7 @@ object GameRow {
         canvas.text(game.mode, modeX, y, Theme.LABEL, Theme.TEXT, maxWidth = 92f)
         val opponentX = modeX + 104f
         val opponent = game.opponent?.let { tr("kira.stats.against", it) } ?: ""
-        val detail = if (game.byBot) opponent else listOf(opponent, tr("kira.stats.byPlayer")).filter { it.isNotEmpty() }.joinToString(" · ")
+        val detail = listOf(game.kit.orEmpty(), opponent, if (game.byBot) "" else tr("kira.stats.byPlayer")).filter { it.isNotEmpty() }.joinToString(" · ")
         canvas.text(detail, opponentX, y, Theme.BODY, Theme.TEXT_SOFT, maxWidth = right - 148f - opponentX)
         if (!isLast) canvas.rect(Box(box.x + 16f, box.bottom - 0.5f, box.width - 32f, 1f), Theme.LINE)
     }

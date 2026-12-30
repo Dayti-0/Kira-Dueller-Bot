@@ -4,34 +4,45 @@ import best.spaghetcodes.kira.bot.features.fixedRodTimings
 import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.bot.tuning.paramSpace
 
-/** Réglages du mode Blitz. Distances en blocs. */
+/** Réglages propres au mode Blitz, à part ceux de la canne et de l'arc. Vie en points, distances en blocs. */
 class BlitzParams(v: ParamValues) {
-    val jumpAggroDist by v.float
-    val stopForwardDist by v.float
-    val stopForwardComboDist by v.float
 
     /** Points de vie en dessous desquels se soigner. */
     val healHealth = v["potionHpThreshold"].toFloat()
+    val dangerHealth by v.float
 
     companion object {
 
         val BLITZ = paramSpace("blitz_tuner.json") {
-            param("jumpAggroDist", 2.5, 4, 0.1, 3)
-            param("stopForwardDist", 0.8, 1.6, 0.05, 1.2)
-            param("stopForwardComboDist", 2, 3.5, 0.05, 2.5)
-            param("potionHpThreshold", 10, 18, 0.5, 14)
+            param("potionHpThreshold", 8, 18, 0.5, 14)
+            param("dangerHealth", 4, 10, 1, 7)
 
-            // Seuls certains kits ont une canne : elle garde les réglages de départ du mode OP
-            fixed("rodCdCloseMsBase", 320)
-            fixed("rodCdBiasMax", 1.2)
-            fixed("rodBanMeleeDist", 5)
-            fixed("rodMainMax", 6)
-            fixed("rodInterceptMin", 5.8)
-            fixed("rodInterceptMax", 7.2)
-            fixed("rodMaxRangeHard", 7.2)
-            fixed("rodMidInstantMin", 5.5)
-            fixed("rodMidInstantMax", 7)
-            fixed("farThreshold", 11)
+            param("openShotMinDist", 7, 11, 0.1, 9)
+            param("bowCancelCloseDist", 6, 10, 0.1, 8)
+            param("bowMinUseDist", 7, 12, 0.1, 9)
+            param("stillFrameThreshold", 0.006, 0.02, 0.0005, 0.0125)
+            param("stillFramesNeeded", 4, 16, 1, 10)
+            param("bowSlowThreshold", 0.03, 0.09, 0.001, 0.06)
+            param("bowSlowFramesNeeded", 1, 6, 1, 3)
+            param("reactiveCdMs", 500, 900, 10, 650)
+            param("rodCdCloseMsBase", 260, 360, 10, 300)
+            param("rodCdBiasMax", 1.1, 1.5, 0.01, 1.25)
+            param("rodBanMeleeDist", 4, 5, 0.05, 4.5)
+            param("rodMainMax", 5, 8, 0.05, 6.8)
+            param("rodInterceptMin", 4.5, 6.5, 0.05, 5.8)
+            param("rodInterceptMax", 6, 8, 0.05, 7.2)
+            param("rodMaxRangeHard", 6, 8, 0.05, 7.2)
+            param("rodMidInstantMin", 4.5, 6.5, 0.05, 5.5)
+            param("rodMidInstantMax", 6, 8, 0.05, 7)
+            param("farThreshold", 9, 13, 0.1, 11)
+
+            // Les kits à arc ont de cinq à vingt-quatre flèches : autant tirer tant que l'adversaire approche
+            fixed("openVolleyMax", 6)
+            fixed("openSpacingMin", 100)
+            fixed("openSpacingMax", 200)
+            fixed("reserveTightMs", 0)
+            fixed("earlyReserve", 0)
+            fixed("midReserve", 0)
             fixedRodTimings()
         }
     }

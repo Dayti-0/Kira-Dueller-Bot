@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui.menu
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.gui.TestTexts
 import best.spaghetcodes.kira.stats.GameRecord
@@ -71,6 +72,22 @@ class MenuTest {
         menu.click("Sumo")
         assertEquals(listOf(BotMode.SUMO), settings.playedModes)
         assertTrue(tr("kira.home.lastMode") in menu.screen)
+    }
+
+    @Test
+    fun `several Blitz kits can be chosen, once Blitz is played`() {
+        assertFalse(tr("kira.home.kits") in menu.screen)
+        menu.click("Blitz")
+        menu.find(tr("kira.home.kits.none"))
+
+        menu.click("Knight")
+        menu.click("Rogue")
+        assertEquals(listOf(BlitzKit.ROGUE, BlitzKit.KNIGHT), settings.playedKits)
+        menu.find(tr("kira.home.kits.some"))
+        menu.click("Rogue")
+        menu.click("Knight")
+        assertEquals(emptyList(), settings.playedKits)
+        assertEquals(5, settings.saves)
     }
 
     @Test

@@ -1,7 +1,7 @@
 package best.spaghetcodes.kira.bot.control
 
+import best.spaghetcodes.kira.bot.player.Weapon
 import net.minecraft.entity.player.EntityPlayer
-import net.minecraft.item.ItemSword
 
 /**
  * « Select hits » : ne garde que les clics qui servent. Un objet par partie.
@@ -65,7 +65,7 @@ class HitSelect(private val delay: HitDelay, private val protectionMs: Long = PR
 
         /** Force d'un coup donné maintenant, comparée à un coup d'épée normal. */
         fun powerOf(player: EntityPlayer): Double {
-            val weapon = if (player.heldItem?.item is ItemSword) 1.0 else BARE_POWER
+            val weapon = if (Weapon.isWeapon(player.heldItem)) 1.0 else BARE_POWER
             return if (!player.onGround && player.motionY < 0) weapon * CRITICAL else weapon
         }
     }

@@ -21,7 +21,7 @@ Kira joue dix modes, chacun avec sa propre façon de combattre.
 | **Sumo** | Relance son sprint à chaque coup pour projeter plus loin, et revient vers le centre dès que le vide approche. |
 | **Boxing** | Court droit sur l'adversaire, et relance sa course après chaque coup donné, pour le repousser plus loin. |
 | **Bow** | Court et saute entre ses tirs, garde ses distances, et contourne les murs pour trouver une ligne de tir. |
-| **Blitz** | Se sert de ce que contient le kit choisi : potions, pommes, canne ou arc. |
+| **Blitz** | Reconnaît le kit à ses objets et s'en sert : meilleure arme, arc, canne, potions, pommes, œufs de monstres. Peut aussi choisir le kit avant le duel, parmi ceux que vous cochez. |
 | **NoDebuff** | Tourne le dos et jette ses potions de soin juste devant ses pas, pour qu'elles éclatent sur lui. Remplit sa barre depuis l'inventaire quand l'adversaire est loin. |
 | **UHC** | Mange une pomme avant le premier contact, puis ses têtes d'un clic en plein combat. Verse sa lave sous l'adversaire qui mange et la reprend aussitôt, éteint avec son eau le feu qu'il a sur lui. Garde ses distances avec la lave au sol, la contourne ou la saute. S'abrite derrière ses planches quand l'adversaire tire sans arrêt. Contourne les murs, ou les casse s'il le faut, reste plus bas que l'adversaire et tire sur celui qui se perche. |
 

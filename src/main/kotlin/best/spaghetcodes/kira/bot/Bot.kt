@@ -12,12 +12,14 @@ import best.spaghetcodes.kira.bot.control.Flair
 import best.spaghetcodes.kira.bot.control.HitBlock
 import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.HitSelect
+import best.spaghetcodes.kira.bot.control.KitChoice
 import best.spaghetcodes.kira.bot.control.LobbyReturn
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
 import best.spaghetcodes.kira.bot.control.Reconnector
 import best.spaghetcodes.kira.bot.control.Taunt
 import best.spaghetcodes.kira.bot.features.ArrowWatch
+import best.spaghetcodes.kira.bot.features.KitPicker
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Controls
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -110,6 +112,9 @@ object Bot {
     private const val HOOK_DISTANCE = 2.5f
     private const val ACTION_BAR: Byte = 2
 
+    /** Le serveur donne parfois les objets du kit un peu après le début du combat. */
+    private const val KIT_TIMEOUT_MS = 4000L
+
     private val flow = MatchFlow(Clock::now)
     private val queue = QueueController(Tasks.session, Clock::now, QueueGame)
     private val rotation = ModeRotation(Stats::recentGames, Stats::sessionStart, Clock::now)
@@ -119,6 +124,7 @@ object Bot {
         KiraLog.info("Retour au lobby")
         Chat.send("/hub")
     }
+    private val kitPicker = KitPicker(onDone = ::strollInRoom)
     private val hitDelay = HitDelay()
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 
@@ -176,7 +182,7 @@ object Bot {
 
         when (phase) {
             Phase.PLAYING -> beginFight()
-            Phase.WAITING -> { LobbyMovement.start(mode.lobbyWalk); queue.request() }
+            Phase.WAITING -> { strollInRoom(); pickKit(); queue.request() }
             Phase.LOBBY -> queue.request()
         }
     }
@@ -196,6 +202,7 @@ object Bot {
         fight = null
         Tasks.session.clear()
         queue.cancel()
+        kitPicker.cancel()
         reconnector.reset()
         Celebration.cancel()
         Controls.stopAll()
@@ -251,6 +258,7 @@ object Bot {
             } else {
                 guarded(fight) { fight.strategy.onSearch(player) }
             }
+            if (isEndOfTick) recognizeKit(fight.match, player)
             fight.strategy.avoidFire(player, opponent)
             StepJump.tick(player, opponent) { top -> opponent == null || fight.strategy.mayClimb(player, opponent, top) }
             LowCeiling.tick(player)
@@ -316,11 +324,28 @@ object Bot {
 
     private fun beginFight() {
         val match = match ?: return
+        kitPicker.cancel()
         Controls.stopAll()
         Inventory.forgetChoice()
         val fight = Fight(match)
         this.fight = fight
         guarded(fight) { fight.strategy.onStart() }
+    }
+
+    /** Le kit se reconnaît à ses objets, que ce soit le bot, le joueur ou le serveur qui l'ait choisi. */
+    private fun recognizeKit(match: Match, player: EntityPlayer) {
+        if (match.mode != BotMode.BLITZ || match.kit != null || match.isKitUnknown) return
+        val items = KitPicker.itemsOf(player)
+        val kit = BlitzKit.recognize(items, expected = kitPicker.picked)
+        if (kit != null) {
+            match.kit = kit
+            kitPicker.onRecognized(kit)
+            KiraLog.info("Kit reconnu : ${kit.displayName}")
+        } else if (Clock.now() - match.startedAt > KIT_TIMEOUT_MS) {
+            match.isKitUnknown = true
+            match.kit = kitPicker.picked
+            KiraLog.warn("Kit inconnu : ${items.sorted().joinToString(" ")}")
+        }
     }
 
     private fun updateOpponent(player: EntityPlayer) {
@@ -475,7 +500,7 @@ object Bot {
         if (!byBot && !settings.trackOwnGames) return
         val mode = if (byBot) match.mode.displayName else flow.summaryTitle?.let(::modeInTitle) ?: "Duel"
         val duration = durationMs ?: (Clock.now() - match.startedAt)
-        Stats.record(GameRecord(System.currentTimeMillis(), mode, won, duration, match.opponentName, byBot))
+        Stats.record(GameRecord(System.currentTimeMillis(), mode, won, duration, match.opponentName, byBot, match.kit?.displayName))
     }
 
     /** « Classic Duel » donne « Classic ». */
@@ -488,6 +513,7 @@ object Bot {
     private fun leaveRoom() {
         flow.onWorldChange()?.let(::onFlowChange)
         lobbyReturn.onWorldChange()
+        kitPicker.onRoomLeft()
         attackedId = NOBODY
         if (isRunning) Controls.stopAll()
     }
@@ -503,11 +529,24 @@ object Bot {
         queue.onWaiting()
     }
 
+    private fun strollInRoom() {
+        if (phase == Phase.WAITING && !kitPicker.isBusy) LobbyMovement.start(mode.lobbyWalk)
+    }
+
+    /** Prend un des kits que le joueur a cochés. Sans kit coché, le bot joue avec celui que le joueur a pris. */
+    private fun pickKit() {
+        val kits = settings.playedKits
+        if (mode == BotMode.BLITZ && kits.isNotEmpty()) kitPicker.start { KitChoice(Stats.recentGames(), Stats.sessionStart).order(kits) }
+    }
+
     private fun onServerMessage(line: ChatEvent) {
         when (line) {
             is ChatEvent.Joined -> {
                 queue.onRoomJoined()
-                if (phase == Phase.WAITING) LobbyMovement.start(mode.lobbyWalk)
+                if (phase == Phase.WAITING) {
+                    strollInRoom()
+                    pickKit()
+                }
             }
             is ChatEvent.QueueRefused -> queue.onRefused()
             is ChatEvent.LobbyNeedsConfirmation -> if (phase != Phase.PLAYING) {

@@ -30,8 +30,12 @@ object Potions {
     /** Nombre de potions de [slots] qui ont l'un de ces [effects]. */
     fun count(slots: IntRange, vararg effects: Potion): Int = Inventory.count(slots) { hasOne(it, effects) }
 
-    private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean =
-        effectsOf(stack).any { effect -> wanted.any { it.id == effect.potionID } }
+    /** Une potion qui renforce peut blesser aussi celui qui la prend : elle ne compte que si on cherche à blesser. */
+    private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean {
+        val effects = effectsOf(stack)
+        fun has(potion: Potion) = effects.any { it.potionID == potion.id }
+        return wanted.any(::has) && (Potion.harm in wanted || !has(Potion.harm))
+    }
 
     private fun effectsOf(stack: ItemStack): List<PotionEffect> =
         (stack.item as? ItemPotion)?.getEffects(stack).orEmpty()
