@@ -197,7 +197,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     // --- Pommes en or
 
     private fun shouldEat(player: EntityPlayer, distance: Float): Boolean {
-        if (now() - mealAt < 4500 || now() - potionAt < 3500 || !Inventory.has("apple")) return false
+        if (now() - mealAt < MEAL_GAP_MS || now() - potionAt < 3500 || !Inventory.has("apple")) return false
         // Il se soigne aussi : manger garde l'égalité, même sans urgence
         val hasTime = opponentWatch.isBusy && distance >= 3f && player.health + player.absorptionAmount <= 14f
         if (hasTime && !isPotionStillUseful(player)) return true
@@ -216,7 +216,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Movement.stopForward()
         Movement.startBackward()
         keepAway(opponent, distance)
-        consume { Inventory.select("apple") }
+        // Rien d'avalé : inutile d'attendre qu'une pomme fasse effet
+        if (!consume { Inventory.select("apple") }) mealAt = now() - MEAL_GAP_MS + RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
     }
@@ -296,5 +297,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
         /** Au-dessus, la régénération serait gaspillée. */
         const val REGEN_HEALTH = 16f
+
+        /** Délai entre deux pommes, et avant de réessayer quand le repas a été coupé. */
+        const val MEAL_GAP_MS = 4500L
+        const val RETRY_MS = 1000L
     }
 }

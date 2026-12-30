@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.RandomUtils
+import net.minecraft.item.Item
 import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.potion.Potion
@@ -80,11 +81,13 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         Mouse.releaseRight()
         if (!select()) break
         pause(80..130)
-        val before = heldCount()
+        val stack = HeldStack.read()
         Mouse.rightClick(HOLD_MS)
         if (waitUntil(START_TIMEOUT_MS) { isUsingItem() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
-            isDone = waitUntil(HOLD_MS) { !isUsingItem() || heldCount() < before }
+            waitUntil(HOLD_MS) { !isUsingItem() || stack.isConsumed() }
+            // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
+            isDone = stack.isConsumed()
             break
         }
     }
@@ -95,7 +98,23 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
 
 private fun isUsingItem(): Boolean = mc.thePlayer?.isUsingItem == true
 
-private fun heldCount(): Int = mc.thePlayer?.heldItem?.stackSize ?: 0
+/** Ce que le bot avait en main avant de manger ou de boire. */
+private class HeldStack(private val slot: Int, private val item: Item?, private val count: Int) {
+
+    /** Une potion bue laisse une fiole vide : la case garde un objet, mais ce n'est plus le même. */
+    fun isConsumed(): Boolean {
+        val stack = mc.thePlayer?.inventory?.getStackInSlot(slot)
+        return stack == null || stack.item !== item || stack.stackSize < count
+    }
+
+    companion object {
+        fun read(): HeldStack {
+            val inventory = mc.thePlayer?.inventory
+            val stack = inventory?.getCurrentItem()
+            return HeldStack(inventory?.currentItem ?: 0, stack?.item, stack?.stackSize ?: 0)
+        }
+    }
+}
 
 /** Manger ou boire prend 1,6 s : la marge couvre la latence. */
 private const val HOLD_MS = 2600

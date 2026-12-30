@@ -35,6 +35,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Les flèches ne passent plus sous les pieds d'un adversaire qui saute.
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
 - De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, mais sans quitter l'adversaire des yeux : il court en biais et change de côté juste avant le tir. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
+- De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
+- Une pomme ou une potion ne compte que si elle a vraiment été consommée. En OP, si le repas est coupé, le bot recommence une seconde après.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
 - Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer. Il ne pare jamais une flèche qui va le manquer.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.

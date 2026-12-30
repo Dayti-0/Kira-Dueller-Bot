@@ -143,8 +143,8 @@ object Aim {
     /**
      * Yaw et pitch à prendre pour regarder [target].
      *
-     * Quand le viseur est déjà à moins de 6° et que l'adversaire n'est pas à portée d'échange
-     * (2,5 à 4 blocs), renvoie l'orientation actuelle : inutile de trembler autour de la cible.
+     * De loin, quand le viseur est déjà à moins de 6°, renvoie l'orientation actuelle : inutile de trembler
+     * autour de la cible. À portée d'échange, 6° suffisent à frapper à côté.
      */
     fun rotationTo(player: EntityPlayer, target: EntityPlayer): FloatArray {
         val point = hitboxPoint(player, target)
@@ -156,7 +156,7 @@ object Aim {
         val yaw = (atan2(dz, dx) * 180.0 / Math.PI).toFloat() - 90.0f
         val pitch = (-(atan2(dy, distance) * 180.0 / Math.PI)).toFloat()
 
-        val onTarget = EntityUtils.crossHairDistance(yaw, pitch, player) <= 6 && distance !in 2.5..4.0
+        val onTarget = EntityUtils.crossHairDistance(yaw, pitch, player) <= if (distance > CLOSE) FAR_TOLERANCE else CLOSE_TOLERANCE
         if (onTarget && heldPitch == null) return floatArrayOf(player.rotationYaw, player.rotationPitch)
 
         return floatArrayOf(
@@ -165,7 +165,10 @@ object Aim {
         )
     }
 
-    /** Le point du contour de la hitbox le plus proche, à une hauteur qui dépend de la différence de niveau. */
+    /**
+     * Le point du corps le plus proche, à une hauteur qui dépend de la différence de niveau. Pas tout au bord, d'où
+     * le moindre écart ferait sortir le viseur, et là où l'adversaire sera au prochain tick : le clic part après lui.
+     */
     private fun hitboxPoint(player: EntityPlayer, target: EntityPlayer): DoubleArray {
         val headHeight = target.posY + target.eyeHeight
         val y = when {
@@ -174,8 +177,12 @@ object Aim {
             player.posY - target.posY > 0.3 -> headHeight
             else -> player.posY + player.eyeHeight
         }
-        val (x, z) = nearestOnOutline(target.entityBoundingBox, player.posX, player.posZ)
-        return doubleArrayOf(x, y, z)
+        val body = target.entityBoundingBox.contract(EDGE, 0.0, EDGE)
+        val (x, z) = nearestOnOutline(body, player.posX, player.posZ)
+        val step = target.getVelocity()
+        // Après une téléportation, ce n'est pas une course : rien à anticiper
+        if (hypot(step.xCoord, step.zCoord) > FASTEST_RUN) return doubleArrayOf(x, y, z)
+        return doubleArrayOf(x + step.xCoord, y, z + step.zCoord)
     }
 
     private fun nearestOnOutline(box: AxisAlignedBB, x: Double, z: Double): Pair<Double, Double> {
@@ -259,6 +266,17 @@ object Aim {
 
     /** Au-delà, il ne s'agit plus de suivre l'adversaire mais de se retourner : autant le faire vite. */
     private const val LARGE_TURN = 30f
+
+    /** Jusqu'à cette distance, le regard suit l'adversaire de près. Écarts tolérés, en degrés. */
+    private const val CLOSE = 6.0
+    private const val CLOSE_TOLERANCE = 1f
+    private const val FAR_TOLERANCE = 6f
+
+    /** Marge gardée à l'intérieur du corps, large de 60 cm. */
+    private const val EDGE = 0.15
+
+    /** En blocs par tick, bien plus qu'un joueur qui court et saute avec une potion de vitesse. */
+    private const val FASTEST_RUN = 1.2
 
     /** L'adversaire est affiché en retard : trois ticks pour lisser ses déplacements, et un de latence. */
     private const val SIGHT_DELAY_TICKS = 4.0
