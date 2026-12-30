@@ -55,11 +55,6 @@ class Config(private val file: File) : Settings {
     override var hitBlockChance by saved(COMBAT, "hit_&_block_chance", defaults.hitBlockChance)
     override var hitBlockMinHits by saved(COMBAT, "hit_&_block_min_hits", defaults.hitBlockMinHits)
     override var hitBlockMaxHits by saved(COMBAT, "hit_&_block_max_hits", defaults.hitBlockMaxHits)
-    override var hitBlockTradeDistance by saved(COMBAT, "h&b_trade_distance", defaults.hitBlockTradeDistance)
-    override var hitBlockDurationTicks by saved(COMBAT, "h&b_block_duration_(ticks)", defaults.hitBlockDurationTicks)
-    override var hitBlockComboTicks by saved(COMBAT, "h&b_combo_ticks", defaults.hitBlockComboTicks)
-    override var recentHitSelfTicks by saved(COMBAT, "h&b_recent_self_hit_(ticks)", defaults.recentHitSelfTicks)
-    override var recentHitTargetTicks by saved(COMBAT, "h&b_recent_target_hit_(ticks)", defaults.recentHitTargetTicks)
 
     // --- Enchaînement des parties
     override var requeueMode by saved(REQUEUE, "requeue_mode", defaults.requeueMode)

@@ -121,6 +121,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
     protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy
 
+    override val areHandsFree: Boolean
+        get() = !bow.isBusy && !rod.holdsHands && !parry.isActive
+
     // --- Arc
 
     private fun tryBow(player: EntityPlayer, distance: Float, turnsAway: Boolean): Boolean {

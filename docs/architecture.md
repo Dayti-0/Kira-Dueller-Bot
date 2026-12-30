@@ -10,6 +10,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Le choix du mode suivant](#le-choix-du-mode-suivant)
 - [La salle d'attente](#la-salle-dattente)
 - [La cadence des clics](#la-cadence-des-clics)
+- [Bloquer à l'épée](#bloquer-à-lépée)
 - [L'interface](#linterface)
 - [La caméra cinématique](#la-caméra-cinématique)
 - [Les mouvements de tête](#les-mouvements-de-tête)
@@ -152,6 +153,18 @@ Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refa
 - **Les clics** partent quand l'intégrale de la cadence atteint 1. La moyenne est donc juste, alors que le jeu n'agit que tous les 50 ms. Le retard n'est jamais rattrapé : au plus un clic par tick.
 
 `Mouse` s'en sert si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
+
+## Bloquer à l'épée
+
+`HitBlock` lève l'épée entre deux coups, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » décide à chaque tick, avec trois classes :
+
+- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. Le bot lève l'épée quand l'adversaire peut le blesser et que ce n'est pas à lui de frapper. Elle monte dans le même tick que le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé.
+- **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux.
+- **`HitDelay`** mesure le temps que met un coup à revenir du serveur, car tout le reste en dépend.
+
+Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un W-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
+
+Les durées et les distances viennent de duels simulés, avec un aller-retour de 50 à 300 ms. Sans latence simulée, le blocage paraît meilleur qu'il n'est.
 
 ## L'interface
 

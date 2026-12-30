@@ -59,6 +59,10 @@ class RodTactics(
     val isBusy: Boolean
         get() = rod.isBusy
 
+    /** Voir [RodCaster.holdsHands]. */
+    val holdsHands: Boolean
+        get() = rod.holdsHands
+
     val isReady: Boolean
         get() = rod.isReady && Clock.now() >= antiSpamUntil
 

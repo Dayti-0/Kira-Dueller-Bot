@@ -49,7 +49,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val opponentWatch = OpponentWatch(values)
     private val bow = BowShooter()
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
-    private val arrows = ArrowDefence(bow, opponentWatch, SwordParry())
+    private val parry = SwordParry()
+    private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
     private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
@@ -143,6 +144,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     /** Un lancer ou un tir est en cours. */
     private fun areHandsTaken(): Boolean =
         bow.isBusy || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
+
+    override val areHandsFree: Boolean
+        get() = !potion.isRunning && !meal.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
 
     // --- Potions
 

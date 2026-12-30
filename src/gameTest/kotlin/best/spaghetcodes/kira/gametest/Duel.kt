@@ -80,6 +80,12 @@ class Duel(
 
     @Volatile var hitsTaken = 0
         private set
+
+    /** Coups d'épée reçus, et ceux que le joueur a parés. */
+    @Volatile var swordHitsTaken = 0
+        private set
+    @Volatile var parriedHits = 0
+        private set
     @Volatile var consumed = 0
         private set
 
@@ -441,6 +447,10 @@ class Duel(
             victim === player -> if (isVulnerable) {
                 hitAt = fightTicks
                 if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
+                if (weapon === rival) {
+                    swordHitsTaken++
+                    if (player.isBlocking) parriedHits++
+                }
             }
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }

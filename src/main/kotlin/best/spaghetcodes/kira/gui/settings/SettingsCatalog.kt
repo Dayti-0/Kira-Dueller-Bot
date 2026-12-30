@@ -56,16 +56,11 @@ object SettingsCatalog {
                 { it.blockMode.ordinal }, { s, i -> s.hitBlockMode = i }
             ) { it.hitBlock },
             slider(Settings::hitBlockChance, ValueScale.steps(0..100, 5), ValueUnit.PERCENT) {
-                it.hitBlock && it.blockMode != HitBlockMode.HITS
+                it.hitBlock && it.blockMode == HitBlockMode.CHANCE
             },
             Range("hitsBeforeBlock", Settings::hitBlockMinHits, Settings::hitBlockMaxHits, ValueScale.steps(1..10), ValueUnit.HITS) {
                 it.hitBlock && it.blockMode == HitBlockMode.HITS
-            },
-            decimalSlider(Settings::hitBlockTradeDistance, ValueScale.steps(2.5f, 5f, 0.1f), ValueUnit.DECIMAL_BLOCKS, ::predicts),
-            slider(Settings::hitBlockDurationTicks, ValueScale.steps(1..10), ValueUnit.TICKS, ::predicts),
-            slider(Settings::hitBlockComboTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts),
-            slider(Settings::recentHitSelfTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts),
-            slider(Settings::recentHitTargetTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts)
+            }
         ),
         SettingsSection("attitude", Icon.FIST, Switch(Settings::rodDefence), Switch(Settings::tauntSneak)),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
@@ -161,6 +156,4 @@ object SettingsCatalog {
     fun fit(settings: Settings) = all.forEach { it.fit(settings) }
 
     private fun accelerates(settings: Settings) = settings.kiraHit && settings.progressiveClicks
-
-    private fun predicts(settings: Settings) = settings.hitBlock && settings.blockMode == HitBlockMode.PREDICTION
 }

@@ -127,15 +127,15 @@ class SettingsCatalogTest {
             TestTexts.use(language)
             return listOf(
                 ValueUnit.GAMES.format(1f), ValueUnit.GAMES.format(12f), ValueUnit.GAMES_OR_NEVER.format(0f),
-                ValueUnit.MILLISECONDS.format(1250f), ValueUnit.SCALE.format(1.1f), ValueUnit.DECIMAL_BLOCKS.format(3.8f),
+                ValueUnit.MILLISECONDS.format(1250f), ValueUnit.SCALE.format(1.1f), ValueUnit.BLOCKS.format(4f),
                 ValueUnit.CLICKS.format(15f, 19f), ValueUnit.HITS.format(2f, 2f)
             ).map { it.replace('\u00A0', ' ') }
         }
         assertEquals(
-            listOf("1 partie", "12 parties", "Jamais", "1,25 s", "110 %", "3,8 blocs", "15 – 19", "2 coups"), texts("fr_FR")
+            listOf("1 partie", "12 parties", "Jamais", "1,25 s", "110 %", "4 blocs", "15 – 19", "2 coups"), texts("fr_FR")
         )
         assertEquals(
-            listOf("1 game", "12 games", "Never", "1.25 s", "110%", "3.8 blocks", "15 – 19", "2 hits"), texts("en_US")
+            listOf("1 game", "12 games", "Never", "1.25 s", "110%", "4 blocks", "15 – 19", "2 hits"), texts("en_US")
         )
     }
 
@@ -149,5 +149,7 @@ class SettingsCatalogTest {
         assertTrue(chance.isVisible(settings) && !hits.isVisible(settings))
         settings.hitBlockMode = 1
         assertTrue(!chance.isVisible(settings) && hits.isVisible(settings))
+        settings.hitBlockMode = 2
+        assertTrue(!chance.isVisible(settings) && !hits.isVisible(settings))
     }
 }

@@ -42,7 +42,8 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
     private val opponentWatch = OpponentWatch(stillStep = 0.014, stillCount = 10, slowStep = 0.08, slowCount = 3)
     private val bow = BowShooter()
     private val rod = RodTactics(RodParams(values), opponentWatch, bow)
-    private val arrows = ArrowDefence(bow, opponentWatch, SwordParry())
+    private val parry = SwordParry()
+    private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
     private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
@@ -96,6 +97,9 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
 
     private fun areHandsTaken(): Boolean =
         bow.isBusy || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
+
+    override val areHandsFree: Boolean
+        get() = !action.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
 
     // --- Objets du kit
 

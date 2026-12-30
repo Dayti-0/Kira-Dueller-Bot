@@ -29,6 +29,9 @@ suspend fun Steps.duelOptions() {
         // Un coup sur deux : il en faut plusieurs à la suite, et c'est en Combo qu'il y en a le plus
         duelIn(if (kind == HitBlockMode.HITS) BotMode.COMBO else BotMode.CLASSIC)?.also {
             Report.check("« Hit & Block », réglage $kind : il bloque à l'épée", it.blocks > 0, "${it.blocks} fois pour ${it.swordHits} coups")
+            if (kind == HitBlockMode.PREDICTION) {
+                Report.check("Il pare les coups qu'il a prévus", it.parriedHits > 0, "${it.parriedHits} coups parés sur ${it.swordHitsTaken}")
+            }
             Report.check("Son épée finit ses coups en parant", SwordProbe.blockHitFrames > 0, "visible sur ${SwordProbe.blockHitFrames} images")
         }
     }

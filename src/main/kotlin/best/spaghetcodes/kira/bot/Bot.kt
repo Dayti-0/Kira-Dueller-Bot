@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.control.AntiDetection
 import best.spaghetcodes.kira.bot.control.AutoStop
 import best.spaghetcodes.kira.bot.control.Celebration
 import best.spaghetcodes.kira.bot.control.HitBlock
+import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.LobbyReturn
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
@@ -62,7 +63,7 @@ object Bot {
         private val trial = if (Kira.settings.enableTuner) Learning.of(match.mode).newTrial() else null
 
         val strategy = playbook.create(match, trial?.values ?: playbook.params.defaults())
-        val hitBlock = HitBlock(match)
+        val hitBlock = HitBlock(match, hitDelay)
         val antiDetection = AntiDetection(match)
         val taunt = Taunt()
         val arrowWatch = if (Kira.settings.enableTuner) ArrowWatch(Learning.bow::record) else null
@@ -112,6 +113,7 @@ object Bot {
         KiraLog.info("Retour au lobby")
         Chat.send("/hub")
     }
+    private val hitDelay = HitDelay()
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 
     /** La connexion au serveur : elle ne change pas quand il envoie le joueur dans un autre monde. */
@@ -227,6 +229,9 @@ object Bot {
         Keys.reapply()
         val fight = fight
         val opponent = match?.opponent
+        if (fight != null && opponent != null && !isEndOfTick) {
+            fight.hitBlock.tick(player, opponent, fight.strategy.areHandsFree)
+        }
         Mouse.tick(player, opponent, isEndOfTick)
         Aim.tick(player, opponent)
         if (isEndOfTick) LobbyMovement.tick(player)
@@ -260,6 +265,8 @@ object Bot {
         if (event.entity !== mc.thePlayer) return
         attackedId = event.target.entityId
         attackedAt = Clock.now()
+        val fight = fight ?: return
+        if (event.target === fight.match.opponent) fight.hitBlock.onAttack(mc.thePlayer, fight.strategy.areHandsFree)
     }
 
     @SubscribeEvent
@@ -278,6 +285,7 @@ object Bot {
 
     private fun onConnected(isLocal: Boolean) {
         reconnector.onConnected(isLocal)
+        hitDelay.reset()
         if (isRunning) if (isLocal) stop("kira.stop.leftServer") else queue.retryLater()
     }
 
@@ -327,6 +335,7 @@ object Bot {
     private fun onEntityHurt(entityId: Int) {
         val match = match ?: return
         val player = mc.thePlayer ?: return
+        if (entityId == match.opponent?.entityId) fight?.hitBlock?.onOpponentHurt()
         when (entityId) {
             attackedId -> {
                 attackedId = NOBODY
@@ -334,10 +343,13 @@ object Bot {
                 if (Clock.now() - attackedAt > HIT_ANSWER_MS || isHooking(player, entityId)) return
                 match.hitLanded(Clock.now())
                 val fight = fight ?: return
-                guarded(fight) { fight.strategy.onHitLanded() }
+                if (!fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onHitLanded() }
                 fight.hitBlock.onHitLanded(player)
             }
-            player.entityId -> match.hitTaken(Clock.now())
+            player.entityId -> {
+                match.hitTaken(Clock.now())
+                fight?.hitBlock?.onHurt()
+            }
         }
     }
 

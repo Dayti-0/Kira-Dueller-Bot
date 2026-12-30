@@ -68,6 +68,9 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
     }
 
+    override val areHandsFree: Boolean
+        get() = !action.isRunning
+
     // --- Objets
 
     /** Lance ce qui est le plus urgent, s'il y a lieu. */

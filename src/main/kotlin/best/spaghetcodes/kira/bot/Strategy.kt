@@ -31,7 +31,12 @@ abstract class Strategy(protected val match: Match) {
     /** Appelé deux fois par tick (début et fin) tant que l'adversaire est visible. */
     abstract fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float)
 
+    /** Un coup a touché. Sert surtout à relancer le sprint : pas appelé si bloquer à l'épée vient de le faire. */
     open fun onHitLanded() {}
+
+    /** Faux tant que la stratégie se sert de la canne, de l'arc ou d'un autre objet : bloquer à l'épée la gênerait. */
+    open val areHandsFree: Boolean
+        get() = true
 
     /** Le duel est terminé. [won] vaut null si le résultat est inconnu, par exemple après un départ. */
     open fun onEnd(won: Boolean?) {}

@@ -44,12 +44,19 @@ object Mouse {
         clicksPerSecond = 0
     }
 
-    /** Clic droit maintenu [durationMs] millisecondes. Sans effet si le bouton est déjà enfoncé. */
-    fun rightClick(durationMs: Int) {
-        if (isRightDown) return
+    /**
+     * Clic droit maintenu [durationMs] millisecondes. Sans effet si le bouton est déjà enfoncé.
+     *
+     * @return de quoi reconnaître ce clic avec [isHolding], ou null s'il n'a pas eu lieu
+     */
+    fun rightClick(durationMs: Int): Task? {
+        if (isRightDown) return null
         Keys.press(Key.USE)
-        rightRelease = Tasks.match.after(durationMs, ::releaseRight)
+        return Tasks.match.after(durationMs, ::releaseRight).also { rightRelease = it }
     }
+
+    /** Vrai si le bouton est encore enfoncé par ce clic-là. */
+    fun isHolding(click: Task?): Boolean = click != null && click === rightRelease && isRightDown
 
     /** Relâche tout de suite, et oublie la durée prévue : elle ne doit pas couper le clic suivant. */
     fun releaseRight() {
