@@ -42,6 +42,7 @@ interface Settings {
     var lookRand: Float
     var maxDistanceLook: Int
     var maxDistanceAttack: Int
+    var wTapChance: Int
 
     // --- Hit & Block
     var hitBlock: Boolean
@@ -170,7 +171,7 @@ open class DefaultSettings : Settings {
     override var rodDefence = true
     override var recoilJump = true
     override var idleGuard = false
-    override var boxingStepBack = true
+    override var boxingStepBack = false
     override var bowSpin = true
     override var jumpSpin = true
     override var hotbarScroll = true
@@ -191,6 +192,7 @@ open class DefaultSettings : Settings {
     override var lookRand = 0.3f
     override var maxDistanceLook = 150
     override var maxDistanceAttack = 5
+    override var wTapChance = 100
 
     override var hitBlock = false
     override var hitBlockMode = 0

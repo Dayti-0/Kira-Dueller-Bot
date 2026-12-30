@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot
 
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.player.FireAvoidance
+import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
@@ -36,7 +37,10 @@ abstract class Strategy(protected val match: Match) {
     open fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) = FireAvoidance.tick(player, opponent)
 
     /** Un coup a touché. Sert surtout à relancer le sprint : pas appelé si bloquer à l'épée vient de le faire. */
-    open fun onHitLanded() {}
+    open fun onHitLanded() = zTap()
+
+    /** Un coup a blessé sans repousser, et le serveur a coupé la course : il faut la relancer avant le prochain. */
+    open fun onSprintLost() = Movement.wTap()
 
     /** Faux tant que la stratégie se sert de la canne, de l'arc ou d'un autre objet : bloquer à l'épée la gênerait. */
     open val areHandsFree: Boolean
@@ -53,6 +57,14 @@ abstract class Strategy(protected val match: Match) {
         return match.opponent?.let { EntityUtils.getDistanceNoY(player, it) } ?: Float.MAX_VALUE
     }
 
+    /** Un court instant après le coup, lâche « avancer » : c'est ce réglage qui gagne le plus de duels simulés. */
+    protected fun zTap() = Movement.wTap(Z_TAP_MS, Z_TAP_DELAY_MS)
+
     /** Prévoit un geste, abandonné d'office si le combat se termine avant. */
     protected fun after(delayMs: Int, action: () -> Unit): Task = Tasks.match.after(delayMs, action)
+
+    private companion object {
+        const val Z_TAP_DELAY_MS = 100
+        const val Z_TAP_MS = 50
+    }
 }

@@ -144,6 +144,8 @@ kira.clickCurve.pause=Pause
 kira.clickCurve.value=%s clicks/s
 kira.setting.maxDistanceAttack=Click range
 kira.setting.maxDistanceAttack.info=A hit only lands within 3 blocks. Starting a little earlier helps to hit first.
+kira.setting.wTapChance=W-tap chance
+kira.setting.wTapChance.info=After landing a hit, releases "forward" for an instant to restart the sprint, so the next hit knocks back further. At 0%%, never.
 
 kira.section.aim=Aim
 kira.setting.lookSpeedHorizontal=Horizontal speed
@@ -393,8 +395,6 @@ kira.param.attackStartDist=Distance to always hit (blocks)
 kira.param.attackLatchMs=Shortest duration of an attack (ms)
 kira.param.hardAttackDist=Distance to hit when the aim is good (blocks)
 kira.param.preAimDot=Aim accuracy required to hit from further away
-kira.param.wTapShortMs=Short W-tap (ms)
-kira.param.wTapLongMs=Long W-tap (ms)
 kira.param.postHitDriveMs=Push after a hit (ms)
 kira.param.stopForwardDist=Distance to stop moving forward (blocks)
 kira.param.reForwardDist=Distance to move forward again (blocks)

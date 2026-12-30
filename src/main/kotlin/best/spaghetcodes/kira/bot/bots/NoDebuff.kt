@@ -54,6 +54,11 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onEnd(won: Boolean?) = refill.close()
 
+    /** Pas de Z-tap : repoussé loin, l'adversaire aurait le temps de jeter ses potions sans prendre de coup. */
+    override fun onHitLanded() {}
+
+    override fun onSprintLost() {}
+
     override val areHandsFree: Boolean
         get() = !isBusy
 

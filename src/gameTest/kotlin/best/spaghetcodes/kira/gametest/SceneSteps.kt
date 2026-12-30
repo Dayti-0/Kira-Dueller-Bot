@@ -145,7 +145,10 @@ suspend fun Steps.exchanges() {
     settings.boxingStepBack = false
     settings.recoilJump = false
     val standing = Exchanges()
-    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    val tapping = scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    settings.wTapChance = 0
+    val flat = scene(BotMode.BOXING, Scene.SPARRING, seconds = 20) { it.swordHits >= 15 }
+    settings.wTapChance = 100
     settings.recoilJump = true
     // Sans rendre les coups : sinon, il en reçoit parfois trop peu pour juger ses sauts
     settings.kiraHit = false
@@ -155,6 +158,12 @@ suspend fun Steps.exchanges() {
     settings.boxingStepBack = true
     val steppingBack = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
+    settings.boxingStepBack = false
+    if (tapping != null && flat != null) {
+        val detail = "${tapping.sprintHits} coups sur ${tapping.swordHits}, contre ${flat.sprintHits} sur ${flat.swordHits} sans Z-tap"
+        Report.check("Z-tap : presque tous ses coups partent en pleine course", tapping.swordHits >= 5 && tapping.sprintHits * 10 >= tapping.swordHits * 7, detail)
+        Report.check("À 0 %, il ne fait plus de Z-tap", flat.sprintHits * tapping.swordHits < tapping.sprintHits * flat.swordHits, detail)
+    }
 
     for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
         Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))

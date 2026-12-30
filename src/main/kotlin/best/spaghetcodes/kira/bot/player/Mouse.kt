@@ -25,6 +25,9 @@ object Mouse {
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
 
+    /** Faux tant qu'un clic ne ferait que freiner le bot. */
+    private var isWorthClicking = true
+
     /** Élan des clics. Il survit à [stopClicking] : une interruption très courte ne fait pas tout reprendre à zéro. */
     private val cadence = ClickCadence()
 
@@ -78,8 +81,13 @@ object Mouse {
         Keys.release(Key.USE)
     }
 
-    /** Appelé à chaque demi-tick. */
-    fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean) {
+    /**
+     * Appelé à chaque demi-tick.
+     *
+     * @param isWorthClicking faux pour sauter les clics de ce demi-tick, sans rien changer à la cadence
+     */
+    fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean, isWorthClicking: Boolean) {
+        this.isWorthClicking = isWorthClicking
         val canClick = clicking && target != null && canReach(player, target)
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend
@@ -113,6 +121,7 @@ object Mouse {
     }
 
     private fun click(player: EntityPlayer) {
+        if (!isWorthClicking) return
         player.swingItem()
         Keys.press(Key.ATTACK)
         leftHoldTicks = RandomUtils.randomIntInRange(LEFT_HOLD_TICKS_MIN, LEFT_HOLD_TICKS_MAX)

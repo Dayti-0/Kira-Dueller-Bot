@@ -110,8 +110,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         openFrom = now() + RandomUtils.randomIntInRange(700, 1100)
     }
 
-    override fun onHitLanded() = Movement.wTap(100)
-
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!isReady(player)) return
         val now = now()

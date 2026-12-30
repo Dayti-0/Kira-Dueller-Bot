@@ -70,6 +70,10 @@ class Duel(
     /** Coups donnés par le joueur. */
     @Volatile var swordHits = 0
         private set
+
+    /** Ceux donnés en pleine course, qui repoussent plus loin : le serveur, lui, sait si le joueur court. */
+    @Volatile var sprintHits = 0
+        private set
     @Volatile var rodHits = 0
         private set
     @Volatile var arrowHits = 0
@@ -591,7 +595,11 @@ class Duel(
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
-                if (weapon is EntityArrow) arrowHits++ else { swordHits++; struckAt = fightTicks }
+                if (weapon is EntityArrow) arrowHits++ else {
+                    swordHits++
+                    if (player.isSprinting) sprintHits++
+                    struckAt = fightTicks
+                }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
             }

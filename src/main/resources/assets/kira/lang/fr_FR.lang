@@ -144,6 +144,8 @@ kira.clickCurve.pause=Pause
 kira.clickCurve.value=%s clics/s
 kira.setting.maxDistanceAttack=Portée des clics
 kira.setting.maxDistanceAttack.info=Un coup ne touche qu'à 3 blocs. Commencer un peu plus tôt aide à frapper le premier.
+kira.setting.wTapChance=Chance du Z-tap
+kira.setting.wTapChance.info=Après un coup donné, lâche « avancer » un instant pour relancer la course : le coup suivant repousse plus loin. À 0 %%, jamais.
 
 kira.section.aim=Visée
 kira.setting.lookSpeedHorizontal=Vitesse horizontale
@@ -393,8 +395,6 @@ kira.param.attackStartDist=Distance pour toujours frapper (blocs)
 kira.param.attackLatchMs=Durée minimale d'une attaque (ms)
 kira.param.hardAttackDist=Distance pour frapper si la visée est bonne (blocs)
 kira.param.preAimDot=Précision de visée exigée pour frapper de loin
-kira.param.wTapShortMs=W-tap court (ms)
-kira.param.wTapLongMs=W-tap long (ms)
 kira.param.postHitDriveMs=Poussée après un coup (ms)
 kira.param.stopForwardDist=Distance pour ne plus avancer (blocs)
 kira.param.reForwardDist=Distance pour avancer de nouveau (blocs)

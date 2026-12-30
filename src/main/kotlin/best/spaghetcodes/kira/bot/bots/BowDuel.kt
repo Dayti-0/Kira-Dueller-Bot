@@ -42,6 +42,11 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         Inventory.select("bow")
     }
 
+    /** À l'arc, un coup donné de près sert à s'éloigner : pas de Z-tap. */
+    override fun onHitLanded() {}
+
+    override fun onSprintLost() {}
+
     /** Sur une grande carte, l'adversaire n'est visible qu'une fois assez près. */
     override fun onSearch(player: EntityPlayer) {
         dash.stop()

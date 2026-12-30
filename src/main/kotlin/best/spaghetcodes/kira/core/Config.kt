@@ -57,6 +57,8 @@ class Config(private val file: File) : Settings {
     override var maxDistanceLook by saved(COMBAT, "max_look_distance", defaults.maxDistanceLook)
     override var maxDistanceAttack by saved(COMBAT, "max_attack_distance", defaults.maxDistanceAttack)
 
+    override var wTapChance by saved(COMBAT, "w_tap_chance", defaults.wTapChance)
+
     // --- Hit & Block
     override var hitBlock by saved(COMBAT, "hit_&_block", defaults.hitBlock)
     override var hitBlockMode by saved(COMBAT, "hit_&_block_mode", defaults.hitBlockMode)
