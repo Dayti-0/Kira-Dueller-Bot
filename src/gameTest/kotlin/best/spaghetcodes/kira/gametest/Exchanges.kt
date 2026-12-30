@@ -24,10 +24,6 @@ class Exchanges {
     var taken = 0
         private set
 
-    /** Coups donnés après lesquels il a reculé. */
-    var stepsBack = 0
-        private set
-
     /** Blocs perdus en moyenne une demi-seconde après un coup reçu en courant. */
     val push: Double
         get() = if (pushes.isEmpty()) 0.0 else pushes.average()
@@ -38,7 +34,6 @@ class Exchanges {
     private var wasOnGround = false
     private var lastX = 0.0
     private var lastZ = 0.0
-    private var gaveAt = Int.MIN_VALUE / 2
 
     /** À appeler à la fin de chaque tick. Vrai juste avant que l'un des deux n'ait donné assez de coups pour gagner. */
     fun isOver(duel: Duel): Boolean {
@@ -51,15 +46,8 @@ class Exchanges {
         val opponent = Bot.match?.opponent ?: return
         ticks++
         taken = duel.hitsTaken
-        if (duel.swordHits > given) {
-            given = duel.swordHits
-            gaveAt = ticks
-        }
+        given = duel.swordHits
         val forward = player.movementInput.moveForward
-        if (forward < 0 && ticks - gaveAt <= STEP_BACK_TICKS) {
-            stepsBack++
-            gaveAt = Int.MIN_VALUE / 2
-        }
         // Le jeu a donné 10 au moment du coup, puis le tick qui vient de finir en a retiré un
         if (player.hurtTime == 9 && wasOnGround && forward > 0) {
             blows++
@@ -81,8 +69,5 @@ class Exchanges {
         const val JUMP_SPEED = 0.3332
 
         const val PUSH_TICKS = 10
-
-        /** Le jeu du joueur apprend un coup donné un ou deux ticks après le serveur. */
-        const val STEP_BACK_TICKS = 6
     }
 }

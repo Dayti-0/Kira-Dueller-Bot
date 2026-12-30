@@ -144,10 +144,9 @@ suspend fun Steps.taunts() {
     Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
 }
 
-/** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
+/** Un saut à l'instant du coup le fait moins reculer. */
 suspend fun Steps.exchanges() {
     val settings = Kira.settings
-    settings.boxingStepBack = false
     settings.recoilJump = false
     val standing = Exchanges()
     val tapping = scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
@@ -160,25 +159,18 @@ suspend fun Steps.exchanges() {
     val jumping = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { jumping.isOver(it) }
     settings.kiraHit = true
-    settings.boxingStepBack = true
-    val steppingBack = Exchanges()
-    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
-    settings.boxingStepBack = false
     if (tapping != null && flat != null) {
         val detail = "${tapping.sprintHits} coups sur ${tapping.swordHits}, contre ${flat.sprintHits} sur ${flat.swordHits} sans Z-tap"
         Report.check("Z-tap : presque tous ses coups partent en pleine course", tapping.swordHits >= 5 && tapping.sprintHits * 10 >= tapping.swordHits * 7, detail)
         Report.check("À 0 %, il ne fait plus de Z-tap", flat.sprintHits * tapping.swordHits < tapping.sprintHits * flat.swordHits, detail)
     }
 
-    for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
+    for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping)) {
         Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
     }
     Report.check("Sans l'option, il ne saute pas en recevant un coup", standing.jumps == 0, "${standing.jumps} sur ${standing.blows}")
     val jumped = "${jumping.jumps} sur ${jumping.blows}"
     Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
-    Report.check("Sans l'option, il ne recule pas après son coup", standing.stepsBack == 0, "${standing.stepsBack} sur ${standing.given}")
-    val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
-    Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
 }
 
 /** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */

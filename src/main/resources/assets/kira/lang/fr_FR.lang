@@ -175,8 +175,6 @@ kira.setting.recoilJump=Sauter en recevant un coup
 kira.setting.recoilJump.info=Saute à l'instant où un coup d'épée arrive : le bot recule moins et riposte plus vite.
 kira.setting.idleGuard=Parer sans frapper
 kira.setting.idleGuard.info=Lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut toucher. Le bot perd moins de vie, mais bloque deux fois plus souvent.
-kira.setting.boxingStepBack=Reculer après son coup en Boxing
-kira.setting.boxingStepBack.info=Recule un quart de seconde après chaque coup donné, pour rester hors de portée de la riposte.
 kira.setting.rodDefence=Reprendre des forces à distance
 kira.setting.rodDefence.info=À quatre cœurs ou moins, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
 

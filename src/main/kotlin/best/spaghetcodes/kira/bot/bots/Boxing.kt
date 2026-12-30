@@ -9,17 +9,21 @@ import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
+import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.RandomUtils
+import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.util.Vec3
 import kotlin.math.abs
 
 /**
  * Boxing : cent coups pour gagner, et personne ne perd de vie.
  *
  * Court droit sur l'adversaire, relance sa course après chaque coup pour le repousser plus loin, et
- * reste collé à lui tant que les coups s'enchaînent.
+ * reste collé à lui tant que les coups s'enchaînent. Si l'adversaire est dos à
+ * un mur, il frappe sans relancer sa course.
  */
 class Boxing(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -31,7 +35,6 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
     private var jumpedAt = 0L
 
     private var comboUntil = 0L
-    private var stepBackUntil = 0L
 
     override fun onStart() {
         Aim.start()
@@ -43,15 +46,18 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onHitLanded() {
         isRushing = false
-        if (settings.boxingStepBack) stepBackUntil = now() + STEP_BACK_MS else zTap()
+        if (isPushUseful()) zTap()
         comboUntil = now() + RandomUtils.randomIntInRange(params.comboLock)
+    }
+
+    override fun onSprintLost() {
+        if (isPushUseful()) super.onSprintLost()
     }
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!player.isSprinting) Movement.startSprinting()
         Mouse.startClicking()
         chase.observe(player, opponent, distance)
-        if (stepBack(distance)) return
         if (chase.tick(player, opponent, distance, canRun = true)) return
 
         val isComboing = match.combo >= 2 || now() < comboUntil
@@ -59,18 +65,6 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
         keepDistance(distance, isComboing, isRecovering)
         jump(player, opponent, distance, isComboing || isRecovering)
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
-    }
-
-    /** Hors de portée, sa riposte manque, et repartir vers lui relance le sprint. Vrai tant que le bot recule. */
-    private fun stepBack(distance: Float): Boolean {
-        if (now() >= stepBackUntil || distance >= REACH) {
-            Movement.stopBackward()
-            return false
-        }
-        chase.stop()
-        Movement.stopForward()
-        Movement.startBackward()
-        return true
     }
 
     private fun keepDistance(distance: Float, isComboing: Boolean, isRecovering: Boolean) {
@@ -102,11 +96,23 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
         Movement.singleJump(RandomUtils.randomIntInRange(holdMs))
     }
 
-    private companion object {
-        /** Plus court, le bot reste à portée ; plus long, il laisse à l'adversaire le temps de repartir. */
-        const val STEP_BACK_MS = 250L
+    /**
+     * Faux si l'adversaire est dos à un mur : il ne reculera pas, et relancer sa course ferait perdre au bot des
+     * coups. Déjà en tête, le bot ne change rien à ce qui marche.
+     */
+    private fun isPushUseful(): Boolean {
+        if (match.hitsLanded - match.hitsTaken > SAFE_LEAD) return true
+        val player = mc.thePlayer ?: return true
+        val opponent = match.opponent ?: return true
+        val away = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
+        return WorldUtils.hasRoom(opponent, away, WALL_BLOCKS)
+    }
 
-        /** Portée d'un coup d'épée. */
-        const val REACH = 3f
+    private companion object {
+        /** Au-delà de cette avance en coups, le Z-tap suffit à gagner. */
+        const val SAFE_LEAD = 3
+
+        /** Place libre derrière l'adversaire, en blocs, pour qu'un coup le repousse. */
+        const val WALL_BLOCKS = 1
     }
 }
