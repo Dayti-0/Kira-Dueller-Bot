@@ -1,6 +1,7 @@
 <div align="center">
   <img src="kira.png" alt="" width="200">
   <h1>Kira Dueller</h1>
+</div>
 
 ![Page d'accueil du menu, avec des résultats d'exemple](docs/images/accueil.png)
 

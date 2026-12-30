@@ -49,6 +49,14 @@ class SlowTurnTest {
     }
 
     @Test
+    fun `looking away on purpose ends the slow turn`() {
+        teleport()
+        turn.limit(180f)
+        turn.cancel()
+        assertNull(turn.limit(120f))
+    }
+
+    @Test
     fun `someone still in sight is followed as usual`() {
         teleport()
         assertNull(turn.limit(40f))

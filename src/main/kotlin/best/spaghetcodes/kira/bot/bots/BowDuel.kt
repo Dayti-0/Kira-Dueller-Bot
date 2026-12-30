@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.Strategy
 import best.spaghetcodes.kira.bot.features.ArrowDodge
 import best.spaghetcodes.kira.bot.features.BowShooter
 import best.spaghetcodes.kira.bot.features.Dash
+import best.spaghetcodes.kira.bot.features.PearlEscape
 import best.spaghetcodes.kira.bot.features.Side
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.player.Aim
@@ -22,8 +23,7 @@ import net.minecraft.util.Vec3
  * Bow : rien que l'arc.
  *
  * Bander l'arc ralentit cinq fois, sauf en l'air, où l'élan reste. Entre deux tirs, le bot se tourne donc sur le
- * côté, court, saute, et bande l'arc pendant le saut. Il ne se sert pas de ses perles : les 5 points de vie
- * qu'elles coûtent font perdre plus de duels que la fuite n'en sauve.
+ * côté, court, saute, et bande l'arc pendant le saut. Si l'adversaire arrive tout près, il s'échappe avec sa perle.
  */
 class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -31,6 +31,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private val bow = BowShooter()
     private val dash = Dash()
     private val arrowDodge = ArrowDodge(bow, dash)
+    private val pearl = PearlEscape()
 
     /** Côté du dernier élan. */
     private var side = Side.random()
@@ -55,6 +56,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (!player.isSprinting) Movement.startSprinting()
+        if (pearl.isActive || escape(player, opponent, distance)) return
         val isDodging = arrowDodge.tick(player, distance)
         if (!isDodging && !bow.isBusy && !Inventory.isHolding("bow")) Inventory.select("bow")
         val isHidden = !WorldUtils.isClear(eyes(player), torso(opponent))
@@ -67,6 +69,16 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
             dash.isActive && !dash.hasLanded(player) -> dash.tick(player)
             player.onGround -> move(player, opponent, distance, isHidden)
         }
+    }
+
+    /** De près, chacun touche presque à chaque tir : une perle ramène à la distance qui avantage le bot. */
+    private fun escape(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        if (distance > ESCAPE_DISTANCE || bow.isBusy) return false
+        val way = pearl.findWay(player, opponent) ?: return false
+        arrowDodge.stop()
+        dash.stop()
+        pearl.start(way)
+        return true
     }
 
     private fun canShoot(distance: Float): Boolean = distance <= MAX_SHOT_DISTANCE && Inventory.count("arrow") > 0
@@ -135,6 +147,9 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private companion object {
         /** De plus loin, une flèche met trop longtemps à arriver pour toucher : autant se rapprocher d'abord. */
         const val MAX_SHOT_DISTANCE = 40f
+
+        /** Plus près, l'adversaire touche presque à chaque tir ; à plus de vingt blocs, une fois sur dix. */
+        const val ESCAPE_DISTANCE = 12f
 
         const val DEGREES_PER_BLOCK = 6.0
         val CIRCLE_ANGLES = listOf(90.0, 60.0, 30.0, 120.0, 150.0)

@@ -33,20 +33,24 @@ class SlowTurn {
         val left = abs(gap)
         val current = speed ?: if (fresh > 0 && left > OUT_OF_SIGHT) START else return null
         if (left < ARRIVED) {
-            speed = null
-            fresh = 0
+            cancel()
             return null
         }
         speed = minOf(current + GAIN, FASTEST)
         return minOf(current, maxOf(left * BRAKING, START))
     }
 
+    /** Le bot regarde ailleurs exprès : le demi-tour suivant se fera comme d'habitude. */
+    fun cancel() {
+        fresh = 0
+        speed = null
+    }
+
     /** L'adversaire n'est plus suivi des yeux. */
     fun reset() {
         x = Double.NaN
         z = Double.NaN
-        fresh = 0
-        speed = null
+        cancel()
     }
 
     private companion object {

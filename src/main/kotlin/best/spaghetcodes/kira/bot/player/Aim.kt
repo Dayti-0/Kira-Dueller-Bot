@@ -117,8 +117,8 @@ object Aim {
         }
         val usualYaw = settings.lookSpeedHorizontal * slowdown
         // Un cap imposé sert à courir ou à esquiver : il n'attend pas
-        val isLooking = heldYaw == null && !isFleeing
-        val maxYaw = if (isLooking) slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw else usualYaw
+        if (heldYaw != null || isFleeing) slowTurn.cancel()
+        val maxYaw = slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw
         val maxPitch = settings.lookSpeedVertical * slowdown
         player.rotationYaw += yaw.coerceIn(-maxYaw, maxYaw)
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)

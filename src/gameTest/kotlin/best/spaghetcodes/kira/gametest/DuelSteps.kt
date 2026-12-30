@@ -140,7 +140,7 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
         Report.check("$name : le duel truqué est perdu", duel.won == false)
     } else {
         val hits = duel.swordHits + duel.arrowHits
-        Report.check("$name : il se bat vraiment", hits >= if (mode == BotMode.SUMO) 1 else 4, "$hits coups qui blessent")
+        Report.check("$name : il se bat vraiment", hits >= leastHits(mode), "$hits coups qui blessent")
         tools(mode, duel)
     }
     if (mode == BotMode.BOXING) acceleration(paces)
@@ -155,6 +155,13 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
 }
 
 private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
+
+/** Une chute suffit en Sumo, et trois bonnes flèches en Bow. */
+private fun leastHits(mode: BotMode) = when (mode) {
+    BotMode.SUMO -> 1
+    BotMode.BOW -> 3
+    else -> 4
+}
 
 /** Chaque mode a ses objets, et le bot doit s'en servir. */
 private fun tools(mode: BotMode, duel: Duel) = when (mode) {

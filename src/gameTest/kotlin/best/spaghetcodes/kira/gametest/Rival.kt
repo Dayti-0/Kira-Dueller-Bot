@@ -51,6 +51,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private val fighter = Fighter(random)
     private val evader = Evader(random) { from, heading -> rules.roomFrom(from.x, from.z, heading) }
     private var drawIn = 0
+    private var hasRushed = false
 
     private var motion = Vec3(0.0, 0.0, 0.0)
     private var knockback: Vec3? = null
@@ -180,6 +181,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         moveStrafing = fighter.strafe * pace
         isSprinting = fighter.isSprinting
         setJumping(isCollidedHorizontally || hasBow && random.nextInt(12) == 0)
+        if (scene == Scene.RUSHER && !hasRushed && ticksExisted > RUSH_AFTER && fighter.distance > RUSH_DISTANCE) {
+            hasRushed = true
+            val gap = RUSH_DISTANCE / fighter.distance
+            setPosition(target.posX + (posX - target.posX) * gap, target.posY, target.posZ + (posZ - target.posZ) * gap)
+        }
         if (scene == Scene.ARCHER) {
             moveForward = 0f
             if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
@@ -220,6 +226,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val USING_ITEM_PACE = 0.2f
         private const val SPRINT_HIT_SLOWDOWN = 0.6
         private const val FULL_DRAW_TICKS = 21
+
+        /** En ticks et en blocs, pour [Scene.RUSHER]. */
+        private const val RUSH_AFTER = 60
+        private const val RUSH_DISTANCE = 5.0
         private const val ARROW_SPEED = 2.85
         private const val ARROW_DROP = 0.025
         private const val MEAL_TICKS = 32
