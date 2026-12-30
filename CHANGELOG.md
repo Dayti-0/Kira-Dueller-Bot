@@ -48,6 +48,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
 - Sous un plafond de deux blocs de haut, le bot saute sans arrêt en courant : il passe plus vite.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
+- En contournant un mur, le bot ne reste plus accroché à son coin.
 - Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
 - Sous cinq cœurs et demi, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. Contre un adversaire rapide, il relance sa canne plus tôt et frappe à l'épée dès qu'il est rattrapé. Il ne lance plus sa canne sur quelqu'un qui est déjà projeté en arrière. Il ne commence pas à reculer devant quelqu'un qui tire à l'arc. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
@@ -66,7 +67,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
 - **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés. Après chaque coup donné, le bot fait un Z-tap, sauf si l'adversaire est dos à un mur alors que le bot ne mène pas : le repousser n'y sert à rien, et il frappe sans s'arrêter.
 - **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Quand l'adversaire arrive tout près, il lance sa perle pour reprendre ses distances, car il gagne surtout de loin. Il n'attend pas la fin de son tir, sauf s'il est presque prêt.
-- **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat. Il frappe avec l'arme la plus forte, même si ce n'est pas une épée, tire à l'arc et lance la canne comme en Classic, se soigne à temps, jette ses autres potions au bon moment et fait apparaître les monstres du kit.
+- **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat. Il frappe avec l'arme la plus forte, même si ce n'est pas une épée, tire à l'arc et lance la canne comme en Classic, se soigne à temps, jette ses autres potions au bon moment et fait apparaître les monstres du kit. Si l'adversaire s'abrite derrière ses planches, il en fait le tour, ou les casse à la hache quand il n'y a pas de passage. Avec un kit d'archer, il tire tant qu'il en a le temps.
 
 ### Corrigé
 
@@ -80,6 +81,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Un mode choisi en plein combat n'était pas toujours respecté : avec la feuille de papier, l'ancien repartait.
 - Des réglages pouvaient se perdre si le jeu se fermait pendant leur enregistrement.
 - L'apprentissage notait une partie d'après le bilan de toute la session. Chaque partie compte maintenant pour elle-même.
+- Le bot lâchait parfois une pomme ou une potion juste avant de l'avoir finie, quand le serveur renvoyait son inventaire. Il la garde maintenant en main jusqu'au bout.
 
 ### Changé
 

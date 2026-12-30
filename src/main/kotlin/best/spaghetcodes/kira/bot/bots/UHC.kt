@@ -198,7 +198,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */
     override fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) {
         when {
-            detour.isLeaping -> return
+            detour.isLeaping || buckets.isStandingStill -> return
             // Son chemin tourne avant la lave : regarder trop loin devant l'arrêterait
             detour.isRunning -> FireAvoidance.tick(player, opponent, ticks = BRAKING_TICKS)
             else -> FireAvoidance.tick(player, opponent, if (buckets.isActive) 0.0 else LAVA_MARGIN)

@@ -196,18 +196,20 @@ class Detour {
             return
         }
         Aim.heldYaw = null
-        steer(direction, Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).yaw)
+        // Accroché au coin d'un mur, avancer seulement l'y laisserait : le moindre pas de côté l'en libère
+        val sideShare = if (player.isCollidedHorizontally) HOOKED_SHARE else KEY_SHARE
+        steer(direction, Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).yaw, sideShare)
     }
 
     /** Va dans cette direction avec les touches seules, en regardant vers [facing]. */
-    private fun steer(direction: Vec3, facing: Float) {
+    private fun steer(direction: Vec3, facing: Float, sideShare: Double = KEY_SHARE) {
         val turn = Math.toRadians(MathHelper.wrapAngleTo180_float(direction.yaw - facing).toDouble())
         when {
             cos(turn) > KEY_SHARE -> { Movement.stopBackward(); Movement.startForward() }
             cos(turn) < -KEY_SHARE -> { Movement.stopForward(); Movement.startBackward() }
             else -> { Movement.stopForward(); Movement.stopBackward() }
         }
-        if (abs(sin(turn)) > KEY_SHARE) Strafe.towards(Side.left(turn < 0)) else Strafe.stop()
+        if (abs(sin(turn)) > sideShare) Strafe.towards(Side.left(turn < 0)) else Strafe.stop()
     }
 
     // --- Le saut
@@ -342,6 +344,7 @@ class Detour {
 
         /** Part d'une direction à partir de laquelle une touche y aide : sinus de 22,5°. */
         const val KEY_SHARE = 0.38
+        const val HOOKED_SHARE = 0.05
 
         /** Élan à prendre, en blocs, et écart permis avec l'axe du saut. */
         const val RUN_UP = 1.5

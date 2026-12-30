@@ -41,6 +41,11 @@ class Buckets {
     val isActive: Boolean
         get() = gesture.isRunning
 
+    /** Vrai quand il ne doit pas bouger du tout, même pour sortir de la lave : il est en train de la reprendre. */
+    var isStandingStill = false
+        get() = field && isActive
+        private set
+
     val hasLava: Boolean
         get() = Inventory.has(LAVA)
 
@@ -122,10 +127,21 @@ class Buckets {
         retryAt = Clock.now() + RETRY_MS
         nearestSource(player, liquid)?.let { first ->
             takeInHand(slot)
-            if (holdAim(URGENT_AIM_MS) { nearestSource(player, liquid) ?: first }) click(slot)
+            // Sortir de sa case la ferait passer dans son dos : il faudrait alors se retourner pour la viser
+            if (isNextTo(player, first)) {
+                isStandingStill = true
+                Strafe.stop()
+                Movement.stopForward()
+                Movement.stopJumping()
+            }
+            val isAimed = holdAim(URGENT_AIM_MS) { nearestSource(player, liquid) ?: first }
+            if (isAimed) click(slot) else retryAt = Clock.now() + MISSED_AIM_MS
         }
         release()
     }
+
+    private fun isNextTo(player: EntityPlayer, source: Vec3): Boolean =
+        hypot(source.xCoord - player.posX, source.zCoord - player.posZ) < NEXT_TO
 
     private fun nearestSource(player: EntityPlayer, liquid: Set<Block>): Vec3? {
         val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
@@ -145,7 +161,7 @@ class Buckets {
         liquid.takeBackAt = Clock.now() + RETRY_MS
         takeInHand(slot)
         // En courant, il passerait au-dessus avant d'avoir baissé les yeux
-        if (source(liquid)?.let { hypot(it.xCoord - player.posX, it.zCoord - player.posZ) < NEXT_TO } == true) {
+        if (source(liquid)?.let { isNextTo(player, it) } == true) {
             Strafe.stop()
             Movement.stopForward()
         }
@@ -193,6 +209,8 @@ class Buckets {
     // --- Les gestes
 
     private fun takeInHand(slot: Int) {
+        // De loin, le regard tourne au ralenti : baisser les yeux prendrait plus d'une seconde
+        Aim.isHurried = true
         Mouse.stopClicking()
         Mouse.releaseRight()
         Aim.projectile = null
@@ -201,6 +219,8 @@ class Buckets {
 
     private fun release() {
         Mouse.releaseRight()
+        Aim.isHurried = false
+        isStandingStill = false
         Aim.heldYaw = null
         Aim.heldPitch = null
         Inventory.select("sword")
@@ -268,7 +288,6 @@ class Buckets {
         /** Portée d'un seau, avec une petite marge : cinq blocs depuis les yeux. */
         const val REACH = 4.7
 
-
         /** Retard de l'affichage, puis temps que met le clic à compter. */
         const val LEAD_TICKS = 5.0
 
@@ -289,6 +308,9 @@ class Buckets {
 
         /** Le temps que le serveur montre si le liquide est repris. */
         const val RETRY_MS = 1000L
+
+        /** Regard pas arrivé à temps : le clic n'est pas parti, il n'y a rien à attendre du serveur. */
+        const val MISSED_AIM_MS = 150L
 
         /** Après tant d'essais manqués, tant pis pour ce seau : la réserve en contient un deuxième. */
         const val MAX_FAILURES = 3
