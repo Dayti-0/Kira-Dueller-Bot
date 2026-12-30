@@ -36,10 +36,11 @@ import kotlin.math.hypot
  *
  * @param isRigged le joueur ne peut pas gagner
  * @param scene ce que fait l'adversaire au lieu de se battre, ou null
+ * @param wait secondes d'attente avant le combat
  */
 class Duel(
     val rules: Rules, private val world: WorldServer, private val player: EntityPlayerMP,
-    private val isRigged: Boolean, private val scene: Scene?
+    private val isRigged: Boolean, private val scene: Scene?, wait: Int
 ) {
 
     enum class State { WAITING, FIGHTING, OVER, FINISHED }
@@ -207,6 +208,7 @@ class Duel(
     private val rival = Rival(world, rules, scene)
     private var sidebar: Sidebar? = null
     private var ticks = 0
+    private val startsAt = wait * TICKS_PER_SECOND
     private var endedAt = 0
 
     /** Deux des huit modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
@@ -244,8 +246,11 @@ class Duel(
                 say(if (isFrench) "$RANKED a rejoint (2/2) !" else "$RANKED has joined (2/2)!")
                 spawnRival()
             }
-            60, 80, 100 -> say(if (isFrench) "La partie démarre dans ${6 - ticks / 20} secondes !" else "The game starts in ${6 - ticks / 20} seconds!")
-            120 -> start()
+            startsAt - 60, startsAt - 40, startsAt - 20 -> {
+                val seconds = (startsAt - ticks) / TICKS_PER_SECOND
+                say(if (isFrench) "La partie démarre dans $seconds secondes !" else "The game starts in $seconds seconds!")
+            }
+            startsAt -> start()
         }
     }
 

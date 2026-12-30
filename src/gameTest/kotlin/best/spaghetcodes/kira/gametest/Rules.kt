@@ -138,7 +138,9 @@ enum class Rules(
     companion object {
         private const val HALF_WIDTH = 18
         private const val HALF_LENGTH = 30
-        private const val SUMO_RADIUS = 8.2
+
+        /** Donne la même plateforme que sur le serveur : 17 blocs de large, dont 5 à chaque bout. */
+        private const val SUMO_RADIUS = 8.5
         private const val FAR_END = 26
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9

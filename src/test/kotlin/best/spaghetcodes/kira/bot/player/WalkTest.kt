@@ -65,6 +65,30 @@ class WalkTest {
         assertTrue(walk.z - start > 2)
     }
 
+    @Test
+    fun `turning all the time leads back to the same place`() {
+        val walk = Walk(0.0, 64.0, 0.0, ground = 64.0)
+        fun lap() = repeat(40) { walk.yaw += 9f; walk.step(run) }
+        repeat(2) { lap() }
+        val (x, z) = walk.x to walk.z
+        repeat(20) { walk.yaw += 9f; walk.step(run) }
+        assertTrue(hypot(walk.x - x, walk.z - z) > 3)
+        repeat(20) { walk.yaw += 9f; walk.step(run) }
+        assertEquals(0.0, hypot(walk.x - x, walk.z - z), 1e-3)
+    }
+
+    @Test
+    fun `a copy goes its own way`() {
+        val walk = Walk(0.0, 64.0, 0.0, ground = 64.0)
+        repeat(5) { walk.step(hop) }
+        val same = walk.copy()
+        val other = walk.copy()
+        other.yaw = 90f
+        repeat(10) { listOf(walk, same, other).forEach { it.step(run) } }
+        assertEquals(listOf(walk.x, walk.y, walk.z), listOf(same.x, same.y, same.z))
+        assertTrue(other.x < -1 && other.z < walk.z)
+    }
+
     private fun blocksPerSecond(input: Input, isUsingItem: Boolean = false): Double {
         val walk = Walk(0.0, 64.0, 0.0, ground = 64.0, isUsingItem = isUsingItem)
         repeat(60) { walk.step(input) }

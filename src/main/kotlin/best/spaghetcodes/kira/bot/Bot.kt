@@ -397,7 +397,7 @@ object Bot {
         if (settings.sendAutoGG) say(settings.ggMessage, settings.ggDelay)
         if (reason != null) return leaveAndStop(reason)
 
-        LobbyMovement.start(mode.lobbyWalk)
+        LobbyMovement.start(match.mode.lobbyWalk)
         val delay = if (match.won == false) settings.requeueDelayAfterLossMs else settings.requeueDelayMs
         val pause = maxOf(delay, Celebration.remainingMs())
         // Le joueur a choisi un autre mode pendant le combat

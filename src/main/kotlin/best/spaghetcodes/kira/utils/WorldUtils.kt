@@ -62,6 +62,18 @@ object WorldUtils {
         return mc.theWorld.getCollidingBoundingBoxes(player, below).maxOfOrNull { it.maxY } ?: (feet.minY - VOID_DEPTH)
     }
 
+    /**
+     * Hauteur du sol dans une colonne de blocs, pour qui y arrive à pied depuis la hauteur [from]. Null si elle n'est
+     * pas praticable : du vide, un mur, de l'eau, du feu, ou plus de [maxClimb] blocs à monter ou [maxDrop] à descendre.
+     */
+    fun floorAt(player: EntityPlayer, x: Int, z: Int, from: Double, maxClimb: Double, maxDrop: Double): Double? {
+        val column = AxisAlignedBB(x + 0.01, from - maxDrop - 0.01, z + 0.01, x + 0.99, from + maxClimb + BODY_HEIGHT, z + 0.99)
+        val blocks = mc.theWorld.getCollidingBoundingBoxes(player, column)
+        val floor = blocks.map { it.maxY }.filter { it <= from + maxClimb }.maxOrNull() ?: return null
+        val hasRoom = blocks.none { it.maxY > floor && it.minY < floor + BODY_HEIGHT }
+        return if (hasRoom && block(BlockPos(x.toDouble(), floor + 0.01, z.toDouble())) !in HAZARDS) floor else null
+    }
+
     private fun isVoidTowards(player: EntityPlayer, direction: Vec3, distance: Float): Boolean =
         isVoid(player.posX + direction.xCoord * distance, player.posY, player.posZ + direction.zCoord * distance)
 
@@ -84,6 +96,10 @@ object WorldUtils {
 
     /** Un saut monte à 1,25 bloc, et certaines plateformes ont des marches. */
     private const val VOID_DEPTH = 4
+    private const val BODY_HEIGHT = 1.8
+
+    /** Des blocs qu'on traverse, mais où il ne faut pas marcher. */
+    private val HAZARDS by lazy { setOf(Blocks.water, Blocks.flowing_water, Blocks.lava, Blocks.flowing_lava, Blocks.fire) }
 
     private val FEET_OFFSETS = listOf(0.3 to 0.0, 0.0 to 0.3, -0.3 to 0.0, 0.0 to -0.3)
 }

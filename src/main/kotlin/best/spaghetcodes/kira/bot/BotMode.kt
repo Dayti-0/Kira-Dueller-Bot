@@ -1,5 +1,7 @@
 package best.spaghetcodes.kira.bot
 
+import best.spaghetcodes.kira.bot.player.LobbyWalk
+
 /**
  * Les modes de duel que le bot sait jouer.
  *
@@ -13,14 +15,14 @@ package best.spaghetcodes.kira.bot
 enum class BotMode(
     val displayName: String,
     val queueCommand: String,
-    val lobbyWalk: LobbyWalk = LobbyWalk.FAST_FORWARD,
+    val lobbyWalk: LobbyWalk = LobbyWalk.ARENA,
     val hasSwordBlock: Boolean = false
 ) {
     CLASSIC("Classic", "/play duels_classic_duel", hasSwordBlock = true),
     CLASSIC_V2("ClassicV2", "/play duels_classic_duel", hasSwordBlock = true),
     OP("OP", "/play duels_op_duel", hasSwordBlock = true),
     COMBO("Combo", "/play duels_combo_duel", hasSwordBlock = true),
-    SUMO("Sumo", "/play duels_sumo_duel", lobbyWalk = LobbyWalk.SUMO),
+    SUMO("Sumo", "/play duels_sumo_duel", lobbyWalk = LobbyWalk.PLATFORM),
     BOXING("Boxing", "/play duels_boxing_duel"),
     BOW("Bow", "/play duels_bow_duel"),
     BLITZ("Blitz", "/play duels_blitz_duel", hasSwordBlock = true);
@@ -39,5 +41,3 @@ enum class BotMode(
         private fun simplify(name: String) = name.lowercase().filter(Char::isLetterOrDigit)
     }
 }
-
-enum class LobbyWalk { FAST_FORWARD, SUMO }
