@@ -119,6 +119,9 @@ class Duel(
     @Volatile var timesSetAlight = 0
         private set
 
+    /** Chaque clic avec un seau : quand, ce qu'il contenait, et la place du joueur. */
+    val bucketUses = CopyOnWriteArrayList<String>()
+
     /** Seaux pleins que le joueur a sur lui : tous, s'il a repris ce qu'il a versé. */
     val fullBuckets: Int
         get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
@@ -570,6 +573,7 @@ class Duel(
         if (state != State.FIGHTING || entity !== player) return
         if (bucket === Items.lava_bucket) lavaPoured++
         if (bucket === Items.water_bucket) waterPoured++
+        bucketUses += "${fightTicks / 20} s ${BUCKETS[bucket] ?: "?"} (%.0f, %.0f)".format(player.posX, player.posZ)
     }
 
     fun onBlocked(entity: EntityPlayer) {
@@ -646,6 +650,7 @@ class Duel(
         const val HEAD_REGENERATION_TICKS = 200
         const val HEAD_ABSORPTION_TICKS = 2400
         const val HUNGRY = 17
+        val BUCKETS = mapOf(Items.lava_bucket to "lave", Items.water_bucket to "eau", Items.bucket to "vide")
 
         const val ALIGHT_PERIOD = 200
         const val ALIGHT_SECONDS = 8

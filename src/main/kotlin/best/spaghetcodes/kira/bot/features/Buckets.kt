@@ -83,10 +83,6 @@ class Buckets {
 
     private var poured: Poured? = null
 
-    /** Un liquide versé par le bot attend d'être repris. */
-    val isPoured: Boolean
-        get() = poured != null
-
     private fun remember(liquid: Set<Block>, point: Vec3, stayMs: Int) {
         poured = Poured(liquid, BlockPos(point.xCoord, point.yCoord + 0.01, point.zCoord), Clock.now() + stayMs, Clock.now() + FORGET_MS)
     }
@@ -94,6 +90,7 @@ class Buckets {
     /** Vrai s'il est temps de reprendre le liquide, et qu'il est à portée. */
     fun canTakeBack(player: EntityPlayer): Boolean {
         val poured = poured ?: return false
+        if (Inventory.find { it.item === Items.bucket } < 0) return false
         if (Clock.now() > poured.expiresAt) this.poured = null
         return Clock.now() >= poured.takeBackAt && source(poured)?.let { isInReach(player, it) } == true
     }
@@ -214,6 +211,7 @@ class Buckets {
         /** Portée d'un seau, avec une petite marge : cinq blocs depuis les yeux. */
         const val REACH = 4.7
 
+
         /** Retard de l'affichage, puis temps que met le clic à compter. */
         const val LEAD_TICKS = 5.0
 
@@ -233,6 +231,6 @@ class Buckets {
         const val MAX_SOAK_MS = 400
 
         /** Passé ce temps, le liquide est loin derrière. */
-        const val FORGET_MS = 15_000L
+        const val FORGET_MS = 60_000L
     }
 }

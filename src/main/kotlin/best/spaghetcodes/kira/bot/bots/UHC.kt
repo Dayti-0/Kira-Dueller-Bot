@@ -36,6 +36,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val meal = Script()
     private var hasEatenFirst = false
     private var retryAt = 0L
+    private var mealEndedAt = 0L
 
     /** Rien ne rend la vie en attendant : se tenir à l'écart ne sert à rien. */
     override val canWaitForHealth: Boolean
@@ -76,15 +77,19 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val canEat = now() >= retryAt && canHeal(player, health)
         when {
             player.isBurning && buckets.hasWater -> begin { buckets.extinguish(player) }
-            distance >= SETUP_DISTANCE && !buckets.isPoured && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_DISTANCE - 3 } }
+            distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_DISTANCE - 3 } }
             canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(player, opponent, distance) }
-            buckets.canTakeBack(player) && (distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT) -> begin { buckets.takeBack(player) }
+            buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             canPourLava(player, opponent, distance) -> begin { buckets.pourLava(player, opponent) }
             else -> return false
         }
         return true
     }
+
+    /** Juste après un repas, la lave est encore devant lui : c'est là qu'elle se reprend le mieux. */
+    private fun isTakeBackTime(opponent: EntityPlayer, distance: Float): Boolean =
+        distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT || now() - mealEndedAt < AFTER_MEAL_MS
 
     private inline fun begin(gesture: () -> Unit) {
         standDown()
@@ -125,6 +130,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         if (!consume { Inventory.select("apple") }) retryAt = now() + RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
+        mealEndedAt = now()
     }
 
     // --- La lave en attaque
@@ -192,6 +198,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val LAVA_DISTANCE = 2f..4.2f
         const val LAVA_PAUSE_MS = 3000L
         const val TAKE_BACK_DISTANCE = 5f
+        const val AFTER_MEAL_MS = 2500L
 
         const val PERCH_HEIGHT = 2.4
         const val PERCH_DISTANCE = 6f
