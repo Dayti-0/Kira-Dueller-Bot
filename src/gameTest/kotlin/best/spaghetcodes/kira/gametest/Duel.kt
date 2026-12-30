@@ -126,9 +126,9 @@ class Duel(
     val fullBuckets: Int
         get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
 
-    /** Planches que le joueur n'a plus sur lui. */
-    val planksUsed: Int
-        get() = PLANKS - player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
+    /** Planches posées pendant le combat, comptées à chaque tick : l'inventaire est vidé dès qu'il se termine. */
+    @Volatile var planksUsed = 0
+        private set
 
     /** Ticks passés dans la lave, et ceux passés à moins d'un bloc d'elle. */
     @Volatile var lavaTicks = 0
@@ -450,6 +450,9 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
+        val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
+        // Un inventaire vide n'est pas encore garni, ou ne l'est déjà plus
+        if (planksLeft > 0) planksUsed = maxOf(planksUsed, PLANKS - planksLeft)
         if (BlockPos.getAllInBox(BlockPos(player.posX - 1.3, player.posY, player.posZ - 1.3), BlockPos(player.posX + 1.3, player.posY, player.posZ + 1.3))
                 .any { place -> world.getBlockState(place).block.let { it === Blocks.lava || it === Blocks.flowing_lava } }) nearLavaTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
