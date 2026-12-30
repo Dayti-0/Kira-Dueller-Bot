@@ -25,11 +25,14 @@ suspend fun Steps.cinematicCamera() {
 
 /** Un duel dans la vue normale : l'image suit les mouvements de tête du bot sans ses saccades. */
 suspend fun Steps.smoothLook() {
+    // Un tour complet à l'arc laisse exprès l'image loin derrière le temps d'une demi-seconde : ce n'est pas ce qu'on juge ici
+    Kira.settings.bowSpin = false
     startBot(BotMode.CLASSIC)
     FilmProbe.start()
     val duel = duelIn(BotMode.CLASSIC)
     val frames = FilmProbe.stop().filter { it.isFight }
     stopBot()
+    Kira.settings.bowSpin = true
     if (duel == null || frames.size < 100) return
 
     val own = shake(frames) { it.ownYaw }
