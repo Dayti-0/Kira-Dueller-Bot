@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.bot.chat.ChatParser
 import best.spaghetcodes.kira.bot.control.AntiDetection
 import best.spaghetcodes.kira.bot.control.AutoStop
 import best.spaghetcodes.kira.bot.control.Celebration
+import best.spaghetcodes.kira.bot.control.Flair
 import best.spaghetcodes.kira.bot.control.HitBlock
 import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.LobbyReturn
@@ -23,6 +24,7 @@ import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Keys
 import best.spaghetcodes.kira.bot.player.LobbyMovement
 import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.player.RecoilJump
 import best.spaghetcodes.kira.bot.player.StepJump
 import best.spaghetcodes.kira.bot.tuning.Learning
@@ -67,6 +69,7 @@ object Bot {
         val hitBlock = HitBlock(match, hitDelay)
         val antiDetection = AntiDetection(match)
         val taunt = Taunt()
+        val flair = Flair(match)
         val arrowWatch = if (Kira.settings.enableTuner) ArrowWatch(Learning.bow::record) else null
         var opponentFound = false
         var errors = 0
@@ -234,8 +237,10 @@ object Bot {
             fight.hitBlock.tick(player, opponent, fight.strategy.areHandsFree)
         }
         Mouse.tick(player, opponent, isEndOfTick)
-        Aim.tick(player, opponent)
-        if (isEndOfTick) LobbyMovement.tick(player)
+        if (!Celebration.turn(player)) {
+            Aim.tick(player, opponent)
+            if (isEndOfTick) LobbyMovement.tick(player)
+        }
         if (fight != null) {
             if (opponent != null) {
                 fightTick(fight, player, opponent, isEndOfTick)
@@ -244,6 +249,7 @@ object Bot {
             }
             FireAvoidance.tick(player, opponent)
             StepJump.tick(player, opponent)
+            Movement.keepCourse(player)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
         } else if (isEndOfTick) {
             waitTick()
@@ -328,6 +334,7 @@ object Bot {
         if (isEndOfTick) {
             fight.arrowWatch?.tick(player, opponent)
             fight.taunt.tick(player, opponent, distance)
+            fight.flair.tick(player, opponent, distance, fight.strategy.areHandsFree)
         }
         match.endOfTick(distance)
     }
@@ -347,6 +354,7 @@ object Bot {
                 val fight = fight ?: return
                 if (!fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onHitLanded() }
                 fight.hitBlock.onHitLanded(player)
+                fight.flair.onHitLanded(player, fight.strategy.areHandsFree)
             }
             player.entityId -> {
                 match.hitTaken(Clock.now())
@@ -405,7 +413,7 @@ object Bot {
         }
         match.won = won
         flow.onResult()
-        if (isRunning && won && settings.winSneak) Celebration.start()
+        if (isRunning && won) Celebration.start(sneaks = settings.winSneak, turns = settings.winSpin)
     }
 
     private fun onTitle(text: String) {

@@ -12,10 +12,10 @@ class FullTurnTest {
     private val turn = FullTurn()
 
     /** Fait le tour, avec un adversaire qui se décale de [drift] degrés à chaque demi-tick, et rend chaque pas. */
-    private fun run(gap: Float, drift: Float = 0f): List<Float> {
+    private fun run(gap: Float, drift: Float = 0f, pace: FullTurn.Pace = FullTurn.Pace.CALM, turns: Int = 1): List<Float> {
         var left = gap
         val steps = ArrayList<Float>()
-        turn.start(gap)
+        turn.start(gap, pace, turns)
         while (steps.size < 200) {
             val step = turn.step(left) ?: break
             steps += step
@@ -56,6 +56,25 @@ class FullTurnTest {
         val steps = run(0f)
         val fastest = steps.maxOrNull()!!
         assertTrue(steps.first() < fastest / 2 && steps.last() < fastest / 2, "$steps")
+    }
+
+    @Test
+    fun `every pace makes a full turn in the time it has`() {
+        // Un saut dure vingt-quatre demi-ticks. Un joueur touché ne peut pas l'être de nouveau pendant vingt demi-ticks
+        for ((pace, longest) in listOf(FullTurn.Pace.LEAP to 20, FullTurn.Pace.FLASH to 15)) {
+            for (gap in listOf(0f, 40f, -40f)) {
+                val steps = run(gap, pace = pace)
+                assertEquals(360f + abs(gap), abs(steps.sum()), 15f, "$pace")
+                assertTrue(steps.size <= longest, "$pace, $gap : ${steps.size}")
+            }
+        }
+    }
+
+    @Test
+    fun `it can make two turns without slowing down in between`() {
+        val steps = run(0f, turns = 2)
+        assertEquals(720f, steps.sum(), 15f)
+        assertTrue(steps.size <= 44, "${steps.size}")
     }
 
     @Test

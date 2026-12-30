@@ -175,10 +175,24 @@ kira.setting.boxingStepBack=Step back after a hit in Boxing
 kira.setting.boxingStepBack.info=Steps back for a quarter of a second after each hit it lands, to stay out of reach of the reply.
 kira.setting.rodDefence=Recover at a distance
 kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
+
+kira.section.style=Style
+kira.setting.greeting=Greet the opponent
+kira.setting.greeting.info=Bows at the start of every other duel or so, while the opponent is still far away.
+kira.setting.hotbarScroll=Scroll through the items
+kira.setting.hotbarScroll.info=Goes from one item to the next while running, from time to time, when the opponent is far away.
+kira.setting.jumpSpin=360° while jumping
+kira.setting.jumpSpin.info=Sometimes makes a full turn during a jump, while running to an opponent more than 11 blocks away.
+kira.setting.bowSpin=360° while drawing the bow
+kira.setting.bowSpin.info=Sometimes makes a full turn before shooting, when the opponent is more than 25 blocks away.
+kira.setting.hitSpin=360° between two hits
+kira.setting.hitSpin.info=Sometimes makes a full turn after three hits in a row, when the bot is ahead. In Classic, OP, Blitz and Boxing.
 kira.setting.tauntSneak=Taunt an opponent who runs away
 kira.setting.tauntSneak.info=Sneaks once or twice when the opponent moves away to heal, but not every time.
-kira.setting.bowSpin=360° while drawing the bow
-kira.setting.bowSpin.info=Makes a full turn before shooting, when the opponent is more than 15 blocks away.
+kira.setting.winSneak=Victory dance
+kira.setting.winSneak.info=Sneaks several times in a row after a win.
+kira.setting.winSpin=Spin after a win
+kira.setting.winSpin.info=Makes two full turns after winning, about half the time.
 
 kira.section.boxing=Boxing
 kira.setting.boxingFish=Switch to the fish
@@ -232,8 +246,6 @@ kira.setting.lobbyOnStop=Back to the lobby when stopped
 kira.setting.lobbyOnStop.info=If you stop the bot just before or just after a duel, it types /hub for you. It never leaves a fight in progress.
 kira.setting.lobbyMovement=Move in the waiting room
 kira.setting.lobbyMovement.info=Runs and jumps at random until the fight starts, away from the void.
-kira.setting.winSneak=Victory dance
-kira.setting.winSneak.info=Sneaks several times in a row after a win.
 kira.setting.antiDetection=Anti-detection
 kira.setting.antiDetection.info=Writes to an opponent who stays away without fighting, and answers their accusations.
 

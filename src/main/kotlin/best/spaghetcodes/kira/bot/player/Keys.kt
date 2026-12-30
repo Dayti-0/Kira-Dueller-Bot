@@ -83,6 +83,10 @@ object Keys {
         KeyBinding.setKeyBindState(heldCodes[i], isDown)
     }
 
+    /** Vrai si un réflexe change une touche en ce moment. */
+    val hasReflex: Boolean
+        get() = forced.any { it }
+
     fun releaseAll() {
         Key.values().forEach(::release)
         reapply()

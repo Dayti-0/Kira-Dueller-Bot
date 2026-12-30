@@ -35,6 +35,11 @@ class Config(private val file: File) : Settings {
     override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
     override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
     override var bowSpin by saved(GENERAL, "bow_spin", defaults.bowSpin)
+    override var jumpSpin by saved(GENERAL, "jump_spin", defaults.jumpSpin)
+    override var hitSpin by saved(GENERAL, "hit_spin", defaults.hitSpin)
+    override var hotbarScroll by saved(GENERAL, "hotbar_scroll", defaults.hotbarScroll)
+    override var greeting by saved(GENERAL, "greeting", defaults.greeting)
+    override var winSpin by saved(GENERAL, "win_spin", defaults.winSpin)
     override var antiDetection by saved(MISC, "anti_detection", defaults.antiDetection)
     override var boxingFish by saved(MISC, "boxing_fish", defaults.boxingFish)
 

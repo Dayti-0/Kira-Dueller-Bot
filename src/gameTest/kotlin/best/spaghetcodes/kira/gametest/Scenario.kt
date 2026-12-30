@@ -67,6 +67,7 @@ object Scenario {
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
+            Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
             Chapter("Partie jouée à la main") { ownGame() }

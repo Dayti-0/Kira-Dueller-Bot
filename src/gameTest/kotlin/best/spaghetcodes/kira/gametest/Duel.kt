@@ -140,6 +140,19 @@ class Duel(
     private var lastYaw = 0f
     private var drawnTurn = 0f
 
+    /** Tours complets sans arc bandé : pour chacun, la distance à l'adversaire, ou -1 après une victoire. */
+    val spins = CopyOnWriteArrayList<Double>()
+    private val recentTurns = ArrayDeque<Float>()
+
+    /** Fois où il a salué l'adversaire, et où il a fait défiler ses objets. */
+    @Volatile var greetings = 0
+        private set
+    @Volatile var scrolls = 0
+        private set
+    private var wasBowing = false
+    private var lastSeenYaw = 0f
+    private val recentSlots = ArrayDeque<Int>()
+
     /** Usure de sa canne : elle casse au-delà de 64. */
     @Volatile var rodWear = 0
         private set
@@ -263,6 +276,7 @@ class Duel(
             State.OVER -> if (ticks == endedAt + 10) summary()
             State.FINISHED -> {}
         }
+        if (state != State.WAITING) countFlair()
         if (player.isSneaking && !wasSneaking) onSneak()
         wasSneaking = player.isSneaking
     }
@@ -413,6 +427,28 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
+    }
+
+    /** Les gestes faits pour le style, vus du serveur. */
+    private fun countFlair() {
+        recentSlots.addLast(player.inventory.currentItem)
+        if (recentSlots.size > SCROLL_TICKS) recentSlots.removeFirst()
+        if (recentSlots.distinct().size >= 8) {
+            scrolls++
+            recentSlots.clear()
+        }
+        val isBowing = player.isSneaking && player.rotationPitch > 40
+        if (isBowing && !wasBowing) greetings++
+        wasBowing = isBowing
+
+        val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastSeenYaw)
+        lastSeenYaw = player.rotationYaw
+        if (player.isUsingItem) return recentTurns.clear()
+        recentTurns.addLast(turned)
+        if (recentTurns.size > SPIN_TICKS) recentTurns.removeFirst()
+        if (abs(recentTurns.sum()) < FULL_TURN) return
+        recentTurns.clear()
+        spins += if (won == null) distance else -1.0
     }
 
     private fun countBowSpins() {
@@ -670,6 +706,10 @@ class Duel(
 
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
         const val FULL_TURN = 330f
+
+        /** Durée la plus longue d'un tour complet et d'un défilement des objets, avec un peu de marge. */
+        const val SPIN_TICKS = 14
+        const val SCROLL_TICKS = 12
         const val RANKED = "§b[MVP§c+§b] ${Rival.NAME}"
         const val LINE = "§a▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
     }

@@ -175,10 +175,24 @@ kira.setting.boxingStepBack=Reculer après son coup en Boxing
 kira.setting.boxingStepBack.info=Recule un quart de seconde après chaque coup donné, pour rester hors de portée de la riposte.
 kira.setting.rodDefence=Reprendre des forces à distance
 kira.setting.rodDefence.info=À quatre cœurs ou moins, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
+
+kira.section.style=Style
+kira.setting.greeting=Saluer l'adversaire
+kira.setting.greeting.info=S'incline au début du duel, une fois sur deux, quand l'adversaire est encore loin.
+kira.setting.hotbarScroll=Faire défiler ses objets
+kira.setting.hotbarScroll.info=Passe d'un objet à l'autre en courant, de temps en temps, quand l'adversaire est loin.
+kira.setting.jumpSpin=Faire un 360° en sautant
+kira.setting.jumpSpin.info=Fait de temps en temps un tour complet pendant un saut, en courant vers un adversaire à plus de 11 blocs.
+kira.setting.bowSpin=Faire un 360° en bandant l'arc
+kira.setting.bowSpin.info=Fait parfois un tour complet sur lui-même avant de tirer, quand l'adversaire est à plus de 25 blocs.
+kira.setting.hitSpin=Faire un 360° entre deux coups
+kira.setting.hitSpin.info=Fait parfois un tour complet après trois coups donnés d'affilée, quand le bot mène. En Classic, OP, Blitz et Boxing.
 kira.setting.tauntSneak=Narguer un adversaire qui fuit
 kira.setting.tauntSneak.info=S'accroupit une ou deux fois quand l'adversaire s'éloigne pour se soigner, mais pas à chaque fois.
-kira.setting.bowSpin=Faire un 360° en bandant l'arc
-kira.setting.bowSpin.info=Fait un tour complet sur lui-même avant de tirer, quand l'adversaire est à plus de 15 blocs.
+kira.setting.winSneak=Danse de la victoire
+kira.setting.winSneak.info=S'accroupit plusieurs fois de suite après avoir gagné.
+kira.setting.winSpin=Tourner après une victoire
+kira.setting.winSpin.info=Fait deux tours sur lui-même après avoir gagné, une fois sur deux.
 
 kira.section.boxing=Boxing
 kira.setting.boxingFish=Passer au poisson
@@ -232,8 +246,6 @@ kira.setting.lobbyOnStop=Revenir au lobby à l'arrêt
 kira.setting.lobbyOnStop.info=Si vous arrêtez le bot juste avant ou juste après un duel, il tape /hub pour vous. Il ne quitte jamais un combat en cours.
 kira.setting.lobbyMovement=Bouger dans la salle d'attente
 kira.setting.lobbyMovement.info=Court et saute au hasard jusqu'au début du combat, sans approcher du vide.
-kira.setting.winSneak=Danse de la victoire
-kira.setting.winSneak.info=S'accroupit plusieurs fois de suite après avoir gagné.
 kira.setting.antiDetection=Anti-détection
 kira.setting.antiDetection.info=Écrit à l'adversaire s'il reste loin sans se battre, et répond à ses accusations.
 

@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Phase
+import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.core.HitBlockMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
@@ -43,6 +44,27 @@ suspend fun Steps.duelOptions() {
     settings.sendStartMessage = false
     settings.winSneak = false
     settings.hitBlock = false
+}
+
+/** Des gestes pour le style, dans des duels où il se bat quand même. */
+suspend fun Steps.flair() {
+    Whim.isConstant = true
+    val duels = listOf(BotMode.OP, BotMode.BOXING, BotMode.CLASSIC, BotMode.CLASSIC_V2).mapNotNull { mode ->
+        if (!Bot.isRunning) startBot(mode)
+        duelIn(mode)?.also {
+            val spins = it.spins.joinToString { distance -> if (distance < 0) "après" else "%.0f".format(distance) }
+            Report.note("${mode.displayName} : ${it.greetings} saluts, ${it.scrolls} défilements, tours complets à [$spins] blocs")
+        }
+    }
+    pause(1500)
+    Whim.isConstant = false
+    val spins = duels.flatMap { it.spins }
+    Report.check("Il salue l'adversaire une fois par duel, au plus", duels.all { it.greetings <= 1 } && duels.count { it.greetings == 1 } >= 2, duels.map { it.greetings })
+    Report.check("Il fait défiler ses objets en courant", duels.any { it.scrolls > 0 }, duels.map { it.scrolls })
+    Report.check("Il fait un tour complet entre deux coups", spins.any { it in 0.0..7.0 }, "%d fois".format(spins.count { it in 0.0..7.0 }))
+    Report.note("Tours complets de loin, en sautant : ${spins.count { it > 7 }}")
+    val victories = duels.filter { it.won == true }
+    Report.check("Il tourne sur lui-même après une victoire", victories.isNotEmpty() && victories.all { it.spins.count { d -> d < 0 } in 1..2 }, victories.map { it.spins.count { d -> d < 0 } })
 }
 
 /** Hypixel ne répond pas toujours à une demande, et en refuse parfois. */
