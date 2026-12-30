@@ -18,7 +18,7 @@ import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemBow
 
 /**
- * Gestes qui ne servent à rien, pour le style : salut, objets qui défilent, tours complets.
+ * Gestes qui ne servent à rien, pour le style : salut, coups dans le vide, tours complets.
  *
  * Chacun n'a lieu que si le bot ne fait rien d'autre et s'il ne risque presque rien, et pas à chaque occasion. Un
  * objet par partie. Le tour à l'arc et la danse de la victoire sont à part.
@@ -26,10 +26,12 @@ import net.minecraft.item.ItemBow
 class Flair(private val match: Match) {
 
     private val bow = Script()
-    private val scroll = Script()
+    private val punches = Script()
+    private var weaponSlot = 0
+    private var handSlot = 0
 
     private var hasGreeted = false
-    private var scrollAt = 0L
+    private var punchAt = 0L
     private var leapAt = 0L
 
     /** Le saut du tour complet est demandé, mais les pieds touchaient encore le sol au dernier tick. */
@@ -43,22 +45,23 @@ class Flair(private val match: Match) {
         val now = Clock.now()
         val isCalm = distance >= SAFE_DISTANCE && isFree(player, areHandsFree) && opponent.heldItem?.item !is ItemBow
         if (bow.isRunning && !isCalm) straighten()
+        if (punches.isRunning && !isCalm) takeWeapon()
         if (isLeaping) return leap(player, isCalm, now)
-        if (!isCalm || bow.isRunning || scroll.isRunning) return
+        if (!isCalm || bow.isRunning || punches.isRunning) return
         when {
             !hasGreeted -> {
                 hasGreeted = true
                 leapAt = now + if (Whim.strikes(LEAP_CHANCE)) RandomUtils.randomIntInRange(0, 600) else RandomUtils.randomIntInRange(10_000, 20_000)
-                scrollAt = now + RandomUtils.randomIntInRange(400, 2000)
+                punchAt = now + RandomUtils.randomIntInRange(400, 2000)
                 if (settings.greeting && now - match.startedAt < GREETING_MS && Whim.strikes(GREETING_CHANCE)) greet()
             }
             settings.jumpSpin && now >= leapAt && Keys.isDown(Key.FORWARD) && (player.onGround || player.motionY > RISING) -> {
                 isLeaping = true
                 if (player.onGround) Movement.singleJump(RandomUtils.randomIntInRange(130, 190)) else leap(player, isCalm, now)
             }
-            settings.hotbarScroll && now >= scrollAt -> {
-                scrollAt = now + RandomUtils.randomIntInRange(10_000, 20_000)
-                scroll(player)
+            settings.airPunch && now >= punchAt && distance >= PUNCH_DISTANCE -> {
+                punchAt = now + RandomUtils.randomIntInRange(10_000, 20_000)
+                punch(player)
             }
         }
     }
@@ -92,26 +95,37 @@ class Flair(private val match: Match) {
         Aim.nodPitch = null
     }
 
-    /** Fait défiler les neuf cases de la barre et revient à la première, sauf si le bot prend un objet entre-temps. */
-    private fun scroll(player: EntityPlayer) {
+    /** Range son arme, donne quelques coups dans le vide à main nue, puis la reprend. Sans case vide, il s'en passe. */
+    private fun punch(player: EntityPlayer) {
         val inventory = player.inventory
-        val first = inventory.currentItem
-        if (Inventory.HOTBAR.count { inventory.getStackInSlot(it) != null } < FEWEST_ITEMS) return
-        val step = if (RandomUtils.randomBool()) 1 else SLOTS - 1
-        scroll.run {
-            var slot = first
-            repeat(SLOTS) {
-                if (mc.thePlayer !== player || inventory.currentItem != slot || Keys.isDown(Key.USE)) return@run
-                slot = (slot + step) % SLOTS
-                Inventory.selectSlot(slot)
-                yield(TICK_MS)
+        val bareHand = Inventory.HOTBAR.firstOrNull { inventory.getStackInSlot(it) == null } ?: return
+        weaponSlot = inventory.currentItem
+        handSlot = bareHand
+        Inventory.selectSlot(bareHand)
+        punches.run {
+            pause(80..140)
+            repeat(RandomUtils.randomIntInRange(3, 6)) {
+                if (mc.thePlayer !== player || !Inventory.hasChosen(bareHand)) return@run
+                // Le bras seulement : le bouton enfoncé casserait le bloc visé
+                player.swingItem()
+                pause(140..230)
             }
+            takeWeapon()
         }
+    }
+
+    /** Reprend l'arme, sauf si le bot a déjà pris autre chose. */
+    private fun takeWeapon() {
+        punches.cancel()
+        if (Inventory.hasChosen(handSlot)) Inventory.selectSlot(weaponSlot)
     }
 
     private companion object {
         /** Les deux joueurs se rapprochent de six blocs pendant un tour. */
         const val SAFE_DISTANCE = 11f
+
+        /** Le temps de donner quelques coups avant d'être à [SAFE_DISTANCE], où il reprend son arme. */
+        const val PUNCH_DISTANCE = 14f
 
         /** Le saut vient de commencer : il reste le temps d'un tour avant de retomber. */
         const val RISING = 0.2
@@ -124,9 +138,5 @@ class Flair(private val match: Match) {
         const val LEAP_CHANCE = 50
 
         const val LEAP_WAIT_MS = 500L
-
-        const val SLOTS = 9
-        const val FEWEST_ITEMS = 3
-        const val TICK_MS = 50L
     }
 }

@@ -27,7 +27,7 @@ Kira joue dix modes, chacun avec sa propre façon de combattre.
 
 À l'épée, il coupe la route à un adversaire qui fuit ou qui le tient à distance, et le coince contre un mur. Tant que l'adversaire peut frapper, il le garde dans son viseur. Presque mort et mené, il le tient lui-même à l'écart à coups de canne, sans se laisser enfermer dans un coin, le temps que sa vie remonte.
 
-Quel que soit le mode, il saute à l'instant où un coup d'épée le touche, pour moins reculer. Il esquive les flèches, pare à l'épée celles qu'il ne peut pas éviter, évite le feu au sol, saute sans arrêt sous un plafond bas pour aller plus vite, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées. Pour le style, il fait aussi, de temps en temps, un tour complet sur lui-même en bandant son arc ou en sautant, salue l'adversaire, fait défiler ses objets et tourne après une victoire. Tout cela se coupe dans le menu.
+Quel que soit le mode, il saute à l'instant où un coup d'épée le touche, pour moins reculer. Il esquive les flèches, pare à l'épée celles qu'il ne peut pas éviter, évite le feu au sol, saute sans arrêt sous un plafond bas pour aller plus vite, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées. Pour le style, il fait aussi, de temps en temps, un tour complet sur lui-même en bandant son arc ou en sautant, salue l'adversaire, tape dans le vide à main nue et tourne après une victoire. Tout cela se coupe dans le menu.
 
 Entre deux combats, il peut aussi :
 

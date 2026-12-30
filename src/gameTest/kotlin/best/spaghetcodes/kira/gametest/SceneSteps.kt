@@ -142,7 +142,8 @@ suspend fun Steps.taunts() {
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
     // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
-    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
+    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.isNotEmpty() && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs en ${duel.seconds} s")
+    Report.check("Il reprend son arme avant le contact", duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. */
