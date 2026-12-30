@@ -180,7 +180,7 @@ kira.setting.recoilJump.info=Jumps at the very moment a sword hit lands: the bot
 kira.setting.idleGuard=Block without hitting
 kira.setting.idleGuard.info=Also raises the sword without having landed a hit, as soon as the opponent can reach. The bot loses less health, but blocks twice as often.
 kira.setting.rodDefence=Recover at a distance
-kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
+kira.setting.rodDefence.info=Below five and a half hearts, keeps the opponent away with the rod while health comes back.
 
 kira.section.style=Style
 kira.setting.greeting=Greet the opponent

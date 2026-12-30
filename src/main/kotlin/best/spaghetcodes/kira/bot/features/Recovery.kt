@@ -24,21 +24,22 @@ class Recovery(private val now: () -> Long = Clock::now) {
      *
      * @param mine vie du joueur, [his] celle de l'adversaire
      * @param timeLeftMs temps qui reste avant l'égalité
+     * @param canStart faux face à un tireur : s'éloigner ne ferait que lui offrir une cible
      */
-    fun update(mine: Float, his: Float, timeLeftMs: Long): Boolean {
+    fun update(mine: Float, his: Float, timeLeftMs: Long, canStart: Boolean = true): Boolean {
         if (!isUnderway || mine > this.mine) waitingSince = now()
         if (now() - waitingSince > PROOF_MS) isUseless = true
         this.mine = mine
         val isBehind = his - mine >= LEAD && mine < (if (isUnderway) FULL else LOW)
-        isUnderway = isBehind && !isUseless && timeLeftMs > CLOSING_MS
+        isUnderway = isBehind && (isUnderway || canStart) && !isUseless && timeLeftMs > CLOSING_MS
         return isUnderway
     }
 
     private companion object {
         const val FULL = 20f
 
-        /** Un peu plus de quatre cœurs : deux ou trois coups d'épée avant de perdre. */
-        const val LOW = 8.5f
+        /** Cinq cœurs et demi : de quoi survivre aux premiers lancers manqués. */
+        const val LOW = 11f
 
         /** Un cœur d'avance à l'adversaire ne justifie plus d'attendre. */
         const val LEAD = 2f

@@ -12,6 +12,13 @@ class RecoveryTest {
     private fun update(mine: Float, his: Float, timeLeftMs: Long = 300_000) = recovery.update(mine, his, timeLeftMs)
 
     @Test
+    fun `against someone who shoots, it does not start but it carries on`() {
+        assertFalse(recovery.update(6f, 20f, 200_000, canStart = false))
+        assertTrue(recovery.update(6f, 20f, 200_000, canStart = true))
+        assertTrue(recovery.update(6f, 20f, 200_000, canStart = false))
+    }
+
+    @Test
     fun `it starts with little life left, against an opponent who has more`() {
         assertFalse(update(mine = 12f, his = 20f))
         assertFalse(update(mine = 6f, his = 7f))

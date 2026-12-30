@@ -53,7 +53,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
     private val approach = Approach(opponentWatch)
-    private val defence = RodDefence(match, rod, opponentWatch)
+    private val defence = RodDefence(match, rod, opponentWatch, SWORD_DISTANCE)
 
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
     private val potion = Script()
@@ -282,6 +282,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     }
 
     private companion object {
+        /** Avec l'effet de vitesse, l'adversaire est au contact avant que la canne soit relancée. */
+        const val SWORD_DISTANCE = 4f
+
         /** Valeurs de dégâts des potions jetables du kit. */
         const val SPLASH_REGENERATION = 16385
         const val SPLASH_SPEED = 16386

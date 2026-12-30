@@ -180,7 +180,7 @@ kira.setting.recoilJump.info=Saute à l'instant où un coup d'épée arrive : le
 kira.setting.idleGuard=Parer sans frapper
 kira.setting.idleGuard.info=Lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut toucher. Le bot perd moins de vie, mais bloque deux fois plus souvent.
 kira.setting.rodDefence=Reprendre des forces à distance
-kira.setting.rodDefence.info=À quatre cœurs ou moins, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
+kira.setting.rodDefence.info=Sous cinq cœurs et demi, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
 
 kira.section.style=Style
 kira.setting.greeting=Saluer l'adversaire

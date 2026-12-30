@@ -12,13 +12,14 @@ import net.minecraft.util.Vec3
 /**
  * Se protège des flèches là où l'adversaire a aussi une épée.
  *
- * De loin, [ArrowDodge] court sur le côté. Plus près, tourner la tête donnerait l'avantage à l'adversaire : le bot
- * le garde dans son viseur, court en biais et change de côté avec les touches. La flèche qu'il n'a plus le temps
- * d'éviter, il la pare à l'épée.
+ * Tant que l'arc se bande, [SideJump] enchaîne les sauts de côté et pare en l'air. De loin, [ArrowDodge] évite la
+ * flèche partie. Plus près, tourner la tête donnerait l'avantage à l'adversaire : le bot le garde dans son viseur et
+ * court en biais. La flèche qu'il n'a plus le temps d'éviter, il la pare à l'épée.
  */
 class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch, private val parry: SwordParry) {
 
     private val dodge = ArrowDodge(bow, minDistance = FAR)
+    private val sideJump = SideJump(parry)
     private var side = Side.random()
     private var turnAt = 0L
     private var lastDrawnAt = 0L
@@ -33,13 +34,21 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
      */
     fun tick(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         parry.update()
+        // De loin, la flèche s'évite mieux qu'elle ne se pare : une fois au sol, le bot est prêt à repartir
+        if (sideJump.isActive && distance >= FAR && player.onGround) {
+            sideJump.stop()
+            parry.stop()
+        }
         if (!isRodOut && !parry.isActive && dodge.tick(player, distance)) {
             isMoving = false
             return true
         }
         val wasMoving = isMoving
         isMoving = distance >= MIN_DISTANCE && !bow.isDrawing && react(player, distance, isRodOut, keepsAway)
-        if (wasMoving && !isMoving) Strafe.stop()
+        if (wasMoving && !isMoving) {
+            Strafe.stop()
+            sideJump.stop()
+        }
         return isMoving
     }
 
@@ -49,7 +58,9 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         val arrow = IncomingArrow.all(player).filter { it.gap(0.0) < NEAR }.minByOrNull { it.pass.ticks }
         return when {
             arrow != null -> evade(player, arrow, isRodOut, keepsAway)
-            parry.isActive -> {
+            // En sautant de côté, la parade s'arrête au sol pour repartir
+            parry.isActive && !(sideJump.isActive && watch.isDrawingBow && player.onGround) -> {
+                Aim.heldYaw = null
                 if (watch.isDrawingBow && parry.lastsFor < MAX_GUARD_MS) parry.hold(ARROW_DELAY_MS + 50)
                 Movement.startForward()
                 true
@@ -64,6 +75,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     // --- La flèche est partie
 
     private fun evade(player: EntityPlayer, arrow: IncomingArrow, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+        sideJump.stop()
         val arrivesIn = (arrow.pass.ticks * 50).toLong() + PARRY_MARGIN_MS
         if (parry.isActive) {
             parry.hold(arrivesIn)
@@ -99,6 +111,11 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         if (!keepsAway && drawn < SHOT_MS && canReachBeforeShot(distance, drawn)) return rush()
         if (!keepsAway && drawn >= SHOT_MS && distance < POINT_BLANK && !isRodOut && parry.isPossible) return guard(player)
         if (drawn < WATCH_FROM_MS) return false
+        if (!keepsAway && !isRodOut && sideJump.isPossible && (player.onGround || sideJump.isActive)) {
+            sideJump.tick(player) { hasRoom(player, it, keepsAway = false) }
+            return true
+        }
+        sideJump.stop()
         if (now >= turnAt) {
             side = side.opposite
             turnAt = now + RandomUtils.randomIntInRange(TURN_MIN_MS, TURN_MAX_MS)
@@ -154,7 +171,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
 
     internal companion object {
         /** Au-delà, [ArrowDodge] a le temps de se tourner et de sauter. */
-        private const val FAR = 18f
+        private const val FAR = 14f
 
         /** Plus près, c'est un combat à l'épée : autant frapper. */
         private const val MIN_DISTANCE = 4.5f

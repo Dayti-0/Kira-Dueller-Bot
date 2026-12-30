@@ -63,7 +63,7 @@ class Retreat {
         val cramped = 1 - roomBehind(myX, myZ, (myX - hisX) / gap, (myZ - hisZ) / gap, space)
         val changes = abs(way.forward - this.way.forward) + abs(way.left - this.way.left)
         val preferred = if (way.left == (if (side == Side.LEFT) 1 else -1)) 0.0 else SIDE
-        return danger * danger + ROOM * cramped + CHANGE * changes + preferred +
+        return danger * danger + ROOM * cramped * cramped * cramped + CHANGE * changes + preferred +
             (if (way.forward > 0) FORWARD else if (way.forward < 0) BACK else 0.0)
     }
 
@@ -83,8 +83,8 @@ class Retreat {
         private const val WALK = 0.216
         private const val RUN = 0.28
 
-        /** Vitesse moyenne de l'adversaire vers le bot, ralenti par les coups de canne. */
-        private const val APPROACH = 0.16
+        /** Vitesse moyenne de l'adversaire vers le bot, ralenti par les coups de canne. Un lancer sur deux au moins manque. */
+        private const val APPROACH = 0.25
 
         /** Durée essayée d'avance, en ticks. */
         private const val HORIZON = 16.0
@@ -98,8 +98,8 @@ class Retreat {
         private const val BODY = 0.4
         private const val RANGE = 12.0
 
-        /** Ce que pèse la place qui manque, le danger pesant 1. */
-        private const val ROOM = 2.0
+        /** Ce que pèse la place qui manque, le danger pesant 1. Au cube : longer un mur coûte peu, un coin coûte cher. */
+        private const val ROOM = 6.0
 
         /** Petites préférences, pour départager : garder ses touches, son côté, et reculer plutôt qu'avancer. */
         private const val CHANGE = 0.02

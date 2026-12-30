@@ -17,8 +17,13 @@ import net.minecraft.util.Vec3
  * Chaque hameçon qui touche lui fait perdre quatre blocs : un sur deux suffit à le garder hors de portée. Entre les
  * lancers, le bot va là où il garde de la place derrière lui, voir [Retreat]. Si l'adversaire passe quand même,
  * l'épée prend le relais.
+ *
+ * @property swordDistance de plus près, un coup d'épée repousse mieux que la canne. À augmenter contre un adversaire rapide
  */
-class RodDefence(private val match: Match, private val rod: RodTactics, private val opponentWatch: OpponentWatch) {
+class RodDefence(
+    private val match: Match, private val rod: RodTactics, private val opponentWatch: OpponentWatch,
+    private val swordDistance: Float = SWORD_DISTANCE
+) {
 
     private val opponentLife = OpponentLife()
     private val recovery = Recovery()
@@ -38,7 +43,7 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
 
     /** À appeler à chaque passage. Vrai si la stratégie ne doit rien faire d'autre. */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        if (!isWanted(player, opponent) || distance < SWORD_DISTANCE || !Kira.settings.rodDefence || !Inventory.has("rod")) {
+        if (!isWanted(player, opponent) || distance < swordDistance || !Kira.settings.rodDefence || !Inventory.has("rod")) {
             stop()
             return false
         }
@@ -56,7 +61,8 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
         return recovery.update(
             mine = player.health + player.absorptionAmount,
             his = board.lifeOf(opponent.name) ?: (opponentLife.value + opponent.absorptionAmount),
-            timeLeftMs = board.timeLeftMs ?: (match.startedAt + USUAL_DURATION_MS - Clock.now())
+            timeLeftMs = board.timeLeftMs ?: (match.startedAt + USUAL_DURATION_MS - Clock.now()),
+            canStart = !opponentWatch.usedBowWithin(BOW_MS)
         )
     }
 
@@ -94,8 +100,10 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
     }
 
     private companion object {
-        /** De plus près, un coup d'épée repousse mieux que la canne. */
         const val SWORD_DISTANCE = 3.3f
+
+        /** L'adversaire a eu son arc en main depuis moins longtemps : il tirera encore. */
+        const val BOW_MS = 10_000L
 
         /** Plus loin, un hameçon manque souvent sa cible. */
         const val CAST = 9f
@@ -103,8 +111,8 @@ class RodDefence(private val match: Match, private val rod: RodTactics, private 
         /** Celui qui bande son arc ne bouge presque plus, et l'hameçon dévie son tir. */
         const val LONG_CAST = 11f
 
-        /** En blocs par tick. */
-        const val HOOK_SPEED = 1.4f
+        /** En blocs par tick. Plus que la vraie vitesse : un lancer un peu tôt vaut mieux qu'un adversaire déjà au contact. */
+        const val HOOK_SPEED = 2f
 
         /** Durée d'un duel, quand le serveur ne montre pas le temps restant. */
         const val USUAL_DURATION_MS = 300_000L
