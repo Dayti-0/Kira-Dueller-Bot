@@ -89,10 +89,18 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
             bend = open
             return true
         }
-        // Trop à l'étroit pour tourner en rond : il va le plus loin possible, puis s'arrête et regarde autour de lui
+        // Trop à l'étroit pour tourner en rond : il va le plus loin possible, puis s'arrête et se retourne
         val (longest, ticks) = bends().map { it to path.length(it, 0) }.maxByOrNull { it.second }!!
-        if (ticks >= STOP_TICKS || bend.ticks <= 0) bend = longest
-        return ticks >= STOP_TICKS
+        val canRun = ticks >= STOP_TICKS
+        bend = if (canRun) longest else Bend(kind.sharpestTurn * sideToLookAt(), 1)
+        return canRun
+    }
+
+    /** Toujours du même côté pour vite trouver une issue, sauf s'il a déjà fait un tour complet. */
+    private fun sideToLookAt(): Int = when {
+        abs(spin) > FULL_TURN -> -sign(spin).toInt()
+        turn == 0f -> randomSide()
+        else -> sign(turn).toInt()
     }
 
     /** Le virage en cours, puis d'autres au hasard, et enfin les deux plus serrés : l'un d'eux au moins est toujours possible. */
@@ -140,9 +148,9 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
     /** Les chemins possibles à partir de [start]. */
     private inner class Path(private val start: Walk, private val floor: Floor) {
 
-        /** Au départ il peut être tout au bord : la distance à garder grandit alors peu à peu. -1 s'il est déjà hors du terrain. */
+        /** Au départ il peut être tout au bord : la distance à garder grandit alors peu à peu. Négative s'il en dépasse déjà. */
         private val startMargin = generateSequence(kind.margin) { it - 0.2 }.takeWhile { it >= 0 }
-            .firstOrNull { levelAt(start, start.ground, it) != null } ?: -1.0
+            .firstOrNull { levelAt(start, start.ground, it) != null } ?: -OVERHANG
 
         fun isOpen(bend: Bend, hopTicks: Int): Boolean = length(bend, hopTicks) == ENDLESS
 
@@ -164,16 +172,22 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
                 turn += ((if (isBending) bend.turn else circle) - turn).coerceIn(-kind.easing, kind.easing)
                 walk.yaw += turn
                 walk.step(Walk.Input(1, if (isBending) bend.left else 0, tick < hopTicks))
-                val margin = (startMargin + tick * MARGIN_GROWTH).coerceAtMost(kind.margin)
-                if (margin >= 0) level = levelAt(walk, level, margin) ?: return tick
+                level = levelAt(walk, level, (startMargin + tick * MARGIN_GROWTH).coerceAtMost(kind.margin)) ?: return tick
             }
             return ENDLESS
         }
 
         /** Hauteur du sol sous le joueur, ou null si l'un des blocs à moins de [margin] de lui n'est pas praticable. */
         private fun levelAt(walk: Walk, level: Double, margin: Double): Double? {
+            if (margin < 0) return footing(walk, level)
             for (dx in -1..1) for (dz in -1..1) heightAt(walk.x + dx * margin, walk.z + dz * margin, level) ?: return null
             return heightAt(walk.x, walk.z, level)
+        }
+
+        /** Hauteur du sol sous l'un de ses pieds, ou null si plus rien ne le retient. */
+        private fun footing(walk: Walk, level: Double): Double? {
+            for (dx in -1..1) for (dz in -1..1) heightAt(walk.x + dx * HALF_WIDTH, walk.z + dz * HALF_WIDTH, level)?.let { return it }
+            return null
         }
 
         private fun heightAt(x: Double, z: Double, level: Double) = floor.heightAt(floor(x).toInt(), floor(z).toInt(), level)
@@ -195,6 +209,12 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
         /** Le temps de retomber d'un saut et de prendre le virage, avant de vraiment tourner en rond. */
         const val SETTLE_TICKS = 25
         const val MARGIN_GROWTH = 0.15
+
+        /** Un joueur tient encore au bord d'un bloc quand son milieu en dépasse de presque la moitié de sa largeur. */
+        const val HALF_WIDTH = 0.29
+
+        /** Divisé par [MARGIN_GROWTH] : les ticks qu'il a alors pour revenir. */
+        const val OVERHANG = 0.6
 
         const val FULL_TURN = 360f
         const val MIN_ANGLE = 40f

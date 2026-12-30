@@ -30,9 +30,9 @@ object LobbyMovement {
         val kind = kind ?: return
         if (!Kira.settings.lobbyMovement) return stop()
 
-        // Un joueur éliminé vole : rien ne l'arrête, et sauter le ferait monter
+        // Rien n'arrête un joueur éliminé, qui vole ; et de l'eau, il faut sortir
         val isFlying = player.capabilities.isFlying
-        val floor = if (isFlying) Floor { _, _, from -> from } else columns(player, kind)
+        val floor = if (isFlying || player.isInWater) Floor { _, _, from -> from } else columns(player, kind)
         val step = stroll.next(Walk(player, WorldUtils.groundBelow(player)), player.rotationPitch, floor)
 
         player.rotationYaw += step.turn
@@ -41,6 +41,7 @@ object LobbyMovement {
         if (step.input.forward > 0) Movement.startForward() else Movement.stopForward()
         if (step.input.left > 0) Movement.startLeft() else Movement.stopLeft()
         if (step.input.left < 0) Movement.startRight() else Movement.stopRight()
+        // En vol, sauter ferait monter
         if (step.input.jumps && !isFlying) Movement.startJumping() else Movement.stopJumping()
     }
 
