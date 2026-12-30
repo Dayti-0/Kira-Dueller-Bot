@@ -197,7 +197,7 @@ Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son dem
 
 `FullTurn` fait faire un tour complet au bot pendant qu'il bande son arc. `BowShooter` le demande de temps en temps. `Aim` ne le commence que si l'adversaire est à plus de 25 blocs, et y renonce s'il arrive à moins de 15 blocs ou si un cap est imposé, par exemple pour esquiver une flèche. Le tour finit bien avant la pleine charge : il reste environ une demi-seconde pour viser.
 
-`Flair` réunit les autres gestes faits pour le style : le salut, les objets qui défilent, le tour complet en sautant et celui entre deux coups. Il ne les commence que si le bot a les mains libres et si l'adversaire est loin, ou vient d'être touché. Pendant ces tours, `Movement.keepCourse` change de touches à mesure que le regard tourne : le bot continue de courir tout droit. Les tours d'après victoire sont dans `Celebration`. `Whim` tire au sort si le bot en a envie : aucun de ces gestes n'a lieu à chaque occasion.
+`Flair` réunit les autres gestes faits pour le style : le salut, les objets qui défilent, le tour complet en sautant. Il ne les commence que si le bot a les mains libres et si l'adversaire est loin. Pendant ce tour, `Movement.keepCourse` change de touches à mesure que le regard tourne : le bot continue de courir tout droit. Les tours d'après victoire sont dans `Celebration`. `Whim` tire au sort si le bot en a envie : aucun de ces gestes n'a lieu à chaque occasion.
 
 ## Ajouter un réglage
 

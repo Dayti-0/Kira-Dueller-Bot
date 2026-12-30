@@ -49,7 +49,6 @@ fun setSpins(isOn: Boolean) {
     val settings = Kira.settings
     settings.bowSpin = isOn
     settings.jumpSpin = isOn
-    settings.hitSpin = isOn
     settings.winSpin = isOn
 }
 

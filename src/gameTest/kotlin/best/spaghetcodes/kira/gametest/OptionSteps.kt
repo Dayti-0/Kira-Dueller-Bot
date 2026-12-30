@@ -70,8 +70,8 @@ suspend fun Steps.flair() {
     val spins = duels.flatMap { it.spins }
     Report.check("Il salue l'adversaire une fois par duel, au plus", duels.all { it.greetings <= 1 } && duels.count { it.greetings == 1 } >= 2, duels.map { it.greetings })
     Report.check("Il fait défiler ses objets en courant", duels.any { it.scrolls > 0 }, duels.map { it.scrolls })
-    Report.check("Il fait un tour complet entre deux coups", spins.any { it in 0.0..7.0 }, "%d fois".format(spins.count { it in 0.0..7.0 }))
-    Report.note("Tours complets de loin, en sautant : ${spins.count { it > 7 }}")
+    val leaps = spins.filter { it >= 0 }
+    Report.check("Il fait un tour complet en sautant, de loin", leaps.any { it > 5 }, leaps.map { "%.0f".format(it) })
     val victories = duels.filter { it.won == true }
     Report.check("Il tourne sur lui-même après une victoire", victories.isNotEmpty() && victories.all { it.spins.count { d -> d < 0 } in 1..2 }, victories.map { it.spins.count { d -> d < 0 } })
 }

@@ -1,7 +1,6 @@
 package best.spaghetcodes.kira.bot.control
 
 import best.spaghetcodes.kira.Kira
-import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.pause
@@ -35,7 +34,6 @@ class Flair(private val match: Match) {
 
     /** Le saut du tour complet est demandé, mais les pieds touchaient encore le sol au dernier tick. */
     private var isLeaping = false
-    private var spunAt = 0L
 
     private val settings: Settings
         get() = Kira.settings
@@ -63,20 +61,6 @@ class Flair(private val match: Match) {
                 scroll(player)
             }
         }
-    }
-
-    /**
-     * L'adversaire touché ne peut pas l'être de nouveau pendant une demi-seconde : le temps d'un tour complet, si le
-     * bot mène.
-     */
-    fun onHitLanded(player: EntityPlayer, areHandsFree: Boolean) {
-        val now = Clock.now()
-        if (!settings.hitSpin || match.mode !in MODES_WITH_HIT_SPIN || match.combo < SPIN_COMBO || now - spunAt < SPIN_PAUSE_MS) return
-        if (match.hitsLanded - match.hitsTaken < SPIN_LEAD || player.health < SPIN_HEALTH) return
-        if (!isFree(player, areHandsFree) || Aim.heldYaw != null) return
-        spunAt = now
-        if (!Whim.strikes(SPIN_CHANCE)) return
-        Aim.turnAround(FullTurn.Pace.FLASH)
     }
 
     private fun isFree(player: EntityPlayer, areHandsFree: Boolean): Boolean =
@@ -144,20 +128,5 @@ class Flair(private val match: Match) {
         const val SLOTS = 9
         const val FEWEST_ITEMS = 3
         const val TICK_MS = 50L
-
-        /** Coups d'affilée sans en prendre un : l'adversaire recule encore. */
-        const val SPIN_COMBO = 3
-        const val SPIN_PAUSE_MS = 10_000L
-        const val SPIN_CHANCE = 40
-
-        /** Coups d'avance, et points de vie : le bot mène. */
-        const val SPIN_LEAD = 2
-        const val SPIN_HEALTH = 10f
-
-        /**
-         * Là où ce tour ne coûte rien. En UHC et en NoDebuff, il ferait perdre un duel sur vingt. En Sumo, le bot regarde
-         * où est le vide, et en Combo, l'adversaire touché peut l'être de nouveau aussitôt.
-         */
-        val MODES_WITH_HIT_SPIN = setOf(BotMode.CLASSIC, BotMode.CLASSIC_V2, BotMode.OP, BotMode.BLITZ, BotMode.BOXING)
     }
 }

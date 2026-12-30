@@ -59,14 +59,12 @@ class FullTurnTest {
     }
 
     @Test
-    fun `every pace makes a full turn in the time it has`() {
-        // Un saut dure vingt-quatre demi-ticks. Un joueur touché ne peut pas l'être de nouveau pendant vingt demi-ticks
-        for ((pace, longest) in listOf(FullTurn.Pace.LEAP to 20, FullTurn.Pace.FLASH to 15)) {
-            for (gap in listOf(0f, 40f, -40f)) {
-                val steps = run(gap, pace = pace)
-                assertEquals(360f + abs(gap), abs(steps.sum()), 15f, "$pace")
-                assertTrue(steps.size <= longest, "$pace, $gap : ${steps.size}")
-            }
+    fun `a turn in the air ends before landing`() {
+        // Un saut dure vingt-quatre demi-ticks
+        for (gap in listOf(0f, 40f, -40f)) {
+            val steps = run(gap, pace = FullTurn.Pace.LEAP)
+            assertEquals(360f + abs(gap), abs(steps.sum()), 15f, "$gap")
+            assertTrue(steps.size <= 20, "$gap : ${steps.size}")
         }
     }
 

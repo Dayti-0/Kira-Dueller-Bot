@@ -69,7 +69,7 @@ object SettingsCatalog {
         SettingsSection(
             "style", Icon.CROWN,
             Switch(Settings::greeting), Switch(Settings::hotbarScroll), Switch(Settings::jumpSpin), Switch(Settings::bowSpin),
-            Switch(Settings::hitSpin), Switch(Settings::tauntSneak), Switch(Settings::winSneak), Switch(Settings::winSpin)
+            Switch(Settings::tauntSneak), Switch(Settings::winSneak), Switch(Settings::winSpin)
         ),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
     )

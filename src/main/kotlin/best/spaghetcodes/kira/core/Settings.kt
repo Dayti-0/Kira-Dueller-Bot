@@ -23,7 +23,6 @@ interface Settings {
     var boxingStepBack: Boolean
     var bowSpin: Boolean
     var jumpSpin: Boolean
-    var hitSpin: Boolean
     var hotbarScroll: Boolean
     var greeting: Boolean
     var winSpin: Boolean
@@ -174,7 +173,6 @@ open class DefaultSettings : Settings {
     override var boxingStepBack = true
     override var bowSpin = true
     override var jumpSpin = true
-    override var hitSpin = true
     override var hotbarScroll = true
     override var greeting = true
     override var winSpin = true

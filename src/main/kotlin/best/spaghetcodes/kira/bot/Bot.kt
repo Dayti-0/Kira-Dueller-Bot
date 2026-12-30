@@ -355,7 +355,6 @@ object Bot {
                 val fight = fight ?: return
                 if (!fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onHitLanded() }
                 fight.hitBlock.onHitLanded(player)
-                fight.flair.onHitLanded(player, fight.strategy.areHandsFree)
             }
             player.entityId -> {
                 match.hitTaken(Clock.now())

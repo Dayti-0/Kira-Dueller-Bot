@@ -15,14 +15,11 @@ class FullTurn {
         /** Un peu plus d'une demi-seconde : le temps de bander l'arc le permet. */
         CALM(4f, 24f, 0.3f),
 
-        /** Moins d'une demi-seconde : finit avant la fin d'un saut. */
-        LEAP(6f, 30f, 0.35f),
-
         /**
-         * Un tiers de seconde : l'adversaire qui vient d'être touché ne peut pas l'être de nouveau avant. Plus vite,
-         * l'image lissée prendrait plus d'un demi-tour de retard et repartirait dans l'autre sens.
+         * Moins d'une demi-seconde : finit avant la fin d'un saut. Bien plus vite, l'image lissée prendrait plus d'un
+         * demi-tour de retard et repartirait dans l'autre sens.
          */
-        FLASH(18f, 36f, 0.45f)
+        LEAP(6f, 30f, 0.35f)
     }
 
     /** Ce qu'il reste à tourner, en degrés, ou null hors d'un tour. */

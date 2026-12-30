@@ -140,8 +140,6 @@ suspend fun Steps.taunts() {
 /** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
 suspend fun Steps.exchanges() {
     val settings = Kira.settings
-    // Pendant un tour complet, il court vers l'adversaire à reculons : ce n'est pas un recul
-    setSpins(false)
     settings.boxingStepBack = false
     settings.recoilJump = false
     val standing = Exchanges()
@@ -155,7 +153,6 @@ suspend fun Steps.exchanges() {
     settings.boxingStepBack = true
     val steppingBack = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
-    setSpins(true)
 
     for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
         Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
