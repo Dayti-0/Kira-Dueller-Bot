@@ -12,7 +12,7 @@ import net.minecraft.util.Vec3
 /**
  * Se protège des flèches là où l'adversaire a aussi une épée.
  *
- * Tant que l'arc se bande, [SideJump] enchaîne les sauts de côté et pare en l'air. De loin, [ArrowDodge] évite la
+ * Tant que l'arc se bande, [SideJump] enchaîne les sauts de côté et les parades. De loin, [ArrowDodge] évite la
  * flèche partie. Plus près, tourner la tête donnerait l'avantage à l'adversaire : le bot le garde dans son viseur et
  * court en biais. La flèche qu'il n'a plus le temps d'éviter, il la pare à l'épée.
  */
@@ -34,8 +34,8 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
      */
     fun tick(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         parry.update()
-        // De loin, la flèche s'évite mieux qu'elle ne se pare : une fois au sol, le bot est prêt à repartir
-        if (sideJump.isActive && distance >= FAR && player.onGround) {
+        // De loin, la flèche partie s'évite mieux qu'elle ne se pare
+        if (sideJump.isActive && distance >= FAR && player.onGround && IncomingArrow.all(player).isNotEmpty()) {
             sideJump.stop()
             parry.stop()
         }
@@ -112,7 +112,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         if (!keepsAway && drawn >= SHOT_MS && distance < POINT_BLANK && !isRodOut && parry.isPossible) return guard(player)
         if (drawn < WATCH_FROM_MS) return false
         if (!keepsAway && !isRodOut && sideJump.isPossible && (player.onGround || sideJump.isActive)) {
-            sideJump.tick(player) { hasRoom(player, it, keepsAway = false) }
+            sideJump.tick(player) { hasRoom(player, it, keepsAway = true, blocks = JUMP_LENGTH) }
             return true
         }
         sideJump.stop()
@@ -164,9 +164,9 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         return true
     }
 
-    private fun hasRoom(player: EntityPlayer, side: Side, keepsAway: Boolean): Boolean {
+    private fun hasRoom(player: EntityPlayer, side: Side, keepsAway: Boolean, blocks: Int = 1): Boolean {
         val direction = Movement.direction(player, if (keepsAway) 0 else 1, if (side == Side.LEFT) 1 else -1) ?: return true
-        return WorldUtils.hasRoom(player, direction, 1)
+        return WorldUtils.hasRoom(player, direction, blocks)
     }
 
     internal companion object {
@@ -175,6 +175,9 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
 
         /** Plus près, c'est un combat à l'épée : autant frapper. */
         private const val MIN_DISTANCE = 4.5f
+
+        /** Un saut de côté couvre un peu plus de trois blocs. */
+        private const val JUMP_LENGTH = 4
 
         /** Une flèche qui passera plus loin que ça, en blocs, ne menace pas. */
         private const val NEAR = 2.4

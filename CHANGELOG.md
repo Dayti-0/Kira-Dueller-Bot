@@ -39,7 +39,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - La canne, l'arc et les perles suivent la trajectoire calculée par Minecraft et visent là où l'adversaire sera. Avant, un lancer de canne sur deux était perdu, et les flèches tombaient trop court au-delà de 27 blocs environ.
 - Les flèches ne passent plus sous les pieds d'un adversaire qui saute.
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
-- De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, pendant que l'adversaire bande son arc : il baisse l'épée, saute de côté en courant, puis pare face à lui tant qu'il est en l'air. Il change de côté au hasard. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
+- De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, pendant que l'adversaire bande son arc : il baisse l'épée, se tourne et saute de côté en courant pour aller le plus loin possible, puis revient face à lui et pare. Le côté et le moment du départ changent au hasard. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
 - De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
 - Une pomme ou une potion ne compte que si elle a vraiment été consommée. En OP, si le repas est coupé, le bot recommence une seconde après.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
