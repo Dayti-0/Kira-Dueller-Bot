@@ -76,6 +76,7 @@ suspend fun Steps.bowFromAfar() {
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
     val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
     Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
+    Report.check("Bow : il fait un tour complet en bandant son arc", duel.bowSpins >= 3, "${duel.bowSpins} fois pour ${duel.arrows} flèches")
     keepsMoving(duel)
 }
 

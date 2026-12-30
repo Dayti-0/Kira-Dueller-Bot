@@ -191,7 +191,9 @@ Les polices sont préparées par `tools/fonts/build_fonts.py`, qui les réduit a
 
 `Aim` tourne la tête du bot deux fois par tick. Montré tel quel, son regard avancerait par saccades. Dans la vue normale, `LookSmoother` le remplace donc par celui de `SmoothLook`, plus doux, juste le temps de dessiner chaque image, puis remet le vrai. La visée, les coups et ce qui part au serveur n'en dépendent pas : le viseur affiché a seulement un léger retard.
 
-Une seule chose change vraiment la vitesse du bot : `SlowTurn` ralentit son demi-tour quand l'adversaire se téléporte hors du champ de vision.
+Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son demi-tour quand l'adversaire se téléporte hors du champ de vision.
+
+`FullTurn` fait faire un tour complet au bot pendant qu'il bande son arc. `BowShooter` le demande, et `Aim` y renonce si l'adversaire est à moins de 15 blocs ou si un cap est imposé, par exemple pour esquiver une flèche. Le tour finit bien avant la pleine charge : il reste environ une demi-seconde pour viser.
 
 ## Ajouter un réglage
 

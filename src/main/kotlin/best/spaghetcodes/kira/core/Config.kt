@@ -34,6 +34,7 @@ class Config(private val file: File) : Settings {
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
     override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
     override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
+    override var bowSpin by saved(GENERAL, "bow_spin", defaults.bowSpin)
     override var antiDetection by saved(MISC, "anti_detection", defaults.antiDetection)
     override var boxingFish by saved(MISC, "boxing_fish", defaults.boxingFish)
 

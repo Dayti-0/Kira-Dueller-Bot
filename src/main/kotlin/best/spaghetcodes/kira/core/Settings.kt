@@ -20,6 +20,7 @@ interface Settings {
     var rodDefence: Boolean
     var recoilJump: Boolean
     var boxingStepBack: Boolean
+    var bowSpin: Boolean
     var antiDetection: Boolean
     var boxingFish: Boolean
 
@@ -164,6 +165,7 @@ open class DefaultSettings : Settings {
     override var rodDefence = true
     override var recoilJump = true
     override var boxingStepBack = true
+    override var bowSpin = true
     override var antiDetection = false
     override var boxingFish = false
 

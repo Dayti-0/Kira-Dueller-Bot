@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.features
 
+import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
@@ -34,6 +35,7 @@ class BowShooter {
             readyAt = Clock.now() + hold
             Mouse.stopClicking()
             Aim.projectile = Projectile.arrow(hold)
+            if (Kira.settings.bowSpin) Aim.turnAround()
             Mouse.rightClick(hold + EXTRA_AIM_MS)
             yield(hold.toLong())
             waitUntil(EXTRA_AIM_MS) { Aim.error <= AIM_TOLERANCE }

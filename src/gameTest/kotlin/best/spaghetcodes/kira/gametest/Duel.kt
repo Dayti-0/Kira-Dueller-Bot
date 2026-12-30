@@ -110,6 +110,12 @@ class Duel(
     @Volatile var bowlessTicks = 0
         private set
 
+    /** Fois où il a fait un tour complet sur lui-même en bandant son arc. */
+    @Volatile var bowSpins = 0
+        private set
+    private var lastYaw = 0f
+    private var drawnTurn = 0f
+
     /** Usure de sa canne : elle casse au-delà de 64. */
     @Volatile var rodWear = 0
         private set
@@ -365,7 +371,16 @@ class Duel(
         if (walls > 0) walledTicks++
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
+        countBowSpins()
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
+    }
+
+    private fun countBowSpins() {
+        val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastYaw)
+        lastYaw = player.rotationYaw
+        val before = drawnTurn
+        drawnTurn = if (player.isUsingItem && player.heldItem?.item is ItemBow) before + turned else 0f
+        if (abs(before) < FULL_TURN && abs(drawnTurn) >= FULL_TURN) bowSpins++
     }
 
     /** Angle entre le regard de [who] et [other], vus de dessus, en degrés. */
@@ -583,6 +598,9 @@ class Duel(
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0
         const val PAPER_SLOT = 7
+
+        /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
+        const val FULL_TURN = 330f
         const val RANKED = "§b[MVP§c+§b] ${Rival.NAME}"
         const val LINE = "§a▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
     }

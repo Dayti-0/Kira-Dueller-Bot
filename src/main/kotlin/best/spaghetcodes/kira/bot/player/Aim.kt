@@ -27,6 +27,8 @@ object Aim {
             field = value
             error = Float.MAX_VALUE
             settledFor = 0
+            fullTurn.cancel()
+            wantsFullTurn = false
         }
 
     /** Angle qui sépare encore le regard du point visé, en degrés. */
@@ -52,6 +54,8 @@ object Aim {
 
     private val feetHeight = AverageHeight()
     private val slowTurn = SlowTurn()
+    private val fullTurn = FullTurn()
+    private var wantsFullTurn = false
 
     /** Hauteur du regard imposée, en degrés (0 à l'horizontale, 90 vers le sol), le temps de jeter une potion. */
     var heldPitch: Float? = null
@@ -74,6 +78,11 @@ object Aim {
 
     fun stop() {
         tracking = false
+    }
+
+    /** Fait un tour complet avant de viser avec [projectile], à condition que l'adversaire soit assez loin. */
+    fun turnAround() {
+        wantsFullTurn = true
     }
 
     /** À appeler quand le bot lâche la corde : cette flèche-là servira à corriger les suivantes. */
@@ -120,10 +129,21 @@ object Aim {
         if (heldYaw != null || isFleeing) slowTurn.cancel()
         val maxYaw = slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw
         val maxPitch = settings.lookSpeedVertical * slowdown
-        player.rotationYaw += yaw.coerceIn(-maxYaw, maxYaw)
+        player.rotationYaw += showOff(yaw, distance) ?: yaw.coerceIn(-maxYaw, maxYaw)
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)
         error = hypot(wanted[0] - player.rotationYaw, wanted[1] - player.rotationPitch)
         settledFor = if (error <= SETTLED_ERROR) settledFor + 1 else 0
+    }
+
+    /** De combien tourner pour le tour complet demandé par [turnAround], ou null s'il n'y en a pas. */
+    private fun showOff(gap: Float, distance: Float): Float? {
+        if (heldYaw != null || isFleeing || distance < FULL_TURN_DISTANCE) {
+            fullTurn.cancel()
+            wantsFullTurn = false
+        }
+        if (wantsFullTurn) fullTurn.start(gap)
+        wantsFullTurn = false
+        return fullTurn.step(gap)
     }
 
     private fun wantedRotation(player: EntityPlayer, target: EntityPlayer): FloatArray {
@@ -266,6 +286,9 @@ object Aim {
 
     /** Au-delà, il ne s'agit plus de suivre l'adversaire mais de se retourner : autant le faire vite. */
     private const val LARGE_TURN = 30f
+
+    /** De plus près, ne plus voir l'adversaire pendant une demi-seconde serait risqué. */
+    private const val FULL_TURN_DISTANCE = 15f
 
     /** Jusqu'à cette distance, le regard suit l'adversaire de près. Écarts tolérés, en degrés. */
     private const val CLOSE = 6.0

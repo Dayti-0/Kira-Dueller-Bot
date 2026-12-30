@@ -177,6 +177,8 @@ kira.setting.rodDefence=Reprendre des forces à distance
 kira.setting.rodDefence.info=À quatre cœurs ou moins, tient l'adversaire à l'écart avec la canne, le temps que la vie remonte.
 kira.setting.tauntSneak=Narguer un adversaire qui fuit
 kira.setting.tauntSneak.info=S'accroupit une ou deux fois quand l'adversaire s'éloigne pour se soigner, mais pas à chaque fois.
+kira.setting.bowSpin=Faire un 360° en bandant l'arc
+kira.setting.bowSpin.info=Fait un tour complet sur lui-même avant de tirer, quand l'adversaire est à plus de 15 blocs.
 
 kira.section.boxing=Boxing
 kira.setting.boxingFish=Passer au poisson

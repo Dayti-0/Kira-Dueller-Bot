@@ -177,6 +177,8 @@ kira.setting.rodDefence=Recover at a distance
 kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
 kira.setting.tauntSneak=Taunt an opponent who runs away
 kira.setting.tauntSneak.info=Sneaks once or twice when the opponent moves away to heal, but not every time.
+kira.setting.bowSpin=360° while drawing the bow
+kira.setting.bowSpin.info=Makes a full turn before shooting, when the opponent is more than 15 blocks away.
 
 kira.section.boxing=Boxing
 kira.setting.boxingFish=Switch to the fish
