@@ -15,7 +15,7 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
     ARMORER(
         "Armurier",
         listOf(
-            ItemStack(Items.stone_sword), ItemStack(Items.fishing_rod), ItemStack(Items.stone_axe), ItemStack(Items.cookie, 10),
+            ItemStack(Items.stone_sword), ItemStack(Items.stone_axe), ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cookie, 10),
             ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.leather_boots)
@@ -25,7 +25,7 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
         listOf(
             ItemStack(Items.iron_sword).apply { addEnchantment(Enchantment.knockback, 1) },
             ItemStack(Items.wooden_sword).apply { addEnchantment(Enchantment.knockback, 5) },
-            ItemStack(Items.bow).apply { addEnchantment(Enchantment.power, 3) }, ItemStack(Items.fishing_rod),
+            ItemStack(Items.bow).apply { addEnchantment(Enchantment.power, 3) }, ItemStack(Item.getItemFromBlock(Blocks.planks), 64),
             ItemStack(Items.potionitem, 3, SPLASH_WEAKNESS), ItemStack(Items.potionitem, 3, SPLASH_INVISIBILITY),
             ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5), ItemStack(Items.arrow, 5)
         ),

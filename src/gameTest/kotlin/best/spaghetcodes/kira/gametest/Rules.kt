@@ -67,7 +67,11 @@ enum class Rules(
     ),
     BLITZ(
         "Blitz Duel", "duels_blitz_duel",
-        listOf(stack(Items.iron_sword), stack(Items.bow), potion(16389), potion(8194), stack(Items.arrow, 16)), IRON_ARMOR
+        listOf(
+            stack(Items.iron_sword), stack(Items.stone_axe), stack(Items.bow), stack(Item.getItemFromBlock(Blocks.planks), 64),
+            potion(16389), potion(8194), stack(Items.arrow, 16)
+        ),
+        IRON_ARMOR
     ),
     NODEBUFF(
         "NoDebuff Duel", "duels_potion_duel",

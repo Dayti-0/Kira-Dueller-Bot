@@ -78,6 +78,7 @@ object Scenario {
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
             Chapter("Kits du Blitz") { blitzKits() },
+            Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
