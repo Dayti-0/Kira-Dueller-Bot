@@ -165,6 +165,16 @@ suspend fun Steps.exchanges() {
     Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
 }
 
+/** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */
+suspend fun Steps.idleGuard() {
+    Kira.settings.idleGuard = true
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) { it.idleBlocks >= 3 }?.let {
+        val detail = "${it.idleBlocks} fois sur ${it.blocks} en ${it.seconds} s, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
+        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", it.idleBlocks > 0, detail)
+    }
+    Kira.settings.idleGuard = false
+}
+
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
 suspend fun Steps.evaders() {
     scene(BotMode.CLASSIC_V2, Scene.FUGITIVE, seconds = 75) { it.swordHits >= 12 }?.let {
