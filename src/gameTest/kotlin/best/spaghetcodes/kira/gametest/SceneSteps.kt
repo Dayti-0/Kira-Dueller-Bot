@@ -241,6 +241,7 @@ suspend fun Steps.recovery() {
     val health = duel.healths.first / 2
     Report.check("Presque mort, il reprend des forces", seconds > 0, if (seconds > 0) "9 cœurs en $seconds s" else "$health cœurs après ${duel.seconds} s")
     Report.check("Sa canne tient l'adversaire à distance", seconds > 0 && taken <= 5, "$taken coups reçus, ${duel.rodHits} hameçons sur ${duel.rods} ont touché")
+    Report.note("Délai de réponse du serveur mesuré par le bot : ${Bot.serverDelayMs} ms")
     val walls = "%.1f s tout près d'un mur, dont %.1f s dans un coin".format(walled / 20f, cornered / 20f)
     Report.check("Il ne recule pas dans un coin", cornered <= 40, walls)
     Report.check("Il retourne ensuite se battre", seconds > 0 && duel.swordHits >= given + 3, "${duel.swordHits - given} coups d'épée")
