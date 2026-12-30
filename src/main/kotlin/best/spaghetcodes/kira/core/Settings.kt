@@ -18,6 +18,8 @@ interface Settings {
     var winSneak: Boolean
     var tauntSneak: Boolean
     var rodDefence: Boolean
+    var recoilJump: Boolean
+    var boxingStepBack: Boolean
     var antiDetection: Boolean
     var boxingFish: Boolean
 
@@ -160,6 +162,8 @@ open class DefaultSettings : Settings {
     override var winSneak = false
     override var tauntSneak = true
     override var rodDefence = true
+    override var recoilJump = true
+    override var boxingStepBack = true
     override var antiDetection = false
     override var boxingFish = false
 

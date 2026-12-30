@@ -45,7 +45,8 @@ object Scenario {
         ),
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },
-            Chapter("Feu au sol") { fire() }
+            Chapter("Feu au sol") { fire() },
+            Chapter("Coups reçus et donnés") { exchanges() }
         ),
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },

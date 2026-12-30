@@ -118,6 +118,32 @@ suspend fun Steps.taunts() {
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
 }
 
+/** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
+suspend fun Steps.exchanges() {
+    val settings = Kira.settings
+    settings.boxingStepBack = false
+    settings.recoilJump = false
+    val standing = Exchanges()
+    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    settings.recoilJump = true
+    val jumping = Exchanges()
+    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { jumping.isOver(it) }
+    settings.boxingStepBack = true
+    val steppingBack = Exchanges()
+    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
+
+    for ((label, seen) in listOf("sans rien" to standing, "avec le saut" to jumping, "avec le saut et le recul" to steppingBack)) {
+        Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
+    }
+    Report.check("Sans l'option, il ne saute pas en recevant un coup", standing.jumps == 0, "${standing.jumps} sur ${standing.blows}")
+    val jumped = "${jumping.jumps} sur ${jumping.blows}"
+    Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
+    Report.check("Ce saut le fait moins reculer", jumping.push < standing.push, "%.2f bloc au lieu de %.2f".format(jumping.push, standing.push))
+    Report.check("Sans l'option, il ne recule pas après son coup", jumping.stepsBack == 0, "${jumping.stepsBack} sur ${jumping.given}")
+    val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
+    Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
+}
+
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
 suspend fun Steps.evaders() {
     scene(BotMode.CLASSIC_V2, Scene.FUGITIVE, seconds = 75) { it.swordHits >= 12 }?.let {

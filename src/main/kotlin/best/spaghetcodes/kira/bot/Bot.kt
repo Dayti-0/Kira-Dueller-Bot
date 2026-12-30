@@ -23,6 +23,7 @@ import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Keys
 import best.spaghetcodes.kira.bot.player.LobbyMovement
 import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.RecoilJump
 import best.spaghetcodes.kira.bot.player.StepJump
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.KiraLog
@@ -243,6 +244,7 @@ object Bot {
             }
             FireAvoidance.tick(player, opponent)
             StepJump.tick(player, opponent)
+            if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
         } else if (isEndOfTick) {
             waitTick()
         }

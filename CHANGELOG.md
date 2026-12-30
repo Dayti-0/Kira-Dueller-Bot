@@ -44,12 +44,13 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
+- Le bot saute à l'instant même où un coup d'épée le touche, dans tous les modes : il recule moins et riposte plus tôt. Se coupe dans le menu.
 - La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.
 - **OP** : la seconde potion de régénération est gardée pour quand la vie baisse. Le bot ne reste plus immobile quand l'adversaire mange : il mange aussi une pomme, pour rester à égalité. Il s'en passe si sa potion agit encore plus de dix secondes, car la pomme en effacerait le reste. En danger, il mange toujours.
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
-- **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.
+- **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés. Après chaque coup donné, le bot recule un quart de seconde pour éviter la riposte. Se coupe dans le menu.
 - **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Quand l'adversaire arrive tout près, il lance sa perle pour reprendre ses distances, car il gagne surtout de loin. Avec moins de cinq cœurs, il la garde : elle en coûte 2,5.
 - **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat.
 

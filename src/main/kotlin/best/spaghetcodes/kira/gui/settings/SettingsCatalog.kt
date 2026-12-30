@@ -62,7 +62,10 @@ object SettingsCatalog {
                 it.hitBlock && it.blockMode == HitBlockMode.HITS
             }
         ),
-        SettingsSection("attitude", Icon.FIST, Switch(Settings::rodDefence), Switch(Settings::tauntSneak)),
+        SettingsSection(
+            "attitude", Icon.FIST,
+            Switch(Settings::recoilJump), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence), Switch(Settings::tauntSneak)
+        ),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
     )
 

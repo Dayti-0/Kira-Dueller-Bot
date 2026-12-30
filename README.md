@@ -19,13 +19,13 @@ Kira joue huit modes, chacun avec sa propre façon de combattre.
 | **OP** | Jette ses potions en courant, mange dès que sa vie baisse, et tire sur un adversaire occupé à manger ou à boire. |
 | **Combo** | Relance sa course à chaque coup pour garder l'adversaire en l'air. Projeté en l'air à son tour, il revient avec une perle. |
 | **Sumo** | Relance son sprint à chaque coup pour projeter plus loin, et revient vers le centre dès que le vide approche. |
-| **Boxing** | Court droit sur l'adversaire, relance sa course à chaque coup et reste collé tant que les coups s'enchaînent. |
+| **Boxing** | Court droit sur l'adversaire, et recule un court instant après chaque coup donné, pour éviter la riposte. |
 | **Bow** | Court et saute entre ses tirs, garde ses distances, et contourne les murs pour trouver une ligne de tir. |
 | **Blitz** | Se sert de ce que contient le kit choisi : potions, pommes, canne ou arc. |
 
 À l'épée, il coupe la route à un adversaire qui fuit ou qui le tient à distance, et le coince contre un mur. Tant que l'adversaire peut frapper, il le garde dans son viseur. Presque mort et mené, il le tient lui-même à l'écart à coups de canne, sans se laisser enfermer dans un coin, le temps que sa vie remonte.
 
-Quel que soit le mode, il esquive les flèches, pare à l'épée celles qu'il ne peut pas éviter, évite le feu au sol, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées.
+Quel que soit le mode, il saute à l'instant où un coup d'épée le touche, pour moins reculer. Il esquive les flèches, pare à l'épée celles qu'il ne peut pas éviter, évite le feu au sol, saute les marches, et corrige lui-même sa visée à l'arc d'après les flèches qu'il a déjà tirées.
 
 Entre deux combats, il peut aussi :
 

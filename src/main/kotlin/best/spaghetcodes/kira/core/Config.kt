@@ -32,6 +32,8 @@ class Config(private val file: File) : Settings {
     override var winSneak by saved(GENERAL, "win_sneak", defaults.winSneak)
     override var tauntSneak by saved(GENERAL, "taunt_sneak", defaults.tauntSneak)
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
+    override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
+    override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
     override var antiDetection by saved(MISC, "anti_detection", defaults.antiDetection)
     override var boxingFish by saved(MISC, "boxing_fish", defaults.boxingFish)
 

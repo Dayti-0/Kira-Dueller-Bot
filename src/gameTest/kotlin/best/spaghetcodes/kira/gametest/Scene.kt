@@ -29,6 +29,9 @@ enum class Scene {
     /** L'adversaire se bat comme d'habitude, et du feu s'allume régulièrement devant le joueur ou sous ses pieds. */
     FIRE,
 
+    /** L'adversaire se bat comme d'habitude : ce sont les déplacements du joueur après chaque coup qui comptent. */
+    SPARRING,
+
     /** L'adversaire se bat comme d'habitude, mais le joueur commence avec quatre cœurs. */
     WEAK,
 

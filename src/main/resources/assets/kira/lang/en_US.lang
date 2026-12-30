@@ -169,6 +169,10 @@ kira.setting.hitsBeforeBlock=Hits between two blocks
 kira.setting.hitsBeforeBlock.info=The number is picked at random between these two values.
 
 kira.section.attitude=Attitude
+kira.setting.recoilJump=Jump when hit
+kira.setting.recoilJump.info=Jumps at the very moment a sword hit lands: the bot is pushed back less and strikes back sooner.
+kira.setting.boxingStepBack=Step back after a hit in Boxing
+kira.setting.boxingStepBack.info=Steps back for a quarter of a second after each hit it lands, to stay out of reach of the reply.
 kira.setting.rodDefence=Recover at a distance
 kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
 kira.setting.tauntSneak=Taunt an opponent who runs away
