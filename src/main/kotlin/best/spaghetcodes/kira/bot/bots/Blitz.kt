@@ -180,7 +180,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         get() = when {
             Inventory.count("arrow") <= SPARE_ARROWS -> FREE_SHOT_DISTANCE
             opponentWatch.isStill -> STILL_SHOT_DISTANCE
-            else -> SPARE_SHOT_DISTANCE
+            else -> EARLY_SHOT_DISTANCE
         }
 
     // --- Déplacements
@@ -200,7 +200,6 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
         /** Au-delà, les flèches ne se comptent plus : le bot tire dès qu'il a le temps de bander son arc. */
         const val SPARE_ARROWS = 5
-        val SPARE_SHOT_DISTANCE = 14f..33f
 
         /** Celui qui pose ses planches ou mange n'avance pas. */
         val STILL_SHOT_DISTANCE = 9f..33f

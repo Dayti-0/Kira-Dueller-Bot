@@ -18,9 +18,6 @@ class ClassicParams(v: ParamValues) {
     val openSpacing = v.ints("openSpacingMin", "openSpacingMax")
     val openShotMinDist by v.float
     val reactiveCdMs by v.int
-    val reserveTightMs by v.int
-    val earlyReserve by v.int
-    val midReserve by v.int
 
     companion object {
 
@@ -35,7 +32,6 @@ class ClassicParams(v: ParamValues) {
             param("bowSlowThreshold", 0.03, 0.09, 0.001, 0.06)
             param("bowSlowFramesNeeded", 1, 6, 1, 3)
             param("reactiveCdMs", 500, 900, 10, 650)
-            param("reserveTightMs", 8000, 12000, 100, 10000)
             param("rodCdCloseMsBase", 260, 360, 10, 300)
             param("rodCdBiasMax", 1.1, 1.5, 0.01, 1.25)
             param("rodBanMeleeDist", 4, 5, 0.05, 4.5)
@@ -48,8 +44,6 @@ class ClassicParams(v: ParamValues) {
             param("farThreshold", 9, 13, 0.1, 11)
 
             fixed("openVolleyMax", 2)
-            fixed("earlyReserve", 3)
-            fixed("midReserve", 2)
             fixedRodTimings()
         }
 
@@ -64,9 +58,6 @@ class ClassicParams(v: ParamValues) {
             param("stillFramesNeeded", 6, 16, 1, 10)
             param("bowSlowThreshold", 0.04, 0.07, 0.002, 0.05)
             param("bowSlowFramesNeeded", 2, 6, 1, 2)
-            param("reserveTightMs", 11000, 13000, 100, 12300)
-            param("earlyReserve", 2, 4, 1, 2)
-            param("midReserve", 2, 4, 1, 3)
             param("rodCdCloseMsBase", 320, 400, 10, 340)
             param("rodCdBiasMax", 1.05, 1.5, 0.01, 1.25)
             param("rodBanMeleeDist", 4.2, 5, 0.05, 4.85)

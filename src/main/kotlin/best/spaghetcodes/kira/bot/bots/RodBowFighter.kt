@@ -43,9 +43,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
 
-    /** Début réel du combat, une fois le joueur en état de bouger. */
-    private var fightStartedAt = 0L
-
     protected var hurtAt = 0L
         private set
 
@@ -108,8 +105,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     // --- Déroulement
 
     protected fun startFight() {
-        val now = now()
-        fightStartedAt = now
         Aim.start()
         Movement.startForward()
         Mouse.startClicking()
@@ -164,13 +159,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         val now = now()
         if (isBusy() || Mouse.isRightDown || distance < params.bowMinUseDist) return false
 
-        val reserve = when {
-            // C'est pour lui que les dernières flèches étaient gardées
-            chase.isKeptAway -> 0
-            now - fightStartedAt < params.reserveTightMs -> params.earlyReserve
-            else -> params.midReserve
-        }
-        if (Inventory.count("arrow") <= reserve) return false
+        if (Inventory.count("arrow") == 0) return false
         // Un adversaire arrêté à cette distance se prend mieux avec la canne
         if (opponentWatch.isStill && distance in rodParams.rodMidInstant) return false
         if (isBowThreat && distance <= 10f) return false
@@ -213,6 +202,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     protected companion object {
         val FREE_SHOT_DISTANCE = 28f..33f
+
+        /** Pour un adversaire qui arrive en courant, la flèche part juste avant le contact. */
+        val EARLY_SHOT_DISTANCE = 14f..33f
 
         /** De plus près, sa flèche arrive avant que le bot ait fini de bander son arc : autant l'esquiver. */
         private const val REPLY_DISTANCE = 18f
