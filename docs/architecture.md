@@ -143,6 +143,8 @@ En attendant le combat, `Stroll` choisit au hasard des virages et des sauts, et 
 
 Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refait la marche d'un joueur tick par tick. Il ne le garde que si le joueur a ensuite la place de tourner en rond, loin du vide, des murs et de l'eau. Une issue existe donc toujours. S'il n'y a pas la place, il va le plus loin possible, s'arrête et se retourne.
 
+Sur un grand terrain, il compare dix virages et prend celui qui laisse le plus de place devant et autour. Il part donc tout droit, puis reste loin des murs et des coins.
+
 `LobbyWalk` donne deux façons de patienter : de larges virages en sautant sans arrêt sur un grand terrain, des virages serrés et quelques sauts sur la plateforme de Sumo.
 
 ## La cadence des clics
