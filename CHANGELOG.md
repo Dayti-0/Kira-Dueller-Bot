@@ -49,6 +49,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
 - À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - Le bot ne reste plus bloqué l'épée levée. Cela arrivait quand il mangeait juste après un lancer de canne, ou quand un menu ou le chat s'ouvrait pendant une parade.
+- Si un autre objet passe en main par erreur, avec une touche ou la molette, le bot le remarque tout seul : il reprend le bon aussitôt et recommence le geste coupé. Avant, il gardait par exemple l'épée levée au lieu de manger sa tête en or.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
 - Avant de tirer à l'arc, le bot fait de temps en temps un tour complet sur lui-même pendant qu'il bande la corde, puis vise. Seulement si l'adversaire est à plus de 25 blocs, et sauf quand il esquive une flèche. Se coupe dans le menu.
