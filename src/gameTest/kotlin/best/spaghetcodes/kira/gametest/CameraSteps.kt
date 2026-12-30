@@ -44,7 +44,8 @@ suspend fun Steps.smoothLook() {
     Report.check("Vue normale : la visée du bot n'en sait rien", changed == 0, "$changed images sur ${frames.size}")
 }
 
-private fun setSpins(isOn: Boolean) {
+/** Permet ou non les tours complets, qui fausseraient certaines mesures. */
+fun setSpins(isOn: Boolean) {
     val settings = Kira.settings
     settings.bowSpin = isOn
     settings.jumpSpin = isOn
