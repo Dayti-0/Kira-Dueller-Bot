@@ -41,6 +41,10 @@ kira.home.fixedRotation=In turn
 kira.home.lastMode=Choose another mode first
 kira.home.neverPlayed=Never played
 kira.home.record=%s wins, %s losses
+kira.home.kits=Blitz kits
+kira.home.kits.none=None chosen: Kira plays with the kit you picked
+kira.home.kits.some=Kira mostly takes the ones it wins with
+kira.home.kits.recommended=Recommended: Kira often wins with it
 kira.home.recent=Latest games
 kira.home.allGames=See all
 
@@ -175,8 +179,6 @@ kira.setting.recoilJump=Jump when hit
 kira.setting.recoilJump.info=Jumps at the very moment a sword hit lands: the bot is pushed back less and strikes back sooner.
 kira.setting.idleGuard=Block without hitting
 kira.setting.idleGuard.info=Also raises the sword without having landed a hit, as soon as the opponent can reach. The bot loses less health, but blocks twice as often.
-kira.setting.boxingStepBack=Step back after a hit in Boxing
-kira.setting.boxingStepBack.info=Steps back for a quarter of a second after each hit it lands, to stay out of reach of the reply.
 kira.setting.rodDefence=Recover at a distance
 kira.setting.rodDefence.info=At four hearts or less, keeps the opponent away with the rod while health comes back.
 

@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.core
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 
 /**
@@ -20,7 +21,6 @@ interface Settings {
     var rodDefence: Boolean
     var recoilJump: Boolean
     var idleGuard: Boolean
-    var boxingStepBack: Boolean
     var bowSpin: Boolean
     var jumpSpin: Boolean
     var hotbarScroll: Boolean
@@ -60,6 +60,9 @@ interface Settings {
     var smartRotation: Boolean
     var modeRotationGames: Int
     var rotationModes: String
+
+    /** Noms des kits à jouer en Blitz, séparés par des virgules. Vide : le bot garde le kit que le joueur a pris. */
+    var blitzKits: String
 
     // --- Arrêt automatique
     var disconnectAfterGames: Int
@@ -108,6 +111,13 @@ interface Settings {
         get() = rotationModes.split(",").mapNotNull { BotMode.byName(it) }.distinct().sorted()
         set(value) {
             rotationModes = value.distinct().joinToString(",") { it.displayName }
+        }
+
+    /** Les kits à jouer en Blitz, dans l'ordre de la page d'accueil et sans doublon. */
+    var playedKits: List<BlitzKit>
+        get() = blitzKits.split(",").mapNotNull { BlitzKit.byName(it) }.distinct().sorted()
+        set(value) {
+            blitzKits = value.distinct().joinToString(",") { it.displayName }
         }
 
     /** Les modes choisis à l'accueil : un seul, ou plusieurs entre lesquels le bot change tout seul. */
@@ -171,7 +181,6 @@ open class DefaultSettings : Settings {
     override var rodDefence = true
     override var recoilJump = true
     override var idleGuard = false
-    override var boxingStepBack = false
     override var bowSpin = true
     override var jumpSpin = true
     override var hotbarScroll = true
@@ -208,6 +217,7 @@ open class DefaultSettings : Settings {
     override var smartRotation = true
     override var modeRotationGames = 5
     override var rotationModes = "Classic,ClassicV2,OP"
+    override var blitzKits = ""
 
     override var disconnectAfterGames = 0
     override var disconnectAfterMinutes = 0

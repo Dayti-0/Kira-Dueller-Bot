@@ -234,11 +234,16 @@ object FakeHypixel {
         if (!event.world.isRemote) duel?.onBucket(event.entityPlayer, event.current.item)
     }
 
-    /** Une tête en or se mange d'un clic. La feuille de papier donnée à la fin d'une partie relance le même duel. */
+    /** Une tête en or se mange d'un clic, et un autre ouvre le menu des kits. La feuille de papier donnée à la fin d'une partie relance le même duel. */
     @SubscribeEvent
     fun onUse(event: PlayerInteractEvent) {
         val player = event.entityPlayer as? EntityPlayerMP ?: return
         if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && duel?.eatHead(player) == true) {
+            event.isCanceled = true
+            return
+        }
+        val waiting = duel?.takeIf { it.state == Duel.State.WAITING }
+        if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && waiting?.kitMenu?.use(player.heldItem) == true) {
             event.isCanceled = true
             return
         }

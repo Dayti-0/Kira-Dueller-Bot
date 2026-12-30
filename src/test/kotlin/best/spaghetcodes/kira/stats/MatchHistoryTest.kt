@@ -24,12 +24,14 @@ class MatchHistoryTest {
 
         history.add(game("Sumo"))
         history.add(GameRecord(evening, "Classic", won = false, byBot = false))
+        history.add(game("Blitz").copy(kit = "Shadow Knight"))
 
         assertEquals(
             listOf(
-                "\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur",
-                "2026-12-24;21:05:09;Sumo;victoire;1:23;Rival;bot",
-                "2026-12-24;21:05:09;Classic;défaite;;;moi",
+                "\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit",
+                "2026-12-24;21:05:09;Sumo;victoire;1:23;Rival;bot;",
+                "2026-12-24;21:05:09;Classic;défaite;;;moi;",
+                "2026-12-24;21:05:09;Blitz;victoire;1:23;Rival;bot;Shadow Knight",
             ),
             file.readLines()
         )
@@ -37,7 +39,7 @@ class MatchHistoryTest {
 
     @Test
     fun `games are read back after a restart`() {
-        val games = listOf(game("OP"), GameRecord(evening, "Bow", won = false, durationMs = null, opponent = null, byBot = false))
+        val games = listOf(game("OP"), game("Blitz").copy(kit = "Rogue"), GameRecord(evening, "Bow", won = false, durationMs = null, opponent = null, byBot = false))
         games.forEach(MatchHistory(file)::add)
 
         assertEquals(games, MatchHistory(file).load())
@@ -46,16 +48,18 @@ class MatchHistoryTest {
     @Test
     fun `a file from the previous version is continued with the new columns`() {
         file.parentFile.mkdirs()
-        file.writeText("\uFEFFdate;heure;mode;résultat\r\n2026-12-24;21:05:09;Sumo;victoire\r\n")
+        for (added in listOf("", ";durée;adversaire;joueur")) {
+            file.writeText("\uFEFFdate;heure;mode;résultat$added\r\n2026-12-24;21:05:09;Sumo;victoire\r\n")
 
-        val history = MatchHistory(file)
-        assertEquals(listOf(GameRecord(evening, "Sumo", won = true)), history.load())
-        history.add(game("OP"))
+            val history = MatchHistory(file)
+            assertEquals(listOf(GameRecord(evening, "Sumo", won = true)), history.load())
+            history.add(game("OP"))
 
-        val lines = file.readLines()
-        assertEquals("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur", lines[0])
-        assertEquals("2026-12-24;21:05:09;Sumo;victoire", lines[1])
-        assertTrue(lines[2].endsWith("OP;victoire;1:23;Rival;bot"))
+            val lines = file.readLines()
+            assertEquals("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit", lines[0])
+            assertEquals("2026-12-24;21:05:09;Sumo;victoire", lines[1])
+            assertTrue(lines[2].endsWith("OP;victoire;1:23;Rival;bot;"))
+        }
     }
 
     @Test

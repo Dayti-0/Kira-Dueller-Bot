@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.gui.hud.HudContent
 import best.spaghetcodes.kira.gui.hud.HudEditor
@@ -76,6 +77,8 @@ class PreviewTest {
             runningMs = 21_840_000
             settings.hitBlock = true
             settings.enableModeRotation = true
+            settings.rotation = listOf(BotMode.CLASSIC, BotMode.OP, BotMode.BLITZ)
+            settings.playedKits = listOf(BlitzKit.ARCHER, BlitzKit.ROGUE, BlitzKit.PALADIN)
             train(BotMode.CLASSIC, 420)
             shootArrows(128)
         }
@@ -85,6 +88,9 @@ class PreviewTest {
             menu.frame()
             save(page.id, menu.canvas.list)
         }
+        menu.open("home")
+        menu.find(BlitzKit.CREEPERTAMER.displayName)
+        save("home-kits", menu.canvas.list)
     }
 
     @Test

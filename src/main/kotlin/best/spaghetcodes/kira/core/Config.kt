@@ -34,7 +34,6 @@ class Config(private val file: File) : Settings {
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
     override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
     override var idleGuard by saved(GENERAL, "idle_guard", defaults.idleGuard)
-    override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
     override var bowSpin by saved(GENERAL, "bow_spin", defaults.bowSpin)
     override var jumpSpin by saved(GENERAL, "jump_spin", defaults.jumpSpin)
     override var hotbarScroll by saved(GENERAL, "hotbar_scroll", defaults.hotbarScroll)
@@ -75,6 +74,7 @@ class Config(private val file: File) : Settings {
     override var smartRotation by saved(GENERAL, "smart_rotation", defaults.smartRotation)
     override var modeRotationGames by saved(GENERAL, "games_per_mode", defaults.modeRotationGames)
     override var rotationModes by saved(GENERAL, "rotation_modes", oldRotation() ?: defaults.rotationModes)
+    override var blitzKits by saved(GENERAL, "blitz_kits", defaults.blitzKits)
 
     // --- Arrêt automatique
     override var disconnectAfterGames by saved(GENERAL, "disconnect_after_x_games", defaults.disconnectAfterGames)

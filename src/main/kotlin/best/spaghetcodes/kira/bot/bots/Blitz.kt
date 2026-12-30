@@ -1,169 +1,195 @@
 package best.spaghetcodes.kira.bot.bots
 
-import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
-import best.spaghetcodes.kira.bot.ScriptScope
-import best.spaghetcodes.kira.bot.Strategy
-import best.spaghetcodes.kira.bot.features.Approach
-import best.spaghetcodes.kira.bot.features.ArrowDefence
-import best.spaghetcodes.kira.bot.features.BowShooter
-import best.spaghetcodes.kira.bot.features.Chase
-import best.spaghetcodes.kira.bot.features.OpponentWatch
 import best.spaghetcodes.kira.bot.features.Potions
-import best.spaghetcodes.kira.bot.features.RodDefence
-import best.spaghetcodes.kira.bot.features.RodParams
-import best.spaghetcodes.kira.bot.features.RodTactics
-import best.spaghetcodes.kira.bot.features.Side
-import best.spaghetcodes.kira.bot.features.Strafe
-import best.spaghetcodes.kira.bot.features.SwordParry
+import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.consume
-import best.spaghetcodes.kira.bot.features.splashAtFeet
-import best.spaghetcodes.kira.bot.features.throwPotion
+import best.spaghetcodes.kira.bot.features.lookDown
+import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
-import best.spaghetcodes.kira.utils.EntityUtils
-import best.spaghetcodes.kira.utils.WorldUtils
+import best.spaghetcodes.kira.bot.waitUntil
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.potion.Potion
 
 /**
- * Blitz : le contenu de la barre dépend du kit choisi par le joueur.
+ * Blitz : le contenu de la barre dépend du kit choisi.
  *
- * Se bat à l'épée comme ailleurs, et se sert de ce qu'il trouve : arc de loin, canne à moyenne
- * distance, potions reconnues à leur effet, pommes en or.
+ * Se bat comme en Classic, avec la meilleure arme du kit, et se sert de ce qu'il trouve : potions reconnues à leur effet,
+ * pommes en or, œufs qui font apparaître des monstres.
  */
-class Blitz(match: Match, values: ParamValues) : Strategy(match) {
+class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     private val params = BlitzParams(values)
-    private val opponentWatch = OpponentWatch(stillStep = 0.014, stillCount = 10, slowStep = 0.08, slowCount = 3)
-    private val bow = BowShooter()
-    private val rod = RodTactics(RodParams(values), opponentWatch, bow)
-    private val parry = SwordParry()
-    private val arrows = ArrowDefence(bow, opponentWatch, parry)
-    private val chase = Chase()
-    private val approach = Approach(opponentWatch)
-    private val defence = RodDefence(match, rod, opponentWatch)
+    private val healing = SplashHealing(*HEALING)
+    private val boosting = SplashHealing(*BOOSTS)
 
-    /** Potion ou repas : un seul à la fois, et sans frapper pendant ce temps. */
+    /** Boire, manger, jeter ou poser : une seule chose à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
-    private var actionAt = 0L
-    private var shotAt = 0L
+    private var retryAt = 0L
+    private var thrownAt = 0L
+    private var eggFailures = 0
 
     override fun onStart() {
-        Aim.start()
-        Mouse.startClicking()
-        Movement.startForward()
+        super.onStart()
+        startFight()
         Movement.startSprinting()
-        Inventory.select("sword")
     }
 
-    override fun onSearch(player: EntityPlayer) = Movement.startJumping()
+    override fun onSearch(player: EntityPlayer) = updateJump(player, Float.MAX_VALUE)
 
-    override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
-        approach.stop()
-        opponentWatch.update(opponent)
-        rod.observe(opponent, distance)
-        chase.observe(player, opponent, distance)
-        if (!player.isSprinting) Movement.startSprinting()
-        if (action.isRunning) {
-            chase.stop()
-            Mouse.stopClicking()
-            Strafe.stop()
-            return
-        }
-
-        Mouse.startClicking()
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
-        if (!areHandsTaken()) {
-            if (!Inventory.isHolding("sword")) Inventory.select("sword")
-            if (now() - actionAt > ACTION_PAUSE_MS && useItem(player, distance)) return
-        }
-        if (defence.tick(player, opponent, distance)) return chase.stop()
-        jump(distance)
-        moveForward(distance)
-        if (bow.isDrawing && distance < BOW_MIN_DISTANCE) bow.cancel()
-        if (canShoot(player, opponent, distance)) return bow.shoot { shotAt = now() }
-        if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
-        // La canne repousserait un peu plus celui qui refuse déjà le contact
-        if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
-        if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken())) strafe(player, opponent, distance)
-    }
-
-    private fun areHandsTaken(): Boolean =
-        bow.isBusy || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
+    private val isUsingItems: Boolean
+        get() = action.isRunning || healing.isActive || boosting.isActive
 
     override val areHandsFree: Boolean
-        get() = !action.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
+        get() = super.areHandsFree && !isUsingItems
+
+    override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        if (isUsingItems) return
+        if (!isBusy() && !parry.isActive && useItems(player, opponent, distance)) return
+        super.onTick(player, opponent, distance)
+    }
 
     // --- Objets du kit
 
-    /** Se soigne, se renforce ou affaiblit l'adversaire si c'est le moment. Vrai si un geste commence. */
-    private fun useItem(player: EntityPlayer, distance: Float): Boolean {
-        val isHurt = player.health < params.healHealth
-        val wanted = (if (isHurt) HEALING else emptyList()) + (if (distance > SAFE_DISTANCE) BOOSTS else emptyList())
-        val effect = wanted.firstOrNull { !player.isPotionActive(it) && Potions.find(it) >= 0 }
+    /** Vrai si un geste commence. */
+    private fun useItems(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        val health = player.health + player.absorptionAmount
+        val isHurt = health <= params.healHealth && !player.isPotionActive(Potion.regeneration)
+        val isCalm = distance >= DRINK_DISTANCE
         when {
-            effect != null && Potions.find(effect, splash = true) >= 0 -> act {
-                splashAtFeet(SAFE_DISTANCE, 800, ::distanceToOpponent) { Inventory.selectSlot(Potions.find(effect, splash = true)) }
-            }
-            effect != null && distance > SAFE_DISTANCE -> act { consume { Inventory.selectSlot(Potions.find(effect)) } }
-            isHurt && Inventory.has("appleGold") -> act {
-                Movement.stopForward()
-                Movement.startBackward()
-                consume { Inventory.select("appleGold") }
-                Movement.stopBackward()
-                Movement.startForward()
-            }
-            distance in 3f..6f && Potions.find(*HARMFUL, splash = true) >= 0 -> act {
-                throwPotion { Inventory.selectSlot(Potions.find(*HARMFUL, splash = true)) }
-            }
+            isHurt && healing.has() && !healing.isHealing && canThrow(player, distance) -> begin { healing.start(player, opponent, 1) }
+            isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink(HEALING) }
+            isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
+            wantsBoost(player, distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
+            distance in BOOST_DISTANCE && now() >= retryAt && missingBoost(player) != null -> begin { drink(arrayOf(missingBoost(player)!!)) }
+            distance in THROW_DISTANCE && now() - thrownAt >= THROW_PAUSE_MS && Potions.find(*HARMFUL, splash = true) >= 0 -> begin { throwAtHim() }
+            distance in EGG_DISTANCE && eggFailures < MAX_EGG_FAILURES && Inventory.has(EGG) -> begin { hatch() }
             else -> return false
         }
         return true
     }
 
-    private fun act(gesture: suspend ScriptScope.() -> Unit) = action.run {
+    private inline fun begin(gesture: () -> Unit) {
+        standDown()
         gesture()
-        actionAt = now()
     }
 
-    private fun canShoot(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        distance in BOW_START_DISTANCE..35f && !areHandsTaken() && now() - shotAt > 400 &&
-            Inventory.has("bow") && Inventory.count("arrow") > 0 && player.canEntityBeSeen(opponent)
+    /** Hors de portée, ou juste après un coup : l'adversaire ne peut plus blesser avant une demi-seconde. */
+    private fun canThrow(player: EntityPlayer, distance: Float): Boolean =
+        distance >= SAFE_DISTANCE || player.hurtTime >= JUST_HURT || player.health <= params.dangerHealth
 
-    // --- Déplacement
+    /** Ces effets durent quelques secondes : ils ne servent qu'au contact, ou presque. */
+    private fun wantsBoost(player: EntityPlayer, distance: Float): Boolean =
+        distance in BOOST_DISTANCE && BOOSTS.any { !player.isPotionActive(it) && Potions.find(it, splash = true) >= 0 }
 
-    private fun jump(distance: Float) {
-        if (distance > params.jumpAggroDist && !bow.isBusy) Movement.startJumping() else Movement.stopJumping()
+    private fun missingBoost(player: EntityPlayer): Potion? =
+        BOOSTS.firstOrNull { !player.isPotionActive(it) && Potions.find(it, splash = false) >= 0 }
+
+    private fun drink(effects: Array<Potion>) = action.run {
+        if (!consume { Inventory.selectSlot(Potions.find(*effects, splash = false)) }) retryAt = now() + RETRY_MS
     }
 
-    private fun moveForward(distance: Float) {
-        val isTooClose = distance < params.stopForwardDist || (distance < params.stopForwardComboDist && match.combo >= 1)
-        if (isTooClose) Movement.stopForward() else Movement.startForward()
-    }
+    /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter à la canne. */
+    private fun isMealTime(opponent: EntityPlayer, distance: Float): Boolean =
+        distance >= MEAL_DISTANCE || opponent.hurtTime >= JUST_HIT || isRodReady && distance in ROD_DISTANCE
 
-    private fun strafe(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
-        when {
-            EntityUtils.entityFacingAway(player, opponent) ->
-                Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
-            distance < Strafe.MIN_DISTANCE -> Strafe.stop()
-            else -> Strafe.wander()
+    private fun eat(opponent: EntityPlayer, distance: Float) = action.run {
+        if (isRodReady && distance in ROD_DISTANCE) {
+            castRod(opponent, distance)
+            waitUntil(ROD_TIMEOUT_MS) { !isBusy() }
         }
+        Movement.stopForward()
+        Movement.startBackward()
+        if (!consume { Inventory.select("appleGold") }) retryAt = now() + RETRY_MS
+        Movement.stopBackward()
+        Movement.startForward()
     }
+
+    /** Jette la potion sur le chemin de l'adversaire, sans avancer : de trop près, le bot la prendrait aussi. */
+    private fun throwAtHim() = action.run {
+        thrownAt = now()
+        Mouse.stopClicking()
+        Mouse.releaseRight()
+        Movement.stopForward()
+        Aim.projectile = null
+        Aim.heldPitch = THROW_PITCH
+        val select = { Inventory.selectSlot(Potions.find(*HARMFUL, splash = true)) }
+        select()
+        pause(60..100)
+        select()
+        val before = harmful()
+        Mouse.rightClick(EGG_CLICK_MS)
+        waitUntil(EGG_CLICK_MS) { harmful() < before }
+        Mouse.releaseRight()
+        Aim.heldPitch = null
+        Inventory.select("sword")
+        yield(STEP_BACK_MS)
+        Movement.startForward()
+    }
+
+    private fun harmful(): Int = Potions.count(Inventory.HOTBAR, *HARMFUL)
+
+    /** Pose le monstre entre les deux joueurs : il s'en prend à l'adversaire. */
+    private fun hatch() = action.run {
+        Mouse.stopClicking()
+        Mouse.releaseRight()
+        if (!Inventory.select(EGG)) return@run
+        lookDown(EGG_PITCH)
+        pause(110..160)
+        Inventory.select(EGG)
+        val before = Inventory.count(EGG)
+        Mouse.rightClick(EGG_CLICK_MS)
+        if (!waitUntil(EGG_CLICK_MS) { Inventory.count(EGG) < before }) eggFailures++
+        Mouse.releaseRight()
+        Aim.heldPitch = null
+        Inventory.select("sword")
+    }
+
+    // --- Déplacements
+
+    override fun updateJump(player: EntityPlayer, distance: Float) {
+        if (distance > JUMP_DISTANCE && !bow.isDrawing) Movement.startJumping() else Movement.stopJumping()
+    }
+
+    override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
 
     private companion object {
-        val HEALING = listOf(Potion.heal, Potion.regeneration)
-        val BOOSTS = listOf(Potion.damageBoost, Potion.moveSpeed, Potion.resistance)
-        val HARMFUL = arrayOf(Potion.harm, Potion.poison, Potion.weakness, Potion.moveSlowdown)
+        val HEALING = arrayOf(Potion.heal, Potion.regeneration, Potion.absorption, Potion.healthBoost)
+        val BOOSTS = arrayOf(Potion.damageBoost, Potion.resistance, Potion.moveSpeed)
+        val HARMFUL = arrayOf(Potion.poison, Potion.wither, Potion.harm, Potion.weakness, Potion.moveSlowdown)
 
-        /** Assez loin pour boire ou jeter une potion à ses pieds sans être dérangé. */
-        const val SAFE_DISTANCE = 6f
-        const val BOW_START_DISTANCE = 10f
-        const val BOW_MIN_DISTANCE = 6f
-        const val ACTION_PAUSE_MS = 1500L
+        const val JUMP_DISTANCE = 9f
+
+        /** Distance où l'adversaire ne touchera pas avant que la potion éclate, et ticks rouges restants d'un coup tout juste reçu. */
+        const val SAFE_DISTANCE = 5.5f
+        const val JUST_HURT = 8
+        const val JUST_HIT = 8
+        const val DRINK_DISTANCE = 8f
+
+        /** Plus près, la potion éclaterait aussi sur l'adversaire ; plus loin, elle serait finie avant le contact. */
+        val BOOST_DISTANCE = 8.5f..16f
+        const val MEAL_DISTANCE = 7f
+        val ROD_DISTANCE = 3.5f..7f
+        const val ROD_TIMEOUT_MS = 500
+
+        val THROW_DISTANCE = 6.5f..10f
+        const val THROW_PITCH = 0f
+        const val STEP_BACK_MS = 150L
+        const val THROW_PAUSE_MS = 5000L
+
+        /** Le nom interne des œufs qui font apparaître un monstre. */
+        const val EGG = "monsterPlacer"
+        val EGG_DISTANCE = 4f..12f
+        val EGG_PITCH = 42..50
+        const val EGG_CLICK_MS = 250
+
+        /** Le serveur peut refuser les monstres : inutile d'insister. */
+        const val MAX_EGG_FAILURES = 3
+        const val RETRY_MS = 1500L
     }
 }
