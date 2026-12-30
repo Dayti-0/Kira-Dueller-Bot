@@ -234,6 +234,7 @@ object Bot {
 
         Keys.reapply()
         val fight = fight
+        if (fight != null && isEndOfTick) Inventory.takeBack()
         val opponent = match?.opponent
         if (fight != null && opponent != null && !isEndOfTick) {
             fight.hitBlock.tick(player, opponent, fight.strategy.areHandsFree)
@@ -314,6 +315,7 @@ object Bot {
     private fun beginFight() {
         val match = match ?: return
         Controls.stopAll()
+        Inventory.forgetChoice()
         val fight = Fight(match)
         this.fight = fight
         guarded(fight) { fight.strategy.onStart() }

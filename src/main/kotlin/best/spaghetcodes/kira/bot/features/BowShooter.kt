@@ -33,12 +33,16 @@ class BowShooter {
         gesture.run {
             val hold = RandomUtils.randomIntInRange(holdMs)
             isDrawing = true
-            readyAt = Clock.now() + hold
             Mouse.stopClicking()
             Aim.projectile = Projectile.arrow(hold)
             if (Kira.settings.bowSpin && Whim.strikes(SPIN_CHANCE)) Aim.turnAround()
-            Mouse.rightClick(hold + EXTRA_AIM_MS)
-            yield(hold.toLong())
+            // Un autre objet passé en main détend la corde : tout est à refaire
+            do {
+                val startedAt = Clock.now()
+                readyAt = startedAt + hold
+                Mouse.releaseRight()
+                Mouse.rightClick(hold + EXTRA_AIM_MS)
+            } while (waitUntil(hold) { Inventory.takenBackAt > startedAt })
             waitUntil(EXTRA_AIM_MS) { Aim.error <= AIM_TOLERANCE }
             Mouse.releaseRight()
             Aim.arrowShot()

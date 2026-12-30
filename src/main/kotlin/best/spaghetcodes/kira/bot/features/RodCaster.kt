@@ -66,7 +66,7 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         val flight = Aim.flightMs
         pause(flight..flight + 50)
         // Le bot a pu se mettre à manger entre-temps : l'épée lui prendrait la place, et resterait levée
-        if (Inventory.isHolding("rod")) Inventory.select("sword")
+        if (Inventory.hasChosen("rod")) Inventory.select("sword")
         isSwordBack = true
         yield(SWAP_BACK_MS)
     }

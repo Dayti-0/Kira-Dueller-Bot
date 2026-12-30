@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.item.Item
 import net.minecraft.item.ItemPotion
@@ -42,6 +43,7 @@ suspend fun ScriptScope.throwPotion(select: () -> Boolean): Boolean {
     Mouse.releaseRight()
     if (!select()) return false
     pause(150..300)
+    select()
     Mouse.rightClick(RandomUtils.randomIntInRange(80, 120))
     pause(160..240)
     Inventory.select("sword")
@@ -80,7 +82,7 @@ fun lookDown(pitch: IntRange) {
 
 /**
  * Mange ou boit jusqu'au bout ce que [select] met en main, puis reprend l'épée.
- * Recommence une fois si le serveur n'a pas pris le clic. Renvoie faux si rien n'a été consommé.
+ * Recommence une fois si le serveur n'a pas pris le clic, ou si un autre objet est passé en main. Renvoie faux si rien n'a été consommé.
  */
 suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
     Mouse.stopClicking()
@@ -89,16 +91,19 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         Mouse.releaseRight()
         if (!select()) break
         pause(80..130)
+        // Autre chose a pu prendre sa place : tenu sur l'épée, le clic la garderait levée au lieu de manger
+        if (!select()) break
         val stack = HeldStack.read()
         // Une tête en or se mange d'un clic : le tenir plus longtemps en mangerait une deuxième
         val isInstant = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
+        val startedAt = Clock.now()
         Mouse.rightClick(if (isInstant) CLICK_MS else HOLD_MS)
         if (waitUntil(if (isInstant) ANSWER_TIMEOUT_MS else START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
             waitUntil(HOLD_MS) { !isUsingItem() || stack.isConsumed() }
             // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
             isDone = stack.isConsumed()
-            break
+            if (isDone || Inventory.takenBackAt < startedAt) break
         }
     }
     Mouse.releaseRight()

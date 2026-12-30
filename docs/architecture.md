@@ -53,7 +53,7 @@ flowchart LR
 1. `ChatParser` traduit chaque ligne du chat en `ChatEvent`. Il reconnaît d'abord les messages des joueurs : un adversaire qui écrit « WINNER! » ne trompe pas le bot.
 2. `MatchFlow` en déduit où en est la partie : lobby, salle d'attente ou combat.
 3. Au début du combat, `Bot` crée un `Match`, qui retient ce qu'on sait du duel, puis la stratégie du mode avec les réglages choisis par l'apprentissage.
-4. À chaque tick, la stratégie décide, et `bot.player` tient les touches. Elle est appelée deux fois par tick, au début et à la fin.
+4. À chaque tick, la stratégie décide, et `bot.player` tient les touches. Elle est appelée deux fois par tick, au début et à la fin. `Inventory` retient l'objet que le bot a choisi et le reprend à la fin du tick si une touche, la molette, le serveur ou un autre mod en a mis un autre en main : pour changer d'objet, toujours passer par lui.
 5. À la fin, tout ce qui était prévu est abandonné, le résultat est enregistré et l'apprentissage en tient compte. `QueueController` cherche la partie suivante.
 
 La stratégie et le `Match` sont neufs à chaque partie. Aucun compteur, aucun verrou ne peut donc déborder d'un combat sur le suivant.

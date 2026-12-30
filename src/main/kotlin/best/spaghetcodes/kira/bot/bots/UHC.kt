@@ -69,7 +69,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
-            if (useItems(player, opponent, distance)) return breach.stop()
+            if (useItems(player, opponent, distance)) return
             if (!cover.isHiding && breach.tick(player, opponent)) return
         }
         if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
@@ -98,6 +98,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()
+        // Avant le geste : il reprend l'épée
+        breach.stop()
         standDown()
         gesture()
     }

@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.ArrowFlight
+import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.HitBlockMode
@@ -13,6 +14,8 @@ import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
 import net.minecraft.client.gui.GuiChat
 import net.minecraft.client.gui.inventory.GuiInventory
+import net.minecraft.client.settings.KeyBinding
+import net.minecraft.init.Items
 import net.minecraft.potion.Potion
 import java.io.File
 import java.util.Locale
@@ -278,6 +281,11 @@ private const val TRACE_PERIOD = 5
 /** Temps passé derrière le chat ouvert. */
 private const val SCREEN_TICKS = 160
 
+private const val SWORD = 0
+
+/** Temps passé l'épée en main avant la touche suivante. */
+private const val STRAY_TICKS = 30
+
 /** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger, à l'abri de sa lave, puis reprendre celle-ci. */
 suspend fun Steps.uhcMeals() {
     var full = 0
@@ -296,6 +304,40 @@ suspend fun Steps.uhcMeals() {
         Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
     )
 }
+
+/**
+ * Une touche 1 à 9 enfoncée par erreur : l'épée à la place de chaque objet que le bot vient de prendre, et la hache à la
+ * place de l'épée. Il doit s'en rendre compte seul, manger quand même et ne pas rester l'épée levée.
+ */
+suspend fun Steps.strayKeys() {
+    var last = 0
+    var strays = 0
+    var swordSince = 0
+    var lost = 0
+    var longestLoss = 0
+    val duel = scene(BotMode.UHC, Scene.DRAINED, seconds = 75) {
+        val inventory = mc.thePlayer.inventory
+        val slot = inventory.currentItem
+        val axe = Inventory.find { stack -> stack.item === Items.diamond_axe }
+        lost = if (axe >= 0 && slot == axe) lost + 1 else 0
+        longestLoss = maxOf(longestLoss, lost)
+        swordSince = if (slot == SWORD) swordSince + 1 else 0
+        when {
+            mc.currentScreen != null -> {}
+            slot != last && slot != SWORD && slot != axe -> { pressHotbar(SWORD); strays++ }
+            axe >= 0 && swordSince == STRAY_TICKS -> { pressHotbar(axe); strays++; swordSince = 0 }
+        }
+        last = slot
+        it.heads == 3 && it.consumed >= 2 && strays >= 10
+    } ?: return
+    val detail = "${duel.heads} têtes et ${duel.consumed} pommes en ${duel.seconds} s, $strays touches"
+    explain(
+        Report.check("Une touche lui change l'objet en main : il mange quand même", strays >= 5 && duel.heads >= 2 && duel.consumed >= 1, detail),
+        Report.check("Une touche lui change l'objet en main : il reprend aussitôt l'épée", longestLoss <= 2, "$longestLoss ticks la hache en main")
+    )
+}
+
+private fun pressHotbar(slot: Int) = KeyBinding.onTick(mc.gameSettings.keyBindsHotbar[slot].keyCode)
 
 /** En feu, il s'éteint avec son eau au lieu de brûler huit secondes, et reprend le seau. */
 suspend fun Steps.uhcFire() {

@@ -1,16 +1,28 @@
 package best.spaghetcodes.kira.bot.player
 
 import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.Clock
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.enchantment.EnchantmentHelper
 import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 
-/** Barre d'objets du joueur (les neuf cases du bas). */
+/**
+ * Barre d'objets du joueur (les neuf cases du bas).
+ *
+ * Retient la case que le bot a choisie : une touche, la molette, le serveur ou un autre mod peuvent en changer sans lui.
+ */
 object Inventory {
 
     val HOTBAR = 0..8
     private val ALL = 0..35
+    private const val NONE = -1
+
+    private var chosen = NONE
+
+    /** Dernière fois que l'objet en main a changé sans que le bot l'ait voulu. */
+    var takenBackAt = 0L
+        private set
 
     /** Case du premier objet de [slots] qui remplit la condition, ou -1. */
     fun find(slots: IntRange = HOTBAR, matches: (ItemStack) -> Boolean): Int {
@@ -44,7 +56,27 @@ object Inventory {
         // L'arc est à part, car le relâcher ferait partir la flèche
         if (slot != inventory.currentItem && Mouse.isRightDown && inventory.getCurrentItem()?.item !is ItemBow) Mouse.releaseRight()
         inventory.currentItem = slot
+        chosen = slot
         return true
+    }
+
+    /** Un combat commence : le bot n'a encore rien choisi. */
+    fun forgetChoice() {
+        chosen = NONE
+    }
+
+    /**
+     * Reprend l'objet choisi par le bot si autre chose a pris sa place, et l'épée tant qu'il n'a rien choisi.
+     *
+     * À appeler à la fin du tick. Au début, le jeu n'aurait pas encore dit au serveur que la case a changé, et ne lui
+     * dirait donc jamais qu'elle est revenue.
+     */
+    fun takeBack() {
+        val inventory = mc.thePlayer?.inventory ?: return
+        if (chosen == NONE) select("sword")
+        if (chosen == NONE || inventory.currentItem == chosen) return
+        inventory.currentItem = chosen
+        takenBackAt = Clock.now()
     }
 
     /** Prend en main une case vide ou, à défaut, des flèches : rien qui se lance ou se consomme au clic droit. */
@@ -53,6 +85,10 @@ object Inventory {
         val empty = HOTBAR.firstOrNull { inventory.getStackInSlot(it) == null }
         return selectSlot(empty ?: find { it.isNamed("arrow") })
     }
+
+    /** Le bot a choisi cet objet, même si autre chose vient de prendre sa place. */
+    fun hasChosen(item: String): Boolean =
+        chosen != NONE && mc.thePlayer?.inventory?.getStackInSlot(chosen)?.isNamed(item) == true
 
     fun isHolding(item: String): Boolean = mc.thePlayer?.heldItem?.isNamed(item) == true
 
