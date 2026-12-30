@@ -34,6 +34,9 @@ class Buckets {
     private val gesture = Script()
     private var lavaAt = 0L
 
+    /** Pas de nouvel essai avant, pour les liquides qu'il n'a pas versés lui-même. */
+    private var retryAt = 0L
+
     /** Vrai pendant le geste : la stratégie ne doit toucher ni au regard, ni à la main. */
     val isActive: Boolean
         get() = gesture.isRunning
@@ -95,6 +98,43 @@ class Buckets {
     fun takeBack(player: EntityPlayer) = gesture.run {
         poured?.let { scoop(player, it) }
         release()
+    }
+
+    /**
+     * Vrai s'il a un seau vide et la source de lave à portée : la reprendre assèche la flaque où il brûle, et l'adversaire
+     * n'a plus son seau.
+     */
+    fun canTakeLava(player: EntityPlayer): Boolean = canTake(player, LAVAS)
+
+    /** Vrai s'il a un seau vide et une source d'eau à portée, la sienne ou celle de l'adversaire. */
+    fun canTakeWater(player: EntityPlayer): Boolean = canTake(player, WATERS)
+
+    private fun canTake(player: EntityPlayer, liquid: Set<Block>): Boolean =
+        Clock.now() >= retryAt && Inventory.find { it.item === Items.bucket } >= 0 && nearestSource(player, liquid) != null
+
+    fun takeLava(player: EntityPlayer) = take(player, LAVAS)
+
+    fun takeWater(player: EntityPlayer) = take(player, WATERS)
+
+    private fun take(player: EntityPlayer, liquid: Set<Block>) = gesture.run {
+        val slot = Inventory.find { it.item === Items.bucket }
+        // Même manqué, le geste ne recommence pas tout de suite : il faut aussi se battre
+        retryAt = Clock.now() + RETRY_MS
+        nearestSource(player, liquid)?.let { first ->
+            takeInHand(slot)
+            if (holdAim(URGENT_AIM_MS) { nearestSource(player, liquid) ?: first }) click(slot)
+        }
+        release()
+    }
+
+    private fun nearestSource(player: EntityPlayer, liquid: Set<Block>): Vec3? {
+        val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        return BlockPos.getAllInBox(feet.add(-SEARCH, -1, -SEARCH), feet.add(SEARCH, 2, SEARCH))
+            .filter { block -> mc.theWorld.getBlockState(block).let { it.block in liquid && it.block.getMetaFromState(it) == 0 } }
+            .map { Vec3(it.x + 0.5, it.y + SURFACE, it.z + 0.5) }
+            .filter { isInReach(player, it) && WorldUtils.isClear(eyes, it) }
+            .minByOrNull { it.squareDistanceTo(eyes) }
     }
 
     private suspend fun ScriptScope.scoop(player: EntityPlayer, liquid: Poured) {
@@ -222,6 +262,9 @@ class Buckets {
         /** Écart possible, en blocs, entre la case visée et celle où le liquide est tombé. */
         const val SPREAD = 2
 
+        /** Rayon, en blocs, où chercher une source à prendre. */
+        const val SEARCH = 4
+
         /** Portée d'un seau, avec une petite marge : cinq blocs depuis les yeux. */
         const val REACH = 4.7
 
@@ -238,6 +281,9 @@ class Buckets {
         const val TOLERANCE = 4f
         const val SERVER_TICK_MS = 50L
         const val MAX_AIM_MS = 350
+
+        /** Le temps de baisser les yeux jusqu'à ses pieds : manquer ce geste coûte une seconde de plus dans la lave. */
+        const val URGENT_AIM_MS = 700
         const val MAX_CLICK_MS = 400
         const val MAX_SOAK_MS = 400
 

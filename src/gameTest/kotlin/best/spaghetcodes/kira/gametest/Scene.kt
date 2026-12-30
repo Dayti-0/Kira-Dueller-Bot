@@ -71,6 +71,9 @@ enum class Scene {
     /** L'adversaire se bat comme d'habitude, entre quatre flaques de lave. */
     LAVA_POOLS,
 
+    /** Le joueur commence dans une lave, dos à un mur, des planches devant lui et sur sa gauche, et il n'a plus d'eau. */
+    LAVA_TRAP,
+
     /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
     SIEGE
 }

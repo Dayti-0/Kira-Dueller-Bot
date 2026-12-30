@@ -430,6 +430,17 @@ suspend fun Steps.uhcLava() {
     }
 }
 
+/** Enfermé dans une lave et sans eau, il la reprend avec un seau vide au lieu d'y rester jusqu'à en mourir. */
+suspend fun Steps.uhcLavaTrap() {
+    val duel = scene(BotMode.UHC, Scene.LAVA_TRAP, seconds = 40) { it.swordHits >= 1 } ?: return
+    val detail = "lave reprise après ${duel.trapEmptiedAt} ticks, ${duel.lavaTicks} ticks dedans, ${duel.bucketUses}"
+    explain(
+        Report.check("UHC : pris dans la lave, il la reprend avec un seau vide", duel.trapEmptiedAt in 1..60, detail),
+        Report.check("UHC : il sort vite de cette lave", duel.lavaTicks <= 60, detail),
+        Report.check("UHC : il repart ensuite à l'attaque", duel.swordHits >= 1, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
 suspend fun Steps.uhcSiege() {
     val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return

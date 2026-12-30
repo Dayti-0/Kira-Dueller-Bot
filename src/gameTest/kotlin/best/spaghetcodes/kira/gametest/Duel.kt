@@ -144,6 +144,10 @@ class Duel(
     @Volatile var nearLavaTicks = 0
         private set
 
+    /** Ticks avant que la lave de [Scene.LAVA_TRAP] soit reprise, ou 0. */
+    @Volatile var trapEmptiedAt = 0
+        private set
+
     /** Planches que le joueur a cassées dans le mur de [Scene.SHIELD]. */
     @Volatile var shieldBroken = 0
         private set
@@ -403,6 +407,11 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
+            Scene.LAVA_TRAP -> {
+                for ((slot, item) in player.inventory.mainInventory.withIndex()) {
+                    if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
+                }
+            }
             Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
@@ -447,6 +456,7 @@ class Duel(
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
+            Scene.LAVA_TRAP -> if (isChanged) rules.setLavaTrap(world)
             Scene.FIRE -> {
                 fires.forEach { world.setBlockToAir(it) }
                 fires.clear()
@@ -494,6 +504,7 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
+        if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
         // Un inventaire vide n'est pas encore garni, ou ne l'est déjà plus

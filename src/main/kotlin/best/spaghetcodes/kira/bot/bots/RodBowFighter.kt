@@ -72,6 +72,12 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     protected open fun onBowDrawn() {}
 
+    protected open fun onArrowShot() {}
+
+    /** Faux si mieux vaut courir sur l'adversaire que lui tirer dessus. Répondre à son arc reste permis. */
+    protected open val isBowWorthIt: Boolean
+        get() = true
+
     /** Vrai si la vie remonte assez pour qu'il vaille la peine de se tenir à l'écart. */
     protected open val canWaitForHealth: Boolean
         get() = true
@@ -165,7 +171,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (opponentWatch.isStill && distance in rodParams.rodMidInstant) return false
         if (isBowThreat && distance <= 10f) return false
 
-        val isOpening = openVolleyShots < openVolleySize && now in openFrom until openUntil &&
+        val isOpening = isBowWorthIt && openVolleyShots < openVolleySize && now in openFrom until openUntil &&
             distance >= params.openShotMinDist &&
             now - openShotAt >= RandomUtils.randomIntInRange(params.openSpacing)
         if (isOpening) {
@@ -178,14 +184,17 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
             shoot { reactiveShotAt = now() }
             return true
         }
-        val isFreeShot = if (turnsAway || chase.isKeptAway) distance <= 30f else distance in 28f..33f
+        val isFreeShot = isBowWorthIt && if (turnsAway || chase.isKeptAway) distance <= 30f else distance in 28f..33f
         if (isFreeShot) shoot {}
         return isFreeShot
     }
 
     private fun shoot(onDone: () -> Unit) {
         onBowDrawn()
-        bow.shoot(onDone = onDone)
+        bow.shoot {
+            onArrowShot()
+            onDone()
+        }
     }
 
     // --- Pas de côté

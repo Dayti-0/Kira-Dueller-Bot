@@ -243,7 +243,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.LAVA_TRAP)
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)

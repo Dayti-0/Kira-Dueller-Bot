@@ -3,11 +3,13 @@ package best.spaghetcodes.kira.bot.player
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.WorldUtils
+import net.minecraft.block.Block
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
 import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
@@ -40,6 +42,17 @@ object FireAvoidance {
         Keys.force(Key.LEFT, best.left > 0)
         Keys.force(Key.RIGHT, best.left < 0)
         Keys.force(Key.JUMP, best.jumps)
+    }
+
+    /** Vrai si le joueur a les pieds dans la lave : il y brûle, et n'y avance presque plus. */
+    fun isInLava(player: EntityPlayer): Boolean {
+        val y = floor(player.posY + 0.01).toInt()
+        for (x in floor(player.posX - BODY).toInt()..floor(player.posX + BODY).toInt()) {
+            for (z in floor(player.posZ - BODY).toInt()..floor(player.posZ + BODY).toInt()) {
+                if (mc.theWorld.getBlockState(BlockPos(x, y, z)).block in LAVAS) return true
+            }
+        }
+        return false
     }
 
     private fun firesAround(player: EntityPlayer): List<BlockPos> {
@@ -135,6 +148,11 @@ object FireAvoidance {
     private class Burn(val ticks: Int, val ignites: Boolean, val endsInFire: Boolean)
 
     private val BURNING by lazy { setOf(Blocks.fire, Blocks.lava, Blocks.flowing_lava) }
+
+    private val LAVAS by lazy { setOf<Block>(Blocks.lava, Blocks.flowing_lava) }
+
+    /** La moitié du corps, telle que le jeu la compte pour la lave. */
+    private const val BODY = 0.2
 
     private const val RADIUS = 4
     private const val TICKS = 12
