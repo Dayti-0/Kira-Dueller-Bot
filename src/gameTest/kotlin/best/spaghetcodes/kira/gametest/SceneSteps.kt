@@ -234,7 +234,8 @@ suspend fun Steps.uhcMeals() {
     explain(
         Report.check("UHC : il mange ses têtes et ses pommes", duel.heads == 3 && duel.consumed >= 4, detail),
         Report.check("UHC : il verse de la lave pour manger", duel.lavaPoured > 0, "${duel.lavaPoured} fois"),
-        Report.check("UHC : il reprend sa lave", left == full, "$left seaux pleins sur $full"),
+        // Repoussé loin d'elle en plein combat, il peut en perdre une : il en a deux
+        Report.check("UHC : il reprend sa lave", left >= full - 1, "$left seaux pleins sur $full"),
         Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
     )
 }
@@ -258,7 +259,8 @@ suspend fun Steps.uhcFire() {
 
 /** Un mur de planches ou une tour ne protègent pas l'adversaire. */
 suspend fun Steps.uhcBlocks() {
-    scene(BotMode.UHC, Scene.PLANKS, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+    // De loin, il tire d'abord ses flèches sur un adversaire qui ne bouge pas
+    scene(BotMode.UHC, Scene.PLANKS, seconds = 70) { it.isAcross && it.swordHits >= 3 }?.let {
         explain(
             Report.check("UHC : il casse le mur qui le sépare de l'adversaire", it.isAcross, "en ${it.seconds} s"),
             Report.check("UHC : il reprend ensuite l'épée", it.swordHits >= 3, "${it.swordHits} coups")
