@@ -176,14 +176,17 @@ class Duel(
     val spins = CopyOnWriteArrayList<Double>()
     private val recentTurns = ArrayDeque<Float>()
 
-    /** Fois où il a salué l'adversaire, et où il a fait défiler ses objets. */
+    /** Fois où il a salué l'adversaire, et distance à l'adversaire à chaque coup donné dans le vide à main nue. */
     @Volatile var greetings = 0
         private set
-    @Volatile var scrolls = 0
+    val airPunches = CopyOnWriteArrayList<Double>()
+
+    /** Ticks passés à main nue à portée de l'adversaire, ou presque. */
+    @Volatile var bareTicksNear = 0
         private set
+    private var lastSwing = NO_SWING
     private var wasBowing = false
     private var lastSeenYaw = 0f
-    private val recentSlots = ArrayDeque<Int>()
 
     /** Usure de sa canne : elle casse au-delà de 64. */
     @Volatile var rodWear = 0
@@ -502,12 +505,12 @@ class Duel(
 
     /** Les gestes faits pour le style, vus du serveur. */
     private fun countFlair() {
-        recentSlots.addLast(player.inventory.currentItem)
-        if (recentSlots.size > SCROLL_TICKS) recentSlots.removeFirst()
-        if (recentSlots.distinct().size >= 8) {
-            scrolls++
-            recentSlots.clear()
+        if (won == null && player.heldItem == null) {
+            // Le bras repart de zéro à chaque coup
+            if (player.isSwingInProgress && (lastSwing == NO_SWING || player.swingProgressInt < lastSwing)) airPunches += distance
+            if (distance < 6) bareTicksNear++
         }
+        lastSwing = if (player.isSwingInProgress) player.swingProgressInt else NO_SWING
         val isBowing = player.isSneaking && player.rotationPitch > 40
         if (isBowing && !wasBowing) greetings++
         wasBowing = isBowing
@@ -793,9 +796,11 @@ class Duel(
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
         const val FULL_TURN = 330f
 
-        /** Durée la plus longue d'un tour complet et d'un défilement des objets, avec un peu de marge. */
+        /** Le bras est au repos. Un coup commence à -1. */
+        const val NO_SWING = -2
+
+        /** Durée la plus longue d'un tour complet, avec un peu de marge. */
         const val SPIN_TICKS = 14
-        const val SCROLL_TICKS = 12
         const val RANKED = "§b[MVP§c+§b] ${Rival.NAME}"
         const val LINE = "§a▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
     }

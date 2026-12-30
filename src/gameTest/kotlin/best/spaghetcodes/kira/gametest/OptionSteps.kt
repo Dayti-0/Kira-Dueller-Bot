@@ -55,7 +55,7 @@ suspend fun Steps.flair() {
         if (!Bot.isRunning) startBot(mode)
         duelIn(mode)?.also {
             val spins = it.spins.joinToString { distance -> if (distance < 0) "après" else "%.0f".format(distance) }
-            Report.note("${mode.displayName} : ${it.greetings} saluts, ${it.scrolls} défilements, tours complets à [$spins] blocs")
+            Report.note("${mode.displayName} : ${it.greetings} saluts, ${it.airPunches.size} coups dans le vide, tours complets à [$spins] blocs")
         }
     }
     pause(1500)

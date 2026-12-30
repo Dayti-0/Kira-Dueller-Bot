@@ -23,7 +23,7 @@ interface Settings {
     var idleGuard: Boolean
     var bowSpin: Boolean
     var jumpSpin: Boolean
-    var hotbarScroll: Boolean
+    var airPunch: Boolean
     var greeting: Boolean
     var winSpin: Boolean
     var antiDetection: Boolean
@@ -183,7 +183,7 @@ open class DefaultSettings : Settings {
     override var idleGuard = false
     override var bowSpin = true
     override var jumpSpin = true
-    override var hotbarScroll = true
+    override var airPunch = true
     override var greeting = true
     override var winSpin = true
     override var antiDetection = false

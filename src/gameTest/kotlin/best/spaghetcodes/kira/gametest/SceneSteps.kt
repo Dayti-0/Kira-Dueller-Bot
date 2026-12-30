@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.bot.features.ArrowWatch
+import best.spaghetcodes.kira.bot.features.Potions
 import best.spaghetcodes.kira.bot.player.ArrowFlight
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
@@ -141,7 +142,8 @@ suspend fun Steps.taunts() {
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
     // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
-    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
+    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.isNotEmpty() && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs en ${duel.seconds} s")
+    Report.check("Il reprend son arme avant le contact", duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. */
@@ -247,10 +249,16 @@ suspend fun Steps.recovery() {
 /** Il perd sa vie sans arrêt : il doit la reprendre en se jetant ses potions, puis aller en chercher d'autres dans l'inventaire. */
 suspend fun Steps.splashHealing() {
     var opened = 0
+    var openedEarly = 0
+    var potionsLeft = 0
     var wasOpen = false
     val duel = scene(BotMode.NODEBUFF, Scene.DRAINED, seconds = 75) {
         val isOpen = mc.currentScreen is GuiInventory
-        if (isOpen && !wasOpen) opened++
+        if (isOpen && !wasOpen) {
+            opened++
+            if (potionsLeft > 0) openedEarly++
+        }
+        if (!isOpen) potionsLeft = Potions.count(Inventory.HOTBAR, Potion.heal)
         wasOpen = isOpen
         it.potions >= 14 && !isOpen
     } ?: return
@@ -258,9 +266,16 @@ suspend fun Steps.splashHealing() {
     val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 8".format(average)
     Report.note("NoDebuff : ${duel.pearls} perles lancées")
     Report.check("NoDebuff : il jette ses potions de soin", duel.potions >= 8, detail)
-    Report.check("NoDebuff : elles éclatent sur lui", average >= 4, detail)
+    Report.check("NoDebuff : elles éclatent sur lui", average >= 5, detail)
     Report.check("NoDebuff : il remplit sa barre depuis l'inventaire", opened > 0 && duel.potions > 4, "$opened fois")
+    Report.check("NoDebuff : il la remplit avant qu'elle soit vide", openedEarly > 0, "$openedEarly fois sur $opened")
     Report.check("NoDebuff : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
+}
+
+/** L'adversaire s'enfuit : il le rejoint avec une perle. */
+suspend fun Steps.pearlChase() {
+    val duel = scene(BotMode.NODEBUFF, Scene.FUGITIVE, seconds = 30) { it.pearls > 0 } ?: return
+    Report.check("NoDebuff : il lance une perle vers un adversaire qui s'enfuit", duel.pearls > 0, "${duel.pearls} en ${duel.seconds} s")
 }
 
 /** Montre le déroulé de la scène si un des contrôles a échoué. */

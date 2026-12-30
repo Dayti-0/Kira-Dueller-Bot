@@ -21,8 +21,9 @@ import net.minecraft.util.Vec3
  * Sur le serveur, une perle ne blesse pas : elle sert donc même presque mort.
  *
  * @param weapon ce que le bot reprend en main ensuite
+ * @param minRoom place qu'il faut devant soi, en blocs : avec moins, il ne gagnerait pas assez de terrain
  */
-class PearlEscape(private val weapon: String) {
+class PearlEscape(private val weapon: String, private val minRoom: Double) {
 
     private val gesture = Script()
     private var retryAt = 0L
@@ -41,7 +42,7 @@ class PearlEscape(private val weapon: String) {
 
     private fun widest(player: EntityPlayer, away: Vec3, angles: List<Double>): Vec3? = angles.map { away.rotateLeft(it) }
         .map { it to WorldUtils.roomTowards(player, it, RANGE) }
-        .filter { (_, room) -> room >= MIN_ROOM }
+        .filter { (_, room) -> room >= minRoom }
         .maxByOrNull { (_, room) -> room }?.first
 
     fun start(direction: Vec3) = gesture.run {
@@ -64,9 +65,8 @@ class PearlEscape(private val weapon: String) {
         val BEHIND = listOf(0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0)
         val PAST_HIM = listOf(120.0, -120.0, 150.0, -150.0)
 
-        /** Portée d'une perle, en blocs, et place en dessous de laquelle elle ne ferait pas gagner assez de terrain. */
+        /** Portée d'une perle, en blocs. */
         const val RANGE = 30
-        const val MIN_ROOM = 20.0
 
         /** À peine vers le haut : lancée plus haut, elle vole plus longtemps et tombe trop loin pour tirer. */
         val PITCH = 6..11

@@ -108,6 +108,8 @@ object Inventory {
     fun hasChosen(item: String): Boolean =
         chosen != NONE && mc.thePlayer?.inventory?.getStackInSlot(chosen)?.isNamed(item) == true
 
+    fun hasChosen(slot: Int): Boolean = chosen == slot
+
     fun isHolding(item: String): Boolean {
         if (item == SWORD) return mc.thePlayer?.inventory?.currentItem?.let { it == weaponSlot() } == true
         return mc.thePlayer?.heldItem?.isNamed(item) == true

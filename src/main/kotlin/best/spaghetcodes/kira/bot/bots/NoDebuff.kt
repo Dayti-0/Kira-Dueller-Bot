@@ -36,7 +36,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
     private val chase = Chase()
     private val healing = SplashHealing()
     private val refill = HotbarRefill()
-    private val escape = PearlEscape("sword")
+    private val escape = PearlEscape("sword", minRoom = 10.0)
 
     /** Boire, manger ou lancer une perle : une seule chose à la fois. */
     private val action = Script()
@@ -116,7 +116,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         val missing = refill.missing()
         val isOut = !healing.has() && missing > 0
         when {
-            isOut && needsHealing(player) || missing >= WORTH_OPENING && distance >= params.refillDistance ->
+            isOut && needsHealing(player) || missing > 0 && distance >= params.refillDistance ->
                 refill.start { taken -> taken >= MIN_TAKEN && distanceToOpponent() < CONTACT }
             distance >= DRINK_DISTANCE && BUFFS.any { isMissing(player, it) && Potions.find(it) >= 0 } ->
                 action.run { drink(BUFFS.first { isMissing(player, it) && Potions.find(it) >= 0 }) }
@@ -169,8 +169,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         const val SAFE_DISTANCE = 5.5f
         const val JUST_HURT = 8
 
-        /** Ouvrir l'inventaire arrête le bot : pas pour moins de trois potions. À court, il en prend au moins deux. */
-        const val WORTH_OPENING = 3
+        /** Rejoint par l'adversaire, il referme l'inventaire, mais avec au moins deux potions de plus. */
         const val MIN_TAKEN = 2
         const val CONTACT = 4.5f
 

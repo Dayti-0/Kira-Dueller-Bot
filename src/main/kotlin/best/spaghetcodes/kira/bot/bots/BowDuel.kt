@@ -31,7 +31,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private val bow = BowShooter()
     private val dash = Dash()
     private val arrowDodge = ArrowDodge(bow, dash)
-    private val pearl = PearlEscape("bow")
+    private val pearl = PearlEscape("bow", minRoom = 20.0)
 
     /** Côté du dernier élan. */
     private var side = Side.random()
