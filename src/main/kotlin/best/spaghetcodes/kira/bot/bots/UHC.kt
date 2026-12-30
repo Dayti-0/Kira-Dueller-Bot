@@ -178,7 +178,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             { it.item is ItemBow },
             { it.item === Items.diamond_axe }
         )
-        const val SETUP_DISTANCE = 16f
+        /** Le temps de prendre un objet dans l'inventaire, comme la deuxième lave si la première est restée loin derrière. */
+        const val SETUP_DISTANCE = 10f
 
         const val JUMP_DISTANCE = 9f
 

@@ -17,12 +17,12 @@ import kotlin.math.hypot
 /**
  * Casse le mur que l'adversaire a posé entre les deux joueurs.
  *
- * Seulement quand le bot bute dessus sans voir l'adversaire. Un bloc qui ne cède pas fait partie de l'arène : il
+ * Seulement quand un bloc à portée de main lui cache l'adversaire assez longtemps. Un bloc qui ne cède pas fait partie de l'arène : il
  * renonce pour un moment.
  */
 class Breach {
 
-    private var stuckSince = 0L
+    private var blockedSince = 0L
     private var block: BlockPos? = null
     private var startedAt = 0L
     private var pausedUntil = 0L
@@ -41,8 +41,8 @@ class Breach {
         val obstacle = if (now >= pausedUntil) obstacle(player, opponent) else null
         // Tant que le mur tombe bloc après bloc, inutile d'attendre d'être de nouveau arrêté
         val isStuck = player.isCollidedHorizontally || now - startedAt < MAX_DIG_MS
-        if (obstacle == null || !isStuck) stuckSince = 0L else if (stuckSince == 0L) stuckSince = now
-        if (obstacle == null || stuckSince == 0L || now - stuckSince < PATIENCE_MS) return false
+        if (obstacle == null) blockedSince = 0L else if (blockedSince == 0L) blockedSince = now
+        if (obstacle == null || now - blockedSince < if (isStuck) STUCK_MS else BLOCKED_MS) return false
         block = obstacle
         startedAt = now
         return dig(player, obstacle)
@@ -98,8 +98,9 @@ class Breach {
         const val REACH = 3.5
         const val LOW_REACH = 1.5
 
-        /** Le temps de voir qu'il ne s'agit pas d'un simple frôlement. */
-        const val PATIENCE_MS = 250L
+        /** Le temps de voir qu'il ne s'agit pas d'un simple frôlement, puis d'un pilier qu'il contourne en marchant. */
+        const val STUCK_MS = 250L
+        const val BLOCKED_MS = 1000L
 
         /** Une planche cède en une demi-seconde à la hache, l'obsidienne en deux à la pioche. */
         const val MAX_DIG_MS = 2500L

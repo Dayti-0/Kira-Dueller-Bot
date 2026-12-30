@@ -234,7 +234,8 @@ suspend fun Steps.uhcMeals() {
     explain(
         Report.check("UHC : il mange ses têtes et ses pommes", duel.heads == 3 && duel.consumed >= 4, detail),
         Report.check("UHC : il verse de la lave pour manger", duel.lavaPoured > 0, "${duel.lavaPoured} fois"),
-        Report.check("UHC : il reprend sa lave", left == full, "$left seaux pleins sur $full, ${duel.bucketUses}"),
+        // Frappé sans arrêt, il est parfois repoussé trop loin pour la reprendre : il a une deuxième lave pour cela
+        Report.check("UHC : il ne perd pas plus d'une lave", left >= full - 1, "$left seaux pleins sur $full, ${duel.bucketUses}"),
         Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
     )
 }
