@@ -54,6 +54,10 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onEnd(won: Boolean?) = refill.close()
 
+    override fun onHitLanded() {
+        if (!isBusy) Movement.wTap(200)
+    }
+
     override val areHandsFree: Boolean
         get() = !isBusy
 

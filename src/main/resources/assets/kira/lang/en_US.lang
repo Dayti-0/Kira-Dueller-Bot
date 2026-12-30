@@ -144,6 +144,8 @@ kira.clickCurve.pause=Pause
 kira.clickCurve.value=%s clicks/s
 kira.setting.maxDistanceAttack=Click range
 kira.setting.maxDistanceAttack.info=A hit only lands within 3 blocks. Starting a little earlier helps to hit first.
+kira.setting.wTapChance=W-tap chance
+kira.setting.wTapChance.info=After landing a hit, releases "forward" for an instant to restart the sprint, so the next hit knocks back further. At 0%%, never.
 
 kira.section.aim=Aim
 kira.setting.lookSpeedHorizontal=Horizontal speed

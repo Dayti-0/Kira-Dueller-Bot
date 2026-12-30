@@ -39,7 +39,8 @@ object SettingsCatalog {
                 ValueUnit.MILLISECONDS, ::accelerates
             ),
             ClickPreview(::accelerates),
-            slider(Settings::maxDistanceAttack, ValueScale.steps(3..6), ValueUnit.BLOCKS) { it.kiraHit }
+            slider(Settings::maxDistanceAttack, ValueScale.steps(3..6), ValueUnit.BLOCKS) { it.kiraHit },
+            slider(Settings::wTapChance, ValueScale.steps(0..100, 5), ValueUnit.PERCENT) { it.kiraHit }
         ),
         SettingsSection(
             "aim", Icon.CROSSHAIR,

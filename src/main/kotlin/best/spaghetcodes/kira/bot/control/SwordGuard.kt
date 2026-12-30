@@ -30,7 +30,6 @@ class SwordGuard(private val delay: HitDelay) {
     fun onClick(now: Long, blocksAfter: Boolean): Boolean {
         val counts = now >= after(clickAt, PROTECTION_MS) &&
             now >= after(opponentHurtAt, PROTECTION_MS - delay.ms + SURE_MS)
-        delay.onClick(now)
         if (!counts) return false
         clickAt = now
         followedAt = if (blocksAfter) now else 0L
@@ -39,7 +38,6 @@ class SwordGuard(private val delay: HitDelay) {
 
     /** Le serveur annonce que l'adversaire est blessé, par l'épée ou autre chose. */
     fun onOpponentHurt(now: Long) {
-        delay.onOpponentHurt(now)
         opponentHurtAt = now
         clickAt = 0L
     }

@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.player
 
+import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.rotateLeft
@@ -18,6 +19,7 @@ object Movement {
 
     private var wantsForward = false
     private var wTap: Task? = null
+    private var nextWTap: Task? = null
     private var hop: Task? = null
 
     private var randomStrafe: Task? = null
@@ -77,10 +79,16 @@ object Movement {
     }
 
     /**
-     * Lâche « avancer » un court instant pour relancer le sprint, et donc le recul du prochain coup.
-     * Sans [durationMs], ne lâche que le temps d'un tick du jeu.
+     * Lâche « avancer » un court instant (Z-tap) pour relancer le sprint, et donc le recul du prochain coup.
+     * Sans [durationMs], ne lâche que le temps d'un tick du jeu. [delayMs] : temps à attendre avant de lâcher.
      */
-    fun wTap(durationMs: Int = 0) {
+    fun wTap(durationMs: Int = 0, delayMs: Int = 0) {
+        if (RandomUtils.randomIntInRange(1, 100) > Kira.settings.wTapChance) return
+        nextWTap?.cancel()
+        if (delayMs > 0) nextWTap = Tasks.match.after(delayMs) { releaseForward(durationMs) } else releaseForward(durationMs)
+    }
+
+    private fun releaseForward(durationMs: Int) {
         wTap?.cancel()
         wantsForward = true
         Keys.release(Key.FORWARD)
