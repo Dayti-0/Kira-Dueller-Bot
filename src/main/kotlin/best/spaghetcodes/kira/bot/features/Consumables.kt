@@ -106,7 +106,12 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         Mouse.rightClick(if (isInstant) CLICK_MS else HOLD_MS)
         if (waitUntil(if (isInstant) ANSWER_TIMEOUT_MS else START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
-            waitUntil(HOLD_MS) { !isUsingItem() || stack.isConsumed() }
+            var lastUseAt = Clock.now()
+            waitUntil(HOLD_MS) {
+                if (isUsingItem()) lastUseAt = Clock.now()
+                // Le jeu lâche l'objet dès que le serveur renvoie l'inventaire, alors que le serveur, lui, continue le repas
+                stack.isConsumed() || Clock.now() - lastUseAt >= MAX_BREAK_MS || Inventory.takenBackAt >= startedAt
+            }
             // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
             isDone = stack.isConsumed()
             if (isDone || Inventory.takenBackAt < startedAt) break
@@ -140,6 +145,9 @@ private class HeldStack(private val slot: Int, private val item: Item?, private 
 /** Manger ou boire prend 1,6 s : la marge couvre la latence. */
 private const val HOLD_MS = 2600
 private const val START_TIMEOUT_MS = 300
+
+/** Bouton tenu, le jeu reprend l'objet en quatre ticks : au-delà, le repas est vraiment coupé. */
+private const val MAX_BREAK_MS = 250
 
 /** Assez pour ne pas se perdre entre deux ticks, trop peu pour que le jeu clique deux fois. */
 private const val CLICK_MS = 120

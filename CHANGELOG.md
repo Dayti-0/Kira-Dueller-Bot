@@ -79,6 +79,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Un mode choisi en plein combat n'était pas toujours respecté : avec la feuille de papier, l'ancien repartait.
 - Des réglages pouvaient se perdre si le jeu se fermait pendant leur enregistrement.
 - L'apprentissage notait une partie d'après le bilan de toute la session. Chaque partie compte maintenant pour elle-même.
+- Le bot lâchait parfois une pomme ou une potion juste avant de l'avoir finie, quand le serveur renvoyait son inventaire. Il la garde maintenant en main jusqu'au bout.
 
 ### Changé
 
