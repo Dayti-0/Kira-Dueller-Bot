@@ -11,6 +11,13 @@ class Match(val mode: BotMode, val startedAt: Long) {
     var opponentName: String? = null
         internal set
 
+    /** Le kit joué en Blitz, dès qu'il est reconnu. */
+    var kit: BlitzKit? = null
+        internal set
+
+    /** Le bot a renoncé à reconnaître le kit. */
+    internal var isKitUnknown = false
+
     /** Coups donnés d'affilée sans en prendre, remis à zéro quand l'adversaire s'éloigne. */
     var combo = 0
         internal set

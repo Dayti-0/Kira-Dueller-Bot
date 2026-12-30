@@ -16,10 +16,10 @@ class SwordParry {
 
     /** Vrai du début à la fin de la parade. */
     val isActive: Boolean
-        get() = endsAt != 0L && Mouse.isRightDown && Inventory.isHolding("sword")
+        get() = endsAt != 0L && Mouse.isRightDown && Inventory.canBlock()
 
     val isPossible: Boolean
-        get() = !Mouse.isRightDown && Inventory.isHolding("sword")
+        get() = !Mouse.isRightDown && Inventory.canBlock()
 
     /** Durée de la parade en cours, en millisecondes. */
     val lastsFor: Long

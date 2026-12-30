@@ -290,17 +290,18 @@ suspend fun Steps.uhcMeals() {
 
 /** Il verse sa lave sous l'adversaire qui mange, et la reprend dans le même geste : laissée au sol, il la lui prendrait. */
 suspend fun Steps.uhcLavaTrick() {
+    // L'adversaire brûle une quinzaine de secondes à chaque fois, et le bot attend qu'il soit éteint : pas plus de trois en une minute
     var full = 0
     var left = 0
     val duel = scene(BotMode.UHC, Scene.EATER, seconds = 60) {
         left = it.fullBuckets
         full = maxOf(full, left)
-        it.lavaPoured >= 4 && left == full
+        it.lavaPoured >= 2 && left == full
     } ?: return
     val poured = duel.lavaPoured + duel.waterPoured
     val average = duel.emptyBucketTicks / 20f / poured.coerceAtLeast(1)
     explain(
-        Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 3, "${duel.lavaPoured} fois en ${duel.seconds} s"),
+        Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 2, "${duel.lavaPoured} fois en ${duel.seconds} s"),
         Report.check("UHC : il la reprend aussitôt", left == full && average <= 1.5, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
     )
 }

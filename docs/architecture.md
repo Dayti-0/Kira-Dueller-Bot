@@ -8,6 +8,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Écrire une stratégie](#écrire-une-stratégie)
 - [L'apprentissage](#lapprentissage)
 - [Le choix du mode suivant](#le-choix-du-mode-suivant)
+- [Les kits du Blitz](#les-kits-du-blitz)
 - [La salle d'attente](#la-salle-dattente)
 - [La cadence des clics](#la-cadence-des-clics)
 - [Bloquer à l'épée](#bloquer-à-lépée)
@@ -136,6 +137,16 @@ Quand le joueur a choisi plusieurs modes, `ModeRotation` décide duquel jouer, e
 La note d'un mode est une part de victoires. Elle part de ses vingt dernières parties des sessions passées, qui ne pèsent pas plus que trois parties, et s'ajuste avec celles de la session. À chaque partie jouée, dans n'importe quel mode, les précédentes comptent 5 % de moins : un mode qui a mal commencé retrouve donc sa chance, et un mode qui cesse de réussir est vite quitté. Un petit bonus sur la note de départ fait passer devant, à résultats égaux, le mode le moins essayé.
 
 Ces nombres viennent de sessions simulées, avec deux à huit modes dont les chances de gagner changent en cours de route. Autour de ces valeurs, le résultat ne change presque pas.
+
+## Les kits du Blitz
+
+`BlitzKit` connaît les 36 kits : leur nom, et les objets et l'armure qui les distinguent. Trois choses en dépendent :
+
+1. **Choisir.** Dans la salle d'attente, si le joueur a coché des kits, `KitChoice` les classe : même règle que pour les modes, avec la même note `WinChances`, calculée cette fois par kit. Sans kit coché, le bot ne touche à rien.
+2. **Prendre.** `KitPicker` cherche dans la barre un objet dont le nom contient « kit », clique avec, puis clique sur le kit dans le coffre qui s'ouvre, en tournant les pages au besoin. Tout se cherche par le nom, car la disposition du menu n'est pas connue. Ce qui manque est écrit dans le journal, avec ce que le bot a vu. Un kit demandé deux fois sans être obtenu n'est plus demandé.
+3. **Reconnaître.** Au début du combat, `BlitzKit.recognize` compare les objets du joueur à ceux de chaque kit. Le plus ressemblant est retenu s'il sort du lot, même s'il manque un objet. La partie est ensuite enregistrée avec son kit.
+
+Le combat lui-même ne dépend pas du nom du kit : `Blitz` se sert des objets qu'il trouve. L'arme est la plus forte de la barre (`Weapon`), et chaque potion est reconnue à ses effets. Celles qui soignent servent dès que la vie baisse ; celles qui renforcent se jettent entre 8,5 et 16 blocs, car plus près elles profiteraient aussi à l'adversaire ; celles qui affaiblissent se lancent sur lui.
 
 ## La salle d'attente
 

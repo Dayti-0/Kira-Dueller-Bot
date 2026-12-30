@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui.menu
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.gui.ReadableCanvas.Shown
@@ -43,6 +44,9 @@ class MenuLayoutTest {
             val time = now - (120 - i) * 40 * 60_000L
             Stats.record(GameRecord(time, mode.displayName, i % 3 != 0, 45_000L + i * 1000, FakeHost.OPPONENT, byBot = i % 11 != 0))
         }
+        for (kit in BlitzKit.values()) {
+            Stats.record(GameRecord(now - 60_000L, "Blitz", true, 45_000L, FakeHost.OPPONENT, kit = kit.displayName))
+        }
     }
 
     /** Tous les réglages sont visibles, et aucun n'a sa valeur d'origine : le bouton « remettre » est là. */
@@ -52,6 +56,7 @@ class MenuLayoutTest {
         enableModeRotation = true
         rotation = BotMode.values().toList()
         smartRotation = false
+        playedKits = BlitzKit.values().toList()
         sendStartMessage = true
         minCPS = 10
         clickStartCPS = 20

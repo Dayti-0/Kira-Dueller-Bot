@@ -37,14 +37,14 @@ internal class MatchHistory(private val file: File) {
     @Synchronized
     fun load(): List<GameRecord> = try {
         val lines = if (file.isFile) file.readLines() else emptyList()
-        if (lines.firstOrNull() == OLD_HEADER) upgrade(lines)
+        if (lines.firstOrNull() in OLD_HEADERS) upgrade(lines)
         lines.mapNotNull(::parse)
     } catch (e: IOException) {
         KiraLog.warn("Historique illisible", e)
         emptyList()
     }
 
-    /** La version 1 n'avait que quatre colonnes : seule la ligne de titre change. */
+    /** Les colonnes ajoutées depuis sont à la fin : seule la ligne de titre change. */
     private fun upgrade(lines: List<String>) =
         SafeFiles.write(file, (listOf(HEADER) + lines.drop(1)).joinToString("") { it + NEW_LINE })
 
@@ -57,7 +57,8 @@ internal class MatchHistory(private val file: File) {
             if (game.won) WON else LOST,
             game.durationMs?.let { "%d:%02d".format(it / 60_000, it / 1000 % 60) }.orEmpty(),
             game.opponent.orEmpty(),
-            if (game.byBot) BOT else PLAYER
+            if (game.byBot) BOT else PLAYER,
+            game.kit.orEmpty()
         ).joinToString(SEPARATOR) { it.replace(SEPARATOR, " ") }
     }
 
@@ -80,7 +81,8 @@ internal class MatchHistory(private val file: File) {
             won = won,
             durationMs = cells.getOrNull(4)?.let(::parseDuration),
             opponent = cells.getOrNull(5)?.takeIf(String::isNotEmpty),
-            byBot = cells.getOrNull(6) != PLAYER
+            byBot = cells.getOrNull(6) != PLAYER,
+            kit = cells.getOrNull(7)?.takeIf(String::isNotEmpty)
         )
     }
 
@@ -98,7 +100,9 @@ internal class MatchHistory(private val file: File) {
         const val PLAYER = "moi"
 
         // Le premier caractère (BOM) indique à Excel que les accents sont en UTF-8
-        const val OLD_HEADER = "\uFEFFdate;heure;mode;résultat"
-        const val HEADER = "$OLD_HEADER;durée;adversaire;joueur"
+        const val FIRST_HEADER = "\uFEFFdate;heure;mode;résultat"
+        const val SECOND_HEADER = "$FIRST_HEADER;durée;adversaire;joueur"
+        const val HEADER = "$SECOND_HEADER;kit"
+        val OLD_HEADERS = setOf(FIRST_HEADER, SECOND_HEADER)
     }
 }

@@ -5,6 +5,7 @@ package best.spaghetcodes.kira.stats
  *
  * @property mode nom du mode, « Classic » par exemple
  * @property byBot faux pour une partie jouée par le joueur lui-même
+ * @property kit nom du kit, en Blitz
  */
 data class GameRecord(
     val time: Long,
@@ -12,7 +13,8 @@ data class GameRecord(
     val won: Boolean,
     val durationMs: Long? = null,
     val opponent: String? = null,
-    val byBot: Boolean = true
+    val byBot: Boolean = true,
+    val kit: String? = null
 )
 
 /** Victoires et défaites d'une catégorie. Les noms des champs sont ceux de stats.json. */

@@ -6,6 +6,7 @@ import net.minecraft.enchantment.Enchantment
 import net.minecraft.enchantment.EnchantmentHelper
 import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
+import net.minecraft.item.ItemSword
 
 /**
  * Barre d'objets du joueur (les neuf cases du bas).
@@ -16,6 +17,8 @@ object Inventory {
 
     val HOTBAR = 0..8
     private val ALL = 0..35
+    private const val SWORD = "sword"
+    private const val CLEARLY_BETTER = 0.9
     private const val NONE = -1
 
     private var chosen = NONE
@@ -30,7 +33,7 @@ object Inventory {
         return slots.firstOrNull { slot -> inventory.getStackInSlot(slot)?.let(matches) == true } ?: -1
     }
 
-    fun has(item: String): Boolean = find { it.isNamed(item) } >= 0
+    fun has(item: String): Boolean = slotOf(item) >= 0
 
     fun hasDamage(damage: Int): Boolean = find { it.itemDamage == damage } >= 0
 
@@ -43,8 +46,23 @@ object Inventory {
         return slots.sumOf { slot -> inventory.getStackInSlot(slot)?.takeIf(matches)?.stackSize ?: 0 }
     }
 
-    /** Prend en main l'objet dont le nom contient [item] (« sword », « rod », « bow »…). */
-    fun select(item: String): Boolean = selectSlot(find { it.isNamed(item) })
+    /** Prend en main l'objet dont le nom contient [item] (« rod », « bow »…). « sword » prend la meilleure arme. */
+    fun select(item: String): Boolean = selectSlot(slotOf(item))
+
+    private fun slotOf(item: String): Int = if (item == SWORD) weaponSlot() else find { it.isNamed(item) }
+
+    /**
+     * Case de la meilleure épée ou, dans un kit qui en a une, de l'arme qui frappe nettement plus fort qu'elle. À force
+     * presque égale, l'épée passe devant : elle seule sait parer. -1 sans épée.
+     */
+    private fun weaponSlot(): Int {
+        val inventory = mc.thePlayer?.inventory ?: return -1
+        val armed = HOTBAR.filter { inventory.getStackInSlot(it) != null }
+        fun strength(slot: Int) = Weapon.strength(inventory.getStackInSlot(slot)!!)
+        val sword = armed.filter { inventory.getStackInSlot(it)!!.isNamed(SWORD) }.maxByOrNull(::strength) ?: return -1
+        val best = armed.maxByOrNull(::strength) ?: return sword
+        return if (strength(best) >= strength(sword) + CLEARLY_BETTER) best else sword
+    }
 
     /** Prend en main l'objet qui a cette valeur de dégâts : c'est ce qui distingue les potions. */
     fun selectByDamage(damage: Int): Boolean = selectSlot(find { it.itemDamage == damage })
@@ -90,7 +108,13 @@ object Inventory {
     fun hasChosen(item: String): Boolean =
         chosen != NONE && mc.thePlayer?.inventory?.getStackInSlot(chosen)?.isNamed(item) == true
 
-    fun isHolding(item: String): Boolean = mc.thePlayer?.heldItem?.isNamed(item) == true
+    fun isHolding(item: String): Boolean {
+        if (item == SWORD) return mc.thePlayer?.inventory?.currentItem?.let { it == weaponSlot() } == true
+        return mc.thePlayer?.heldItem?.isNamed(item) == true
+    }
+
+    /** Seule une épée permet de parer. */
+    fun canBlock(): Boolean = mc.thePlayer?.heldItem?.item is ItemSword
 
     /** L'arc en main a l'enchantement Infinité : tirer ne coûte pas de flèche. */
     fun isHoldingInfinity(): Boolean =

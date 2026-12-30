@@ -41,6 +41,10 @@ kira.home.fixedRotation=À tour de rôle
 kira.home.lastMode=Choisissez d'abord un autre mode
 kira.home.neverPlayed=Jamais joué
 kira.home.record=%s victoires, %s défaites
+kira.home.kits=Kits du Blitz
+kira.home.kits.none=Aucun choisi : Kira joue avec le kit que vous avez pris
+kira.home.kits.some=Kira prend surtout ceux avec lesquels il gagne
+kira.home.kits.recommended=Conseillé : Kira gagne souvent avec
 kira.home.recent=Dernières parties
 kira.home.allGames=Tout voir
 

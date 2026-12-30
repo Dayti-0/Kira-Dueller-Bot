@@ -41,6 +41,10 @@ kira.home.fixedRotation=In turn
 kira.home.lastMode=Choose another mode first
 kira.home.neverPlayed=Never played
 kira.home.record=%s wins, %s losses
+kira.home.kits=Blitz kits
+kira.home.kits.none=None chosen: Kira plays with the kit you picked
+kira.home.kits.some=Kira mostly takes the ones it wins with
+kira.home.kits.recommended=Recommended: Kira often wins with it
 kira.home.recent=Latest games
 kira.home.allGames=See all
 

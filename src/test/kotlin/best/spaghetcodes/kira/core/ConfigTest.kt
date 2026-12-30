@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.core
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.gui.hud.HudPanel
 import best.spaghetcodes.kira.gui.settings.SettingsCatalog
@@ -106,6 +107,7 @@ class ConfigTest {
             hudScale = 1.3f
             ggMessage = "« bien joué » à \"tous\""
             rotation = listOf(BotMode.BOW, BotMode.SUMO)
+            playedKits = listOf(BlitzKit.SHADOW_KNIGHT, BlitzKit.ROGUE)
             interfaceScale = -1
             save()
         }
@@ -117,6 +119,7 @@ class ConfigTest {
         assertEquals(1.3f, config.hudScale, 0.001f)
         assertEquals("« bien joué » à \"tous\"", config.ggMessage)
         assertEquals(listOf(BotMode.SUMO, BotMode.BOW), config.rotation)
+        assertEquals(listOf(BlitzKit.ROGUE, BlitzKit.SHADOW_KNIGHT), config.playedKits)
         assertEquals(-1, config.interfaceScale)
     }
 
