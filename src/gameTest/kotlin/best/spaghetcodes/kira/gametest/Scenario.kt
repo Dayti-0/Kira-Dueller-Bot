@@ -53,7 +53,8 @@ object Scenario {
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },
             Chapter("Presque mort") { recovery() },
-            Chapter("Potions de soin à jeter") { splashHealing() }
+            Chapter("Potions de soin à jeter") { splashHealing() },
+            Chapter("Rejoindre à la perle") { pearlChase() }
         ),
         "uhc" to listOf(
             Chapter("Un duel en UHC") { duels(BotMode.UHC) },

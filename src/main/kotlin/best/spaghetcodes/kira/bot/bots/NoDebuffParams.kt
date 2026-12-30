@@ -15,8 +15,8 @@ class NoDebuffParams(v: ParamValues) {
         val NODEBUFF = paramSpace("nodebuff_tuner.json") {
             param("healHealth", 7, 13, 1, 10)
             param("doubleHealHealth", 3, 7, 1, 5)
-            param("refillDistance", 6, 12, 1, 9)
-            param("chasePearlDistance", 14, 24, 1, 20)
+            param("refillDistance", 4, 9, 1, 5)
+            param("chasePearlDistance", 7, 16, 1, 10)
         }
     }
 }
