@@ -135,6 +135,8 @@ suspend fun Steps.taunts() {
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
+    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
+    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
@@ -143,7 +145,10 @@ suspend fun Steps.exchanges() {
     settings.boxingStepBack = false
     settings.recoilJump = false
     val standing = Exchanges()
-    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    val tapping = scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    settings.wTapChance = 0
+    val flat = scene(BotMode.BOXING, Scene.SPARRING, seconds = 20) { it.swordHits >= 15 }
+    settings.wTapChance = 100
     settings.recoilJump = true
     // Sans rendre les coups : sinon, il en reçoit parfois trop peu pour juger ses sauts
     settings.kiraHit = false
@@ -153,6 +158,12 @@ suspend fun Steps.exchanges() {
     settings.boxingStepBack = true
     val steppingBack = Exchanges()
     scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
+    settings.boxingStepBack = false
+    if (tapping != null && flat != null) {
+        val detail = "${tapping.sprintHits} coups sur ${tapping.swordHits}, contre ${flat.sprintHits} sur ${flat.swordHits} sans Z-tap"
+        Report.check("Z-tap : presque tous ses coups partent en pleine course", tapping.swordHits >= 5 && tapping.sprintHits * 10 >= tapping.swordHits * 7, detail)
+        Report.check("À 0 %, il ne fait plus de Z-tap", flat.sprintHits * tapping.swordHits < tapping.sprintHits * flat.swordHits, detail)
+    }
 
     for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
         Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
@@ -163,6 +174,16 @@ suspend fun Steps.exchanges() {
     Report.check("Sans l'option, il ne recule pas après son coup", standing.stepsBack == 0, "${standing.stepsBack} sur ${standing.given}")
     val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
     Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
+}
+
+/** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */
+suspend fun Steps.idleGuard() {
+    Kira.settings.idleGuard = true
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) { it.idleBlocks >= 3 }?.let {
+        val detail = "${it.idleBlocks} fois sur ${it.blocks} en ${it.seconds} s, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
+        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", it.idleBlocks > 0, detail)
+    }
+    Kira.settings.idleGuard = false
 }
 
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
@@ -278,6 +299,36 @@ suspend fun Steps.uhcBlocks() {
     scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
         explain(Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s"))
     }
+}
+
+/** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
+suspend fun Steps.uhcLava() {
+    for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {
+        scene(BotMode.UHC, scene, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+            explain(
+                Report.check("UHC : il franchit $name", it.isAcross && it.swordHits >= 3, "en ${it.seconds} s, ${it.swordHits} coups"),
+                Report.check("UHC : il ne touche pas cette lave", it.lavaTicks == 0, "${it.lavaTicks} ticks")
+            )
+        }
+    }
+    scene(BotMode.UHC, Scene.LAVA_POOLS, seconds = 45) { false }?.let {
+        Report.note("UHC : entre quatre flaques, ${it.nearLavaTicks} ticks à moins d'un bloc de la lave sur ${it.fightTicks}")
+        explain(
+            Report.check("UHC : il se bat sans aller dans la lave", it.lavaTicks <= 20 && it.swordHits >= 5, "${it.lavaTicks} ticks dedans, ${it.swordHits} coups"),
+            Report.check("UHC : il se tient à l'écart de la lave", it.nearLavaTicks * 5 <= it.fightTicks, "${it.nearLavaTicks} ticks sur ${it.fightTicks}")
+        )
+    }
+}
+
+/** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
+suspend fun Steps.uhcSiege() {
+    val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
+    val arrows = duel.arrowsFaced.filter { it.isOver }
+    val hits = arrows.count { it.isHit }
+    explain(
+        Report.check("UHC : il s'abrite derrière ses planches", duel.planksUsed >= 2, "${duel.planksUsed} planches"),
+        Report.check("UHC : ses planches arrêtent les flèches", arrows.size >= 10 && hits * 4 <= arrows.size, "touché $hits fois sur ${arrows.size}")
+    )
 }
 
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */

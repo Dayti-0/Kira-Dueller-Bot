@@ -171,7 +171,7 @@ open class DefaultSettings : Settings {
     override var rodDefence = true
     override var recoilJump = true
     override var idleGuard = false
-    override var boxingStepBack = true
+    override var boxingStepBack = false
     override var bowSpin = true
     override var jumpSpin = true
     override var hotbarScroll = true

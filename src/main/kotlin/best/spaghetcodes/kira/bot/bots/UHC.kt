@@ -4,9 +4,12 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Buckets
+import best.spaghetcodes.kira.bot.features.Cover
+import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.consume
+import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
@@ -32,6 +35,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val params = UhcParams(values)
     private val buckets = Buckets()
     private val breach = Breach()
+    private val detour = Detour()
+    private val cover = Cover(opponentWatch)
     private val setup = HotbarSetup(NEEDED)
     private val meal = Script()
     private var hasEatenFirst = false
@@ -56,7 +61,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun onSearch(player: EntityPlayer) = updateJump(player, Float.MAX_VALUE)
 
     private val isUsingItems: Boolean
-        get() = buckets.isActive || meal.isRunning || setup.isActive
+        get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
 
     override val areHandsFree: Boolean
         get() = super.areHandsFree && !isUsingItems && !breach.isActive
@@ -65,7 +70,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return breach.stop()
-            if (breach.tick(player, opponent)) return
+            if (!cover.isHiding && breach.tick(player, opponent)) return
         }
         if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
         super.onTick(player, opponent, distance)
@@ -92,6 +97,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT || now() - mealEndedAt < AFTER_MEAL_MS
 
     private inline fun begin(gesture: () -> Unit) {
+        detour.stop()
         standDown()
         gesture()
     }
@@ -158,6 +164,27 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         return true
     }
 
+    // --- La lave au sol
+
+    override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        if (isBusy() || parry.isActive || Mouse.isRightDown) return false
+        if (cover.tick(player, opponent, distance)) {
+            detour.stop()
+            return true
+        }
+        return detour.tick(player, opponent, distance)
+    }
+
+    /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */
+    override fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) {
+        when {
+            detour.isLeaping -> return
+            // Son chemin tourne avant la lave : regarder trop loin devant l'arrêterait
+            detour.isRunning -> FireAvoidance.tick(player, opponent, ticks = BRAKING_TICKS)
+            else -> FireAvoidance.tick(player, opponent, if (buckets.isActive) 0.0 else LAVA_MARGIN)
+        }
+    }
+
     // --- Déplacements
 
     override fun updateJump(player: EntityPlayer, distance: Float) {
@@ -176,7 +203,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             { it.item === Items.lava_bucket },
             { it.item is ItemFishingRod },
             { it.item is ItemBow },
-            { it.item === Items.diamond_axe }
+            { it.item === Items.diamond_axe },
+            Cover::isPlank
         )
         /** Le temps de prendre un objet dans l'inventaire, comme la deuxième lave si la première est restée loin derrière. */
         const val SETUP_DISTANCE = 10f
@@ -200,6 +228,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         const val LAVA_PAUSE_MS = 3000L
         const val TAKE_BACK_DISTANCE = 5f
         const val AFTER_MEAL_MS = 2500L
+
+        /** Le temps de s'arrêter en pleine course. */
+        const val BRAKING_TICKS = 5
+
+        /** Place à garder avec la lave, en blocs. */
+        const val LAVA_MARGIN = 1.5
 
         const val PERCH_HEIGHT = 2.4
         const val PERCH_DISTANCE = 6f

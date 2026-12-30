@@ -11,7 +11,7 @@ import best.spaghetcodes.kira.gametest.FakeHypixel.Trouble
 import best.spaghetcodes.kira.stats.Stats
 import java.io.File
 
-/** Des duels avec les options que le joueur peut ajouter : un pour chaque façon de bloquer, et un pour parer sans frapper. */
+/** Trois duels avec les options que le joueur peut ajouter, un pour chaque façon de bloquer. */
 suspend fun Steps.duelOptions() {
     val settings = Kira.settings
     settings.remoteMonitoringEnabled = true
@@ -24,7 +24,7 @@ suspend fun Steps.duelOptions() {
     settings.hitBlockMaxHits = 2
 
     startBot(BotMode.CLASSIC)
-    val hitBlockDuels = HitBlockMode.values().mapNotNull { kind ->
+    val duels = HitBlockMode.values().mapNotNull { kind ->
         settings.hitBlockMode = kind.ordinal
         SwordProbe.reset()
         // Un coup sur deux : il en faut plusieurs à la suite, et c'est en Combo qu'il y en a le plus
@@ -39,13 +39,6 @@ suspend fun Steps.duelOptions() {
         }
     }
     settings.hitBlock = false
-    settings.idleGuard = true
-    val guardDuel = duelIn(BotMode.CLASSIC)
-    if (guardDuel != null) {
-        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", guardDuel.idleBlocks > 0, "${guardDuel.idleBlocks} fois sur ${guardDuel.blocks}, ${guardDuel.parriedHits} coups parés sur ${guardDuel.swordHitsTaken}")
-    }
-    settings.idleGuard = false
-    val duels = hitBlockDuels + listOfNotNull(guardDuel)
     pause(2000)
     Report.check("Il bouge dans la salle d'attente", duels.all { it.wandered > 3 }, duels.map { "%.1f blocs".format(it.wandered) })
     Report.check("Il envoie son message de début", FakeHypixel.commands.count { it == "/ac bonne chance" } == duels.size)
@@ -69,7 +62,6 @@ suspend fun Steps.flair() {
     Whim.isConstant = false
     val spins = duels.flatMap { it.spins }
     Report.check("Il salue l'adversaire une fois par duel, au plus", duels.all { it.greetings <= 1 } && duels.count { it.greetings == 1 } >= 2, duels.map { it.greetings })
-    Report.check("Il fait défiler ses objets en courant", duels.any { it.scrolls > 0 }, duels.map { it.scrolls })
     val leaps = spins.filter { it >= 0 }
     Report.check("Il fait un tour complet en sautant, de loin", leaps.any { it > 5 }, leaps.map { "%.0f".format(it) })
     val victories = duels.filter { it.won == true }

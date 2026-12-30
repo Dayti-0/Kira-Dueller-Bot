@@ -43,7 +43,7 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onHitLanded() {
         isRushing = false
-        if (settings.boxingStepBack) stepBackUntil = now() + STEP_BACK_MS else Movement.wTap(100)
+        if (settings.boxingStepBack) stepBackUntil = now() + STEP_BACK_MS else zTap()
         comboUntil = now() + RandomUtils.randomIntInRange(params.comboLock)
     }
 

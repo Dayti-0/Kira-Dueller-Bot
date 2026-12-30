@@ -63,8 +63,6 @@ class Blitz(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onSearch(player: EntityPlayer) = Movement.startJumping()
 
-    override fun onHitLanded() = Movement.wTap(100)
-
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         approach.stop()
         opponentWatch.update(opponent)

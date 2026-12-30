@@ -87,13 +87,13 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onHitLanded() {
         if (Inventory.isHolding("rod")) {
-            Movement.wTap(300)
+            zTap()
         } else if (Inventory.isHolding("sword")) {
-            // Bloquer relance le sprint comme un W-tap, sans s'arrêter d'avancer
+            // Bloquer relance le sprint comme un Z-tap, sans s'arrêter d'avancer
             if (distanceToOpponent() < 2f) {
                 Mouse.rightClick(RandomUtils.randomIntInRange(60, 90))
             } else {
-                Movement.wTap(100)
+                zTap()
             }
             pushForwardUntil = now() + RandomUtils.randomIntInRange(220, 280)
         }

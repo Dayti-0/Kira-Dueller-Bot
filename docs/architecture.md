@@ -86,7 +86,7 @@ class MonMode(match: Match, values: ParamValues) : Strategy(match) {
         Movement.startForward()
     }
 
-    override fun onHitLanded() = Movement.wTap(100)
+    override fun onHitLanded() = zTap()
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (distance > jumpDistance) Movement.startJumping() else Movement.stopJumping()
@@ -154,6 +154,14 @@ Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refa
 
 `Mouse` s'en sert si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
 
+## Z-tap et choix des coups
+
+En 1.8, un coup donné en courant repousse presque deux fois plus loin, mais le serveur coupe alors la course de l'attaquant. Le jeu du joueur n'en sait rien : tant qu'il n'a pas lâché « avancer », les coups suivants ne repoussent plus.
+
+- **`Strategy.zTap`** attend 100 ms après l'annonce du coup, lâche « avancer » 50 ms, puis réappuie. En Combo, un seul tick et sans attendre, car les coups s'enchaînent. En NoDebuff et en Bow, jamais : repousser l'adversaire l'aide plus que le bot. Le réglage `wTapChance` dit combien de fois sur cent il a lieu.
+- **`HitSelect`** connaît la protection de l'adversaire et garde les clics utiles : ceux qui arrivent après elle, ceux qui la traversent, et ceux qui font moins reculer le bot (en 1.8, frapper en courant réduit la vitesse à 60 %).
+- **Un coup qui traverse la protection** (un critique après un coup normal, ou l'épée après la canne) blesse sans repousser et sans que le serveur l'annonce, mais il coupe la course. `HitSelect.onClick` le devine, et `Strategy.onSprintLost` relance aussitôt.
+
 ## Bloquer à l'épée
 
 `HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée avec le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
@@ -164,9 +172,15 @@ Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refa
 
 L'attitude « Parer sans frapper » (`idleGuard`) utilise les mêmes classes, mais lève l'épée dès que l'adversaire peut toucher, même si le bot n'a pas frappé. Elle ne dépend pas du « Hit & Block » et elle est coupée au départ : elle fait gagner plus de duels simulés, mais le bot bloque alors deux fois plus souvent.
 
-Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un W-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais, et la parade non plus. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
+Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un Z-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais, et la parade non plus. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
 
 Les durées et les distances viennent de duels simulés, avec un aller-retour de 50 à 300 ms. Sans latence simulée, le blocage paraît meilleur qu'il n'est.
+
+## La lave au sol
+
+Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passage : il essaie chaque façon de marcher sur une demi-seconde et garde celle qui brûle le moins. En UHC, il garde aussi de la place avec la lave, là où marche le bot et là où un coup le pousserait. Il ne voit pas plus loin : devant une barrière de lave, il ne saurait que s'arrêter.
+
+`Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
 
 ## L'interface
 

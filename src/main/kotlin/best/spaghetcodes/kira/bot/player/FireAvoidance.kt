@@ -21,12 +21,17 @@ object FireAvoidance {
     /** Passages d'affilée dans le feu, deux par tick. */
     private var stay = 0
 
-    /** À appeler à chaque demi-tick, une fois les touches choisies par la stratégie. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer?) {
+    /**
+     * À appeler à chaque demi-tick, une fois les touches choisies par la stratégie.
+     *
+     * @param lavaMargin place à garder avec la lave, en blocs, plutôt que de seulement ne pas y marcher
+     * @param ticks durée de marche à prévoir
+     */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer?, lavaMargin: Double = 0.0, ticks: Int = TICKS) {
         val fires = firesAround(player)
         stay = if (fires.any { isTouched(it, player.posX, player.posY, player.posZ) }) stay + 1 else 0
         if (fires.isEmpty()) return
-        val plan = Plan(player, opponent, fires)
+        val plan = Plan(player, opponent, fires, lavaMargin, ticks)
         if (plan.isSafe) return
 
         val best = plan.best()
@@ -46,7 +51,10 @@ object FireAvoidance {
     private fun isTouched(fire: BlockPos, x: Double, y: Double, z: Double): Boolean =
         abs(x - fire.x - 0.5) < REACH && abs(z - fire.z - 0.5) < REACH && y < fire.y + 1 && y + HEIGHT > fire.y
 
-    private class Plan(private val player: EntityPlayer, opponent: EntityPlayer?, private val fires: List<BlockPos>) {
+    private class Plan(
+        private val player: EntityPlayer, opponent: EntityPlayer?, private val fires: List<BlockPos>,
+        private val lavaMargin: Double, private val horizon: Int
+    ) {
 
         private val ground = WorldUtils.groundBelow(player)
 
@@ -64,9 +72,24 @@ object FireAvoidance {
         else (EntityUtils.getDistanceNoY(player, opponent) - CONTACT).coerceAtLeast(0.0)
 
         val isSafe: Boolean
-            get() = burn(Walk(player, ground), wanted).ticks == 0
+            get() = Walk(player, ground).let { burn(it, wanted).ticks == 0 && exposure(it) == 0.0 }
 
         fun best(): Walk.Input = WAYS.filter(::hasRoom).minByOrNull(::cost) ?: wanted
+
+        /** Direction où un coup de l'adversaire pousserait le joueur, s'il est assez près pour en donner un. */
+        private val recoil: Vec3? = opponent?.takeIf { EntityUtils.getDistanceNoY(player, it) < RECOIL_RANGE }
+            ?.let { Vec3(player.posX - it.posX, 0.0, player.posZ - it.posZ).normalize() }
+
+        /** Ce qui manque à la place voulue avec la lave, là où mène [walk] et là où un coup l'enverrait. En blocs. */
+        private fun exposure(walk: Walk): Double {
+            if (lavaMargin == 0.0 || lava.isEmpty()) return 0.0
+            val pushed = recoil?.let { lacking(walk.x + it.xCoord * RECOIL, walk.z + it.zCoord * RECOIL) } ?: 0.0
+            return maxOf(lacking(walk.x, walk.z), pushed)
+        }
+
+        private fun lacking(x: Double, z: Double): Double = lava.maxOf {
+            lavaMargin - hypot((abs(x - it.x - 0.5) - HALF_WIDTHS).coerceAtLeast(0.0), (abs(z - it.z - 0.5) - HALF_WIDTHS).coerceAtLeast(0.0))
+        }.coerceAtLeast(0.0)
 
         private fun axis(positive: Key, negative: Key): Int =
             (if (Keys.isHeld(positive)) 1 else 0) - (if (Keys.isHeld(negative)) 1 else 0)
@@ -81,7 +104,7 @@ object FireAvoidance {
             var ticks = 0
             var inFire = stay / 2
             var ignites = false
-            repeat(TICKS) {
+            repeat(horizon) {
                 walk.step(way)
                 if (fires.any { isTouched(it, walk.x, walk.y, walk.z) }) {
                     ticks++
@@ -104,7 +127,7 @@ object FireAvoidance {
             val changes = abs(way.forward - wanted.forward) + abs(way.left - wanted.left)
             return burn.ticks * BURNING_COST + (if (burn.ignites) IGNITION_COST else 0.0) +
                 (if (burn.endsInFire) STAY_COST else 0.0) - progress +
-                changes * CHANGE_COST + if (way.jumps && !wanted.jumps) JUMP_COST else 0.0
+                exposure(walk) * EXPOSURE_COST + changes * CHANGE_COST + if (way.jumps && !wanted.jumps) JUMP_COST else 0.0
         }
     }
 
@@ -143,6 +166,16 @@ object FireAvoidance {
     /** Un demi-bloc et la moitié du corps, avec un peu de marge. */
     private const val REACH = 0.85
     private const val HEIGHT = 1.8
+
+    /** Un demi-bloc et la moitié du corps : en deçà, le joueur touche la lave. */
+    private const val HALF_WIDTHS = 0.8
+
+    /** Chemin que fait un joueur touché, et distance d'où l'adversaire peut frapper. */
+    private const val RECOIL = 1.0
+    private const val RECOIL_RANGE = 5f
+
+    /** Prix, en blocs de chemin, de chaque bloc qui manque à cette place. */
+    private const val EXPOSURE_COST = 1.0
 
     private val WAYS = (-1..1).flatMap { forward ->
         (-1..1).flatMap { left -> listOf(false, true).map { jumps -> Walk.Input(forward, left, jumps) } }

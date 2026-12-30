@@ -129,7 +129,7 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     Report.note(
         "$name : ${if (duel.won == true) "gagné" else "perdu"} en ${duel.seconds} s, " +
             "vie restante %.1f contre %.1f, ".format(health, rivalHealth) +
-            "${duel.swordHits} coups d'épée (dont ${duel.silentHits} après la canne) contre ${duel.hitsTaken}, " +
+            "${duel.swordHits} coups d'épée (dont ${duel.silentHits} après la canne, ${duel.sprintHits} en pleine course) contre ${duel.hitsTaken}, " +
             "canne ${duel.rodHits} sur ${duel.rods} (usée de ${duel.rodWear}), flèches ${duel.arrowHits} sur ${duel.arrows}, " +
             "${duel.pearls} perles, ${duel.potions} potions jetées, ${duel.consumed} consommées, ${frames / ticks} images par seconde"
     )

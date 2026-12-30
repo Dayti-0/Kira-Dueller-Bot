@@ -70,6 +70,10 @@ class Duel(
     /** Coups donnés par le joueur. */
     @Volatile var swordHits = 0
         private set
+
+    /** Ceux donnés en pleine course, qui repoussent plus loin : le serveur, lui, sait si le joueur court. */
+    @Volatile var sprintHits = 0
+        private set
     @Volatile var rodHits = 0
         private set
     @Volatile var arrowHits = 0
@@ -125,6 +129,16 @@ class Duel(
     /** Seaux pleins que le joueur a sur lui : tous, s'il a repris ce qu'il a versé. */
     val fullBuckets: Int
         get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
+
+    /** Planches que le joueur n'a plus sur lui. */
+    val planksUsed: Int
+        get() = PLANKS - player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
+
+    /** Ticks passés dans la lave, et ceux passés à moins d'un bloc d'elle. */
+    @Volatile var lavaTicks = 0
+        private set
+    @Volatile var nearLavaTicks = 0
+        private set
 
     /** Le joueur est passé de l'autre côté du milieu du terrain. */
     val isAcross: Boolean
@@ -359,6 +373,11 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
+            Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
+                for ((slot, item) in player.inventory.mainInventory.withIndex()) {
+                    if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
+                }
+            }
             else -> {}
         }
     }
@@ -392,6 +411,9 @@ class Duel(
             Scene.WALL -> rules.setWall(world, isChanged)
             Scene.PLANKS -> rules.setPlanks(world, isChanged)
             Scene.PERCHED -> rules.setTower(world, isChanged)
+            Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
+            Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
+            Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.FIRE -> {
                 fires.forEach { world.setBlockToAir(it) }
                 fires.clear()
@@ -431,6 +453,9 @@ class Duel(
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
+        if (player.isInLava) lavaTicks++
+        if (BlockPos.getAllInBox(BlockPos(player.posX - 1.3, player.posY, player.posZ - 1.3), BlockPos(player.posX + 1.3, player.posY, player.posZ + 1.3))
+                .any { place -> world.getBlockState(place).block.let { it === Blocks.lava || it === Blocks.flowing_lava } }) nearLavaTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
     }
 
@@ -567,7 +592,11 @@ class Duel(
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
-                if (weapon is EntityArrow) arrowHits++ else { swordHits++; struckAt = fightTicks }
+                if (weapon is EntityArrow) arrowHits++ else {
+                    swordHits++
+                    if (player.isSprinting) sprintHits++
+                    struckAt = fightTicks
+                }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
             }
@@ -712,6 +741,9 @@ class Duel(
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0
+
+        /** Deux piles, dans le kit du mode UHC. */
+        const val PLANKS = 128
         const val PAPER_SLOT = 7
 
         /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */

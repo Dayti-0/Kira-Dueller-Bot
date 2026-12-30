@@ -155,6 +155,11 @@ enum class Rules(
     fun setTower(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, 0..0, 0 until TOWER_HEIGHT, TOWER_OFFSET..TOWER_OFFSET, Blocks.planks)
 
+    /** Verse des sources de lave à ces places, comptées depuis le milieu du terrain. Elles s'étalent ensuite toutes seules. */
+    fun pourLava(world: WorldServer, vararg places: Pair<Int, Int>) {
+        for ((x, z) in places) world.setBlockState(center.add(x, 0, z), Blocks.flowing_lava.defaultState)
+    }
+
     /** Enlève tout ce que les joueurs ont posé ou versé. */
     fun clear(world: WorldServer) = fill(world, false, 1 - HALF_WIDTH until HALF_WIDTH, 0..4, 1 - HALF_LENGTH until HALF_LENGTH)
 
