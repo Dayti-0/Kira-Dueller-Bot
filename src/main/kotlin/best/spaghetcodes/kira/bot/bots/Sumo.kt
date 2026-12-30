@@ -41,7 +41,6 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
     // Coups
     private var clickUntil = 0L
     private var pushUntil = 0L
-    private var isShortTap = false
 
     // Pas de côté
     private var side = Side.random()
@@ -56,10 +55,8 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
     }
 
     override fun onHitLanded() {
-        val duration = if (isShortTap) params.wTapShortMs else params.wTapLongMs
-        isShortTap = !isShortTap
-        Movement.wTap(duration)
-        noJumpUntil = now() + duration + 25
+        zTap()
+        noJumpUntil = now() + NO_JUMP_MS
         pushUntil = now() + params.postHitDriveMs
     }
 
@@ -171,5 +168,8 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
     private companion object {
         /** De plus près, un saut laisserait le temps à l'adversaire de frapper le premier. */
         const val JUMP_DISTANCE = 7f
+
+        /** Un saut pendant le Z-tap se ferait sans élan. */
+        const val NO_JUMP_MS = 175
     }
 }

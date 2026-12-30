@@ -1,0 +1,245 @@
+package best.spaghetcodes.kira.bot.bots
+
+import best.spaghetcodes.kira.bot.Match
+import best.spaghetcodes.kira.bot.Script
+import best.spaghetcodes.kira.bot.features.Breach
+import best.spaghetcodes.kira.bot.features.Buckets
+import best.spaghetcodes.kira.bot.features.Cover
+import best.spaghetcodes.kira.bot.features.Detour
+import best.spaghetcodes.kira.bot.features.GoldenHeads
+import best.spaghetcodes.kira.bot.features.HotbarSetup
+import best.spaghetcodes.kira.bot.features.consume
+import best.spaghetcodes.kira.bot.player.FireAvoidance
+import best.spaghetcodes.kira.bot.player.Inventory
+import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.Movement
+import best.spaghetcodes.kira.bot.tuning.ParamValues
+import best.spaghetcodes.kira.bot.waitUntil
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.init.Items
+import net.minecraft.item.ItemAppleGold
+import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemFishingRod
+import net.minecraft.item.ItemSword
+import net.minecraft.potion.Potion
+
+/**
+ * UHC : épée, canne, arc, trois têtes en or, six pommes en or, lave et eau. La vie ne remonte pas toute seule.
+ *
+ * Se bat comme en Classic. Le duel se gagne surtout en mangeant bien : une pomme dès le départ, une tête d'un clic en
+ * plein combat, et une pomme derrière la lave, que l'adversaire doit contourner. Le bot éteint avec son eau le feu
+ * qu'il a sur lui, et reprend toujours ses seaux.
+ */
+class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
+
+    private val params = UhcParams(values)
+    private val buckets = Buckets()
+    private val breach = Breach()
+    private val detour = Detour()
+    private val cover = Cover(opponentWatch)
+    private val setup = HotbarSetup(NEEDED)
+    private val meal = Script()
+    private var hasEatenFirst = false
+    private var retryAt = 0L
+    private var mealEndedAt = 0L
+
+    /** Rien ne rend la vie en attendant : se tenir à l'écart ne sert à rien. */
+    override val canWaitForHealth: Boolean
+        get() = false
+
+    /** Les flèches sont comptées : aucune ne part dans un mur. */
+    override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+
+    override fun onStart() {
+        super.onStart()
+        startFight()
+        Movement.startSprinting()
+    }
+
+    override fun onEnd(won: Boolean?) = setup.close()
+
+    override fun onSearch(player: EntityPlayer) = updateJump(player, Float.MAX_VALUE)
+
+    private val isUsingItems: Boolean
+        get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
+
+    override val areHandsFree: Boolean
+        get() = super.areHandsFree && !isUsingItems && !breach.isActive
+
+    override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        if (isUsingItems) return
+        if (!isBusy() && !parry.isActive) {
+            if (useItems(player, opponent, distance)) return breach.stop()
+            if (!cover.isHiding && breach.tick(player, opponent)) return
+        }
+        if (opponent.posY - player.posY >= PERCH_HEIGHT && shootUp(distance)) return
+        super.onTick(player, opponent, distance)
+    }
+
+    /** L'urgence d'abord : le feu, la vie, puis seulement la lave en attaque. Vrai si le bot s'y met. */
+    private fun useItems(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        val health = player.health + player.absorptionAmount
+        val canEat = now() >= retryAt && canHeal(player, health)
+        when {
+            player.isBurning && buckets.hasWater -> begin { buckets.extinguish(player) }
+            distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_DISTANCE - 3 } }
+            canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
+            canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(player, opponent, distance) }
+            buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
+            canPourLava(player, opponent, distance) -> begin { buckets.pourLava(player, opponent) }
+            else -> return false
+        }
+        return true
+    }
+
+    /** Juste après un repas, la lave est encore devant lui : c'est là qu'elle se reprend le mieux. */
+    private fun isTakeBackTime(opponent: EntityPlayer, distance: Float): Boolean =
+        distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT || now() - mealEndedAt < AFTER_MEAL_MS
+
+    private inline fun begin(gesture: () -> Unit) {
+        detour.stop()
+        standDown()
+        gesture()
+    }
+
+    // --- Manger
+
+    /** Manger pendant qu'une régénération agit encore ne rendrait que l'absorption : seulement en danger. */
+    private fun canHeal(player: EntityPlayer, health: Float): Boolean {
+        val left = player.getActivePotionEffect(Potion.regeneration)?.duration ?: 0
+        return left <= ENDING_TICKS || health <= params.dangerHealth && player.absorptionAmount == 0f
+    }
+
+    /** Une tête se mange d'un clic : pas besoin de s'écarter. */
+    private fun eatHead() = meal.run {
+        if (!consume { Inventory.selectSlot(GoldenHeads.find()) }) retryAt = now() + RETRY_MS
+    }
+
+    /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter. */
+    private fun isAppleTime(opponent: EntityPlayer, distance: Float, health: Float): Boolean {
+        if (!hasEatenFirst && distance >= OPENING_DISTANCE) return true
+        return health <= params.appleHealth && (distance >= params.appleDistance || opponent.hurtTime >= JUST_HIT + 2 ||
+            buckets.hasLava && distance >= MIN_MOAT_DISTANCE || isRodReady && distance >= MIN_ROD_DISTANCE)
+    }
+
+    private fun eatApple(player: EntityPlayer, opponent: EntityPlayer, distance: Float) = meal.run {
+        hasEatenFirst = true
+        if (buckets.hasLava && distance in MOAT_DISTANCE) {
+            buckets.pourBetween(player, opponent)
+            waitUntil(MOAT_TIMEOUT_MS) { !buckets.isActive }
+        } else if (isRodReady && distance in ROD_DISTANCE) {
+            castRod(opponent, distance)
+            waitUntil(ROD_TIMEOUT_MS) { !isBusy() }
+        }
+        Movement.stopForward()
+        Movement.startBackward()
+        if (!consume { Inventory.select("apple") }) retryAt = now() + RETRY_MS
+        Movement.stopBackward()
+        Movement.startForward()
+        mealEndedAt = now()
+    }
+
+    // --- La lave en attaque
+
+    /** Celui qui mange ne bouge presque plus : la lave ne peut pas le manquer, et l'oblige à s'occuper du feu. */
+    private fun canPourLava(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        buckets.hasLava && buckets.sinceLavaMs >= LAVA_PAUSE_MS && !opponent.isBurning && distance in LAVA_DISTANCE &&
+            opponent.isUsingItem && opponent.heldItem?.item is ItemAppleGold && buckets.canReach(player, opponent)
+
+    // --- L'adversaire est monté sur ses blocs
+
+    /** L'épée ne l'atteint pas : le bot recule un peu et lui tire dessus. Faux s'il n'a plus de flèche. */
+    private fun shootUp(distance: Float): Boolean {
+        if (!bow.isBusy && (Inventory.count("arrow") == 0 || !Inventory.has("bow"))) return false
+        standDown()
+        breach.stop()
+        if (distance < PERCH_DISTANCE) {
+            Movement.stopForward()
+            Movement.startBackward()
+        } else {
+            Movement.stopBackward()
+            if (distance > 2 * PERCH_DISTANCE) Movement.startForward() else Movement.stopForward()
+        }
+        if (!isBusy() && !Mouse.isRightDown) bow.shoot { Movement.stopBackward() }
+        return true
+    }
+
+    // --- La lave au sol
+
+    override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        if (isBusy() || parry.isActive || Mouse.isRightDown) return false
+        if (cover.tick(player, opponent, distance)) {
+            detour.stop()
+            return true
+        }
+        return detour.tick(player, opponent, distance)
+    }
+
+    /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */
+    override fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) {
+        when {
+            detour.isLeaping -> return
+            // Son chemin tourne avant la lave : regarder trop loin devant l'arrêterait
+            detour.isRunning -> FireAvoidance.tick(player, opponent, ticks = BRAKING_TICKS)
+            else -> FireAvoidance.tick(player, opponent, if (buckets.isActive) 0.0 else LAVA_MARGIN)
+        }
+    }
+
+    // --- Déplacements
+
+    override fun updateJump(player: EntityPlayer, distance: Float) {
+        if (distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
+    }
+
+    override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
+
+    private companion object {
+        /** Ce qu'il faut avoir sous la main : le kit range le reste dans l'inventaire. */
+        val NEEDED = listOf<(net.minecraft.item.ItemStack) -> Boolean>(
+            { it.item is ItemSword },
+            GoldenHeads::isHead,
+            { it.item is ItemAppleGold && !GoldenHeads.isHead(it) },
+            { it.item === Items.water_bucket },
+            { it.item === Items.lava_bucket },
+            { it.item is ItemFishingRod },
+            { it.item is ItemBow },
+            { it.item === Items.diamond_axe },
+            Cover::isPlank
+        )
+        /** Le temps de prendre un objet dans l'inventaire, comme la deuxième lave si la première est restée loin derrière. */
+        const val SETUP_DISTANCE = 10f
+
+        const val JUMP_DISTANCE = 9f
+
+        /** Assez loin pour manger une pomme avant le premier contact. */
+        const val OPENING_DISTANCE = 22f
+
+        /** Ticks rouges restants chez un adversaire tout juste touché : il recule et ne peut pas frapper. */
+        const val JUST_HIT = 6
+
+        const val MIN_MOAT_DISTANCE = 3f
+        val MOAT_DISTANCE = 2.5f..8f
+        const val MOAT_TIMEOUT_MS = 1200
+        const val MIN_ROD_DISTANCE = 3.5f
+        val ROD_DISTANCE = MIN_ROD_DISTANCE..7f
+        const val ROD_TIMEOUT_MS = 500
+
+        val LAVA_DISTANCE = 2f..4.2f
+        const val LAVA_PAUSE_MS = 3000L
+        const val TAKE_BACK_DISTANCE = 5f
+        const val AFTER_MEAL_MS = 2500L
+
+        /** Le temps de s'arrêter en pleine course. */
+        const val BRAKING_TICKS = 5
+
+        /** Place à garder avec la lave, en blocs. */
+        const val LAVA_MARGIN = 1.5
+
+        const val PERCH_HEIGHT = 2.4
+        const val PERCH_DISTANCE = 6f
+
+        /** Une régénération presque finie n'empêche pas de manger. */
+        const val ENDING_TICKS = 10
+        const val RETRY_MS = 1000L
+    }
+}

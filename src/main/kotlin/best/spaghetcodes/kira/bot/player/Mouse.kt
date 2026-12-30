@@ -21,8 +21,12 @@ object Mouse {
 
     private var clicking = false
     private var leftHoldTicks = 0
+    private var isDigging = false
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
+
+    /** Faux tant qu'un clic ne ferait que freiner le bot. */
+    private var isWorthClicking = true
 
     /** Élan des clics. Il survit à [stopClicking] : une interruption très courte ne fait pas tout reprendre à zéro. */
     private val cadence = ClickCadence()
@@ -44,12 +48,31 @@ object Mouse {
         clicksPerSecond = 0
     }
 
-    /** Clic droit maintenu [durationMs] millisecondes. Sans effet si le bouton est déjà enfoncé. */
-    fun rightClick(durationMs: Int) {
-        if (isRightDown) return
-        Keys.press(Key.USE)
-        rightRelease = Tasks.match.after(durationMs, ::releaseRight)
+    /** Tient le clic gauche enfoncé, pour casser le bloc visé. */
+    fun dig() {
+        stopClicking()
+        isDigging = true
+        Keys.press(Key.ATTACK)
     }
+
+    fun stopDigging() {
+        isDigging = false
+        Keys.release(Key.ATTACK)
+    }
+
+    /**
+     * Clic droit maintenu [durationMs] millisecondes. Sans effet si le bouton est déjà enfoncé.
+     *
+     * @return de quoi reconnaître ce clic avec [isHolding], ou null s'il n'a pas eu lieu
+     */
+    fun rightClick(durationMs: Int): Task? {
+        if (isRightDown) return null
+        Keys.press(Key.USE)
+        return Tasks.match.after(durationMs, ::releaseRight).also { rightRelease = it }
+    }
+
+    /** Vrai si le bouton est encore enfoncé par ce clic-là. */
+    fun isHolding(click: Task?): Boolean = click != null && click === rightRelease && isRightDown
 
     /** Relâche tout de suite, et oublie la durée prévue : elle ne doit pas couper le clic suivant. */
     fun releaseRight() {
@@ -58,8 +81,26 @@ object Mouse {
         Keys.release(Key.USE)
     }
 
-    /** Appelé à chaque demi-tick. */
-    fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean) {
+    /** Faux derrière un menu ou le chat : le jeu n'y voit ni les clics droits, ni le bouton qui se relâche. */
+    val isRightSeen: Boolean
+        get() = mc.currentScreen?.allowUserInput != false
+
+    /**
+     * Le bouton a été relâché derrière un menu : c'est au bot de le dire au jeu. Sinon l'épée resterait levée, et le bot
+     * ne frapperait plus, jusqu'à ce que le menu se ferme.
+     */
+    fun letGo(player: EntityPlayer) {
+        if (!isRightSeen && !Keys.isDown(Key.USE) && player.isUsingItem) mc.playerController.onStoppedUsingItem(player)
+    }
+
+    /**
+     * Appelé à chaque demi-tick.
+     *
+     * @param isWorthClicking faux pour sauter les clics de ce demi-tick, sans rien changer à la cadence
+     */
+    fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean, isWorthClicking: Boolean) {
+        this.isWorthClicking = isWorthClicking
+        if (isEndOfTick) letGo(player)
         val canClick = clicking && target != null && canReach(player, target)
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend
@@ -68,7 +109,7 @@ object Mouse {
             cadence.reset()
             if (canClick) clickWhenDue(player)
         }
-        if (leftHoldTicks > 0) leftHoldTicks-- else Keys.release(Key.ATTACK)
+        if (leftHoldTicks > 0) leftHoldTicks-- else if (!isDigging) Keys.release(Key.ATTACK)
     }
 
     private fun canReach(player: EntityPlayer, target: EntityPlayer): Boolean =
@@ -93,6 +134,7 @@ object Mouse {
     }
 
     private fun click(player: EntityPlayer) {
+        if (!isWorthClicking) return
         player.swingItem()
         Keys.press(Key.ATTACK)
         leftHoldTicks = RandomUtils.randomIntInRange(LEFT_HOLD_TICKS_MIN, LEFT_HOLD_TICKS_MAX)

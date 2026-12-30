@@ -129,13 +129,14 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     Report.note(
         "$name : ${if (duel.won == true) "gagné" else "perdu"} en ${duel.seconds} s, " +
             "vie restante %.1f contre %.1f, ".format(health, rivalHealth) +
-            "${duel.swordHits} coups d'épée (dont ${duel.silentHits} après la canne) contre ${duel.hitsTaken}, " +
+            "${duel.swordHits} coups d'épée (dont ${duel.silentHits} après la canne, ${duel.sprintHits} en pleine course) contre ${duel.hitsTaken}, " +
             "canne ${duel.rodHits} sur ${duel.rods} (usée de ${duel.rodWear}), flèches ${duel.arrowHits} sur ${duel.arrows}, " +
             "${duel.pearls} perles, ${duel.potions} potions jetées, ${duel.consumed} consommées, ${frames / ticks} images par seconde"
     )
     // Le jeu n'est pas averti des coups qui suivent la canne
     val visible = duel.swordHits - duel.silentHits
     Report.check("$name : le bot compte bien ses coups", abs(landed - visible) <= 2, "$landed pour lui, $visible pour le serveur")
+    Report.check("$name : il ne reste pas bloqué l'épée levée", duel.longestGuard <= MAX_GUARD_TICKS, "%.1f s au plus".format(duel.longestGuard / 20f))
     if (mustLose) {
         Report.check("$name : le duel truqué est perdu", duel.won == false)
     } else {
@@ -153,6 +154,9 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     noErrors("pendant $name")
     return duel
 }
+
+/** Parer une flèche prend une seconde et demie, au plus. */
+private const val MAX_GUARD_TICKS = 32
 
 private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 
@@ -176,6 +180,13 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
     BotMode.COMBO -> Report.check("Combo : il boit sa potion et mange une pomme", duel.consumed >= 2, duel.consumed)
     BotMode.BOW -> Report.check("Bow : il tire à l'arc et touche", duel.arrowHits > 0, "${duel.arrowHits} sur ${duel.arrows}")
     BotMode.BLITZ -> Report.check("Blitz : il se sert de son arc", duel.arrows + duel.droppedArrows > 0, duel.arrows)
+    BotMode.NODEBUFF -> Report.check("NoDebuff : il boit sa vitesse et sa résistance au feu", duel.consumed >= 2, duel.consumed)
+    BotMode.UHC -> {
+        Report.check("UHC : il mange une pomme ou une tête", duel.consumed + duel.heads > 0, "${duel.consumed} pommes, ${duel.heads} têtes")
+        Report.check("UHC : il prend sa canne dans l'inventaire et la lance", duel.rods > 0, duel.rods)
+        Report.note("UHC : ${duel.lavaPoured} laves et ${duel.waterPoured} eaux versées")
+        rodWear(mode, duel)
+    }
     BotMode.SUMO, BotMode.BOXING -> true
 }
 

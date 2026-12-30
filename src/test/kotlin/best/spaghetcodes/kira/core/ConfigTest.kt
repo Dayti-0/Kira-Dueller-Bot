@@ -68,7 +68,6 @@ class ConfigTest {
         assertEquals(0.65f, config.lookRand)
         assertTrue(config.hitBlock)
         assertEquals(HitBlockMode.PREDICTION, config.blockMode)
-        assertEquals(5, config.hitBlockDurationTicks)
         assertEquals("bien joué", config.ggMessage)
         assertEquals(RequeueMode.PAPER, config.requeue)
         // Les réglages qui n'existaient pas ont leur valeur d'origine

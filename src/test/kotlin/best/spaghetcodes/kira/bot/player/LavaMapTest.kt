@@ -1,0 +1,76 @@
+package best.spaghetcodes.kira.bot.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class LavaMapTest {
+
+    /** De la lave versée à ces places sur un terrain plat : elle s'étale de trois blocs. */
+    private fun lava(vararg sources: Pair<Int, Int>, halfWidth: Int = 100) = LavaMap { x, z ->
+        when {
+            abs(x) > halfWidth -> Ground.WALL
+            sources.any { (sourceX, sourceZ) -> abs(x - sourceX) + abs(z - sourceZ) <= 3 } -> Ground.LAVA
+            else -> Ground.FREE
+        }
+    }
+
+    private fun LavaMap.cross(leapCost: Double = 3.0) = path(0.5, -9.5, 0.5, 10.5) { leapCost }
+
+    @Test
+    fun `only lava on the way counts`() {
+        assertFalse(lava(20 to 0).isLavaOnWay(0.5, -9.5, 0.5, 10.5, 0.0))
+        assertTrue(lava(0 to 0).isLavaOnWay(0.5, -9.5, 0.5, 10.5, 0.0))
+    }
+
+    @Test
+    fun `a margin also sees lava beside the way`() {
+        val map = lava(5 to 0)
+        assertFalse(map.isLavaOnWay(0.5, -9.5, 0.5, 10.5, 0.5))
+        assertTrue(map.isLavaOnWay(0.5, -9.5, 0.5, 10.5, 1.5))
+    }
+
+    @Test
+    fun `goes around two lava sources without ever stepping in lava`() {
+        for (spacing in listOf(4, 5, 6, 7)) {
+            val map = lava(-spacing / 2 to 0, spacing - spacing / 2 to 0)
+            val path = map.cross(leapCost = 100.0)
+            assertNotNull("espacement $spacing", path)
+            assertTrue(path!!.all { it.leap == 0 && map.at(it.to.x, it.to.z) == Ground.FREE })
+        }
+    }
+
+    @Test
+    fun `between two walls, leaps where the two lavas barely touch`() {
+        val path = lava(-3 to 0, 3 to 0, halfWidth = 5).cross()
+        assertNotNull(path)
+        val leap = path!!.single { it.leap > 0 }
+        assertEquals(0, leap.from.x)
+        assertEquals(0, leap.to.x)
+        assertTrue(leap.from.z < 0 && leap.to.z > 0)
+    }
+
+    @Test
+    fun `a one block gap between two lavas is too narrow to walk through`() {
+        val map = lava(-4 to 0, 4 to 0)
+        assertFalse(map.isLava(0, 0))
+        assertEquals(Ground.LAVA, map.at(0, 0))
+        assertEquals(Ground.FREE, map.at(0, 1))
+    }
+
+    @Test
+    fun `finds nothing when the lava is too wide to leap`() {
+        assertNull(lava(-2 to 0, 2 to 0, halfWidth = 4).cross())
+    }
+
+    @Test
+    fun `steps follow one another`() {
+        val path = lava(-3 to 0, 3 to 0).cross()!!
+        assertEquals(LavaMap.Cell(0, -10), path.first().from)
+        path.zipWithNext { a, b -> assertEquals(a.to, b.from) }
+    }
+}

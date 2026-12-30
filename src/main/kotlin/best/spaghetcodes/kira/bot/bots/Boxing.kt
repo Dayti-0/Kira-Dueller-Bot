@@ -31,6 +31,7 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
     private var jumpedAt = 0L
 
     private var comboUntil = 0L
+    private var stepBackUntil = 0L
 
     override fun onStart() {
         Aim.start()
@@ -42,7 +43,7 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onHitLanded() {
         isRushing = false
-        Movement.wTap(100)
+        if (settings.boxingStepBack) stepBackUntil = now() + STEP_BACK_MS else zTap()
         comboUntil = now() + RandomUtils.randomIntInRange(params.comboLock)
     }
 
@@ -50,6 +51,7 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
         if (!player.isSprinting) Movement.startSprinting()
         Mouse.startClicking()
         chase.observe(player, opponent, distance)
+        if (stepBack(distance)) return
         if (chase.tick(player, opponent, distance, canRun = true)) return
 
         val isComboing = match.combo >= 2 || now() < comboUntil
@@ -57,6 +59,18 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
         keepDistance(distance, isComboing, isRecovering)
         jump(player, opponent, distance, isComboing || isRecovering)
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
+    }
+
+    /** Hors de portée, sa riposte manque, et repartir vers lui relance le sprint. Vrai tant que le bot recule. */
+    private fun stepBack(distance: Float): Boolean {
+        if (now() >= stepBackUntil || distance >= REACH) {
+            Movement.stopBackward()
+            return false
+        }
+        chase.stop()
+        Movement.stopForward()
+        Movement.startBackward()
+        return true
     }
 
     private fun keepDistance(distance: Float, isComboing: Boolean, isRecovering: Boolean) {
@@ -86,5 +100,13 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
     private fun hop(holdMs: IntRange) {
         jumpedAt = now()
         Movement.singleJump(RandomUtils.randomIntInRange(holdMs))
+    }
+
+    private companion object {
+        /** Plus court, le bot reste à portée ; plus long, il laisse à l'adversaire le temps de repartir. */
+        const val STEP_BACK_MS = 250L
+
+        /** Portée d'un coup d'épée. */
+        const val REACH = 3f
     }
 }

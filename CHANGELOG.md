@@ -13,6 +13,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 ### Nouveau
 
 - **Menu.** Sept pages au lieu de trois onglets, avec une recherche, une explication pour chaque réglage et un bouton pour revenir à la valeur d'origine. Net à toutes les tailles d'écran.
+- **Mode NoDebuff.** Le bot boit sa vitesse et sa résistance au feu, puis se bat à l'épée. Blessé, il tourne le dos à l'adversaire et jette une potion de soin juste devant ses pas, pour qu'elle éclate sur lui en pleine course et loin de l'autre. Il choisit son moment : hors de portée, ou juste après un coup reçu. Collé et presque mort, il s'échappe d'abord avec une perle. Quand l'adversaire est loin, il ouvre l'inventaire et remplit sa barre.
+- **Mode UHC.** La vie n'y remonte pas toute seule, alors le bot soigne surtout ses repas. Il mange une pomme en or avant le premier contact, ses têtes en or d'un clic en plein combat, et ses pommes derrière une flaque de lave que l'adversaire doit contourner. Il verse aussi la lave sous un adversaire occupé à manger. En feu, il s'éteint avec son eau, et il reprend chaque seau. Il casse le mur posé devant lui, et sort l'arc contre un adversaire perché. Il garde ses distances avec la lave au sol ; si elle barre le passage, il la contourne, ou la saute là où elle est mince. Contre un adversaire qui tire sans arrêt, il pose deux planches devant lui et reste derrière. S'il manque un objet dans sa barre, il le prend dans l'inventaire.
 - **Statistiques.** Évolution du taux de victoire, résultats par mode et historique, pour la session ou depuis le début. Vos propres duels peuvent être comptés à part.
 - **Apprentissage.** Une page montre ce que le bot préfère désormais aux réglages d'origine, et à quel point il en est sûr.
 - **Visée à l'arc.** Le bot regarde où passent ses flèches et corrige tout seul sa visée, selon la distance. Ce qu'il apprend dans un mode sert dans tous les autres.
@@ -26,7 +28,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Retour au lobby.** Arrêter le bot juste avant un duel, ou juste après, ramène au lobby. Avant, il fallait taper `/hub` à temps, sinon le duel commençait. Un combat en cours n'est jamais quitté. Se coupe dans le menu.
 - **Salle d'attente.** Avant le combat, le bot court en courbes toujours différentes et son regard tourne en douceur. Avant, il faisait des allers-retours et se retournait d'un coup. Sur un grand terrain, il saute sans arrêt. Sur la plateforme de Sumo, il saute de temps en temps et reste loin du vide.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
-- **Prédiction.** Tous les réglages de ce mode du « Hit & Block » sont maintenant dans le menu.
+- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot lève l'épée en même temps qu'il donne un coup, si l'adversaire peut riposter, et la baisse à temps pour le coup suivant. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Parer sans frapper.** Une attitude à part, coupée au départ : le bot lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut le toucher.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
 ### Combat
@@ -35,6 +38,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Les flèches ne passent plus sous les pieds d'un adversaire qui saute.
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
 - De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, mais sans quitter l'adversaire des yeux : il court en biais et change de côté juste avant le tir. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
+- De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
+- Une pomme ou une potion ne compte que si elle a vraiment été consommée. En OP, si le repas est coupé, le bot recommence une seconde après.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
 - Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer. Il ne pare jamais une flèche qui va le manquer.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
@@ -42,15 +47,20 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
 - À quatre cœurs ou moins, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
+- Le bot ne reste plus bloqué l'épée levée. Cela arrivait quand il mangeait juste après un lancer de canne, ou quand un menu ou le chat s'ouvrait pendant une parade.
 - La canne ne s'use presque plus. Un clic sur deux ramenait l'hameçon au lieu de le lancer, ce qui l'usait jusqu'à la casser en plein combat.
 - Quand l'adversaire s'éloigne pour se soigner, le bot le nargue parfois en s'accroupissant. Se coupe dans le menu.
-- La relance du sprint après un coup (W-tap) a enfin lieu. Elle était annulée au tick suivant.
+- Avant de tirer à l'arc, le bot fait de temps en temps un tour complet sur lui-même pendant qu'il bande la corde, puis vise. Seulement si l'adversaire est à plus de 25 blocs, et sauf quand il esquive une flèche. Se coupe dans le menu.
+- D'autres gestes ne servent qu'au style, chacun avec son réglage dans la nouvelle partie « Style » de la page « Combat » : saluer l'adversaire au début du duel, faire défiler ses objets en courant, faire un tour complet en sautant, tourner sur soi-même après une victoire. Le bot ne les fait que de temps en temps, et quand il ne risque presque rien. « Narguer un adversaire qui fuit » et la « Danse de la victoire » sont maintenant au même endroit.
+- Le bot saute à l'instant même où un coup d'épée le touche, dans tous les modes : il recule moins et riposte plus tôt. Se coupe dans le menu.
+- **Z-tap** (W-tap sur un clavier anglais). Entièrement refait : après un coup donné, le bot attend 100 ms, lâche « avancer » pendant 50 ms, et repart en pleine course. Il le refait quand le serveur coupe sa course sans prévenir, après un coup critique ou un coup d'épée qui suit la canne. Avant, un coup sur quatre en OP et en Classic partait sans course et repoussait peu. Une barre règle la chance qu'il le fasse, de 0 à 100 %.
+- **Coups choisis.** Le bot ne clique plus sur un adversaire encore protégé par le coup précédent : ces clics ne faisaient que le ralentir. Il garde ceux qui blessent quand même, et ceux qui l'aident à moins reculer.
 - De près, le bot court droit sur l'adversaire. Il se décalait sans arrêt, ce qui lui faisait rater des coups.
 - **OP** : la seconde potion de régénération est gardée pour quand la vie baisse. Le bot ne reste plus immobile quand l'adversaire mange : il mange aussi une pomme, pour rester à égalité. Il s'en passe si sa potion agit encore plus de dix secondes, car la pomme en effacerait le reste. En danger, il mange toujours.
 - **Combo** : projeté en l'air, le bot revient au contact avec une perle, même en début de partie. Ces perles étaient souvent gaspillées. Il remplace aussi son armure cassée.
 - **Sumo** : le regard ne se fige plus et le bot continue d'avancer en sautant.
-- **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés.
-- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Quand l'adversaire arrive tout près, il lance sa perle pour reprendre ses distances, car il gagne surtout de loin. Avec moins de cinq cœurs, il la garde : elle en coûte 2,5.
+- **Boxing** : la distance se règle dans le bon sens. Les murs sont vraiment détectés, au lieu d'être devinés. Après chaque coup donné, le bot fait un Z-tap. Il peut aussi reculer un quart de seconde pour éviter la riposte, une attitude coupée au départ.
+- **Bow** : le bot court et saute entre ses tirs. Il restait presque sur place à bander son arc, surtout quand l'adversaire était loin. Il garde ses distances, et contourne les murs pour trouver une ligne de tir. Pour esquiver une flèche en plein tir, il lâche la sienne au lieu de changer d'objet, et rebande son arc dès qu'il saute. Quand l'adversaire arrive tout près, il lance sa perle pour reprendre ses distances, car il gagne surtout de loin. Il n'attend pas la fin de son tir, sauf s'il est presque prêt.
 - **Blitz** : se sert vraiment du kit. Il n'utilisait ni ses potions ni son arc, et écrivait sans arrêt dans le chat.
 
 ### Corrigé

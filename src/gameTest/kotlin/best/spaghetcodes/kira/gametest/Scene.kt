@@ -29,9 +29,36 @@ enum class Scene {
     /** L'adversaire se bat comme d'habitude, et du feu s'allume régulièrement devant le joueur ou sous ses pieds. */
     FIRE,
 
+    /** L'adversaire se bat comme d'habitude : ce sont les déplacements du joueur après chaque coup qui comptent. */
+    SPARRING,
+
     /** L'adversaire se bat comme d'habitude, mais le joueur commence avec quatre cœurs. */
     WEAK,
 
     /** Comme [RUNNER], mais le joueur reste blessé, et une potion le soigne depuis le début. */
-    POTION
+    POTION,
+
+    /** L'adversaire se bat comme d'habitude, et le joueur perd deux cœurs toutes les deux secondes. */
+    DRAINED,
+
+    /** L'adversaire se bat comme d'habitude, et le joueur prend feu régulièrement. */
+    ABLAZE,
+
+    /** Un mur de planches barre tout le terrain, et l'adversaire attend derrière. */
+    PLANKS,
+
+    /** L'adversaire attend en haut d'une tour, hors de portée de l'épée. */
+    PERCHED,
+
+    /** Deux laves posées à six blocs l'une de l'autre barrent le milieu du terrain, et l'adversaire attend derrière. */
+    LAVA_BARRIER,
+
+    /** Des laves barrent tout le terrain, d'un mur à l'autre : il faut sauter là où elles se touchent à peine. */
+    LAVA_WALL,
+
+    /** L'adversaire se bat comme d'habitude, entre quatre flaques de lave. */
+    LAVA_POOLS,
+
+    /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
+    SIEGE
 }

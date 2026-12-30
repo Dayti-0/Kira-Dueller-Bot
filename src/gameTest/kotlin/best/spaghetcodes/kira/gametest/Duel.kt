@@ -11,6 +11,7 @@ import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.entity.projectile.EntityPotion
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
@@ -69,6 +70,10 @@ class Duel(
     /** Coups donnés par le joueur. */
     @Volatile var swordHits = 0
         private set
+
+    /** Ceux donnés en pleine course, qui repoussent plus loin : le serveur, lui, sait si le joueur court. */
+    @Volatile var sprintHits = 0
+        private set
     @Volatile var rodHits = 0
         private set
     @Volatile var arrowHits = 0
@@ -79,6 +84,12 @@ class Duel(
         private set
 
     @Volatile var hitsTaken = 0
+        private set
+
+    /** Coups d'épée reçus, et ceux que le joueur a parés. */
+    @Volatile var swordHitsTaken = 0
+        private set
+    @Volatile var parriedHits = 0
         private set
     @Volatile var consumed = 0
         private set
@@ -95,9 +106,66 @@ class Duel(
     @Volatile var potions = 0
         private set
 
+    /** Points de vie que ses potions lui ont rendus, pendant [Scene.DRAINED]. */
+    @Volatile var healed = 0f
+        private set
+    private var drainedHealth = 20f
+
+    /** Têtes en or mangées, seaux versés, et ticks passés en flammes, en tout et d'affilée au plus. */
+    @Volatile var heads = 0
+        private set
+    @Volatile var lavaPoured = 0
+        private set
+    @Volatile var waterPoured = 0
+        private set
+    @Volatile var alightTicks = 0
+        private set
+    @Volatile var timesSetAlight = 0
+        private set
+
+    /** Chaque clic avec un seau : quand, ce qu'il contenait, et la place du joueur. */
+    val bucketUses = CopyOnWriteArrayList<String>()
+
+    /** Seaux pleins que le joueur a sur lui : tous, s'il a repris ce qu'il a versé. */
+    val fullBuckets: Int
+        get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
+
+    /** Planches posées pendant le combat, comptées à chaque tick : l'inventaire est vidé dès qu'il se termine. */
+    @Volatile var planksUsed = 0
+        private set
+
+    /** Ticks passés dans la lave, et ceux passés à moins d'un bloc d'elle. */
+    @Volatile var lavaTicks = 0
+        private set
+    @Volatile var nearLavaTicks = 0
+        private set
+
+    /** Le joueur est passé de l'autre côté du milieu du terrain. */
+    val isAcross: Boolean
+        get() = player.posZ > rules.center.z + 1
+
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
         private set
+
+    /** Fois où il a fait un tour complet sur lui-même en bandant son arc. */
+    @Volatile var bowSpins = 0
+        private set
+    private var lastYaw = 0f
+    private var drawnTurn = 0f
+
+    /** Tours complets sans arc bandé : pour chacun, la distance à l'adversaire, ou -1 après une victoire. */
+    val spins = CopyOnWriteArrayList<Double>()
+    private val recentTurns = ArrayDeque<Float>()
+
+    /** Fois où il a salué l'adversaire, et où il a fait défiler ses objets. */
+    @Volatile var greetings = 0
+        private set
+    @Volatile var scrolls = 0
+        private set
+    private var wasBowing = false
+    private var lastSeenYaw = 0f
+    private val recentSlots = ArrayDeque<Int>()
 
     /** Usure de sa canne : elle casse au-delà de 64. */
     @Volatile var rodWear = 0
@@ -112,6 +180,16 @@ class Duel(
     /** Fois où le joueur a bloqué à l'épée. */
     @Volatile var blocks = 0
         private set
+
+    /** Fois où il a bloqué sans avoir donné un coup juste avant. */
+    @Volatile var idleBlocks = 0
+        private set
+    private var struckAt = 0
+
+    /** Plus longue parade sans relâcher, en ticks. */
+    @Volatile var longestGuard = 0
+        private set
+    private var guardTicks = 0
 
     /** Distance à laquelle il s'est éloigné de son point de départ pendant l'attente. */
     @Volatile var wandered = 0.0
@@ -211,7 +289,7 @@ class Duel(
     private val startsAt = wait * TICKS_PER_SECOND
     private var endedAt = 0
 
-    /** Deux des huit modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
+    /** Deux des dix modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
     private val isFrench = rules == Rules.BLITZ || rules == Rules.BOXING
 
     fun tick() {
@@ -222,6 +300,7 @@ class Duel(
             State.OVER -> if (ticks == endedAt + 10) summary()
             State.FINISHED -> {}
         }
+        if (state != State.WAITING) countFlair()
         if (player.isSneaking && !wasSneaking) onSneak()
         wasSneaking = player.isSneaking
     }
@@ -299,6 +378,11 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
+            Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
+                for ((slot, item) in player.inventory.mainInventory.withIndex()) {
+                    if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
+                }
+            }
             else -> {}
         }
     }
@@ -316,17 +400,44 @@ class Duel(
         )
     }
 
+    /** Ce que ses potions lui rendent se voit d'un tick à l'autre : la faim remplie, elle, rend un point à la fois. */
+    private fun drain() {
+        val gained = player.health - drainedHealth
+        if (gained > 1.5f) healed += gained
+        if (fightTicks % DRAIN_PERIOD == 0) player.health = (player.health - DRAIN).coerceAtLeast(1f)
+        drainedHealth = player.health
+    }
+
     /** Le terrain que demande la situation, le temps du combat. */
     private fun setTerrain(isChanged: Boolean) {
+        if (rules == Rules.UHC && !isChanged) rules.clear(world)
         when (scene) {
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
+            Scene.PLANKS -> rules.setPlanks(world, isChanged)
+            Scene.PERCHED -> rules.setTower(world, isChanged)
+            Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
+            Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
+            Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.FIRE -> {
                 fires.forEach { world.setBlockToAir(it) }
                 fires.clear()
             }
             else -> {}
         }
+    }
+
+    /** Le jeu ne rend de la vie qu'à un joueur rassasié. À ce niveau, il peut encore courir. */
+    private fun stopHealing() {
+        player.foodStats.foodLevel = HUNGRY
+        rival.foodStats.foodLevel = HUNGRY
+    }
+
+    private fun setAlight() {
+        if (player.isBurning) alightTicks++
+        if (fightTicks % ALIGHT_PERIOD != 0) return
+        player.setFire(ALIGHT_SECONDS)
+        timesSetAlight++
     }
 
     private fun followPlayer() {
@@ -346,7 +457,44 @@ class Duel(
         if (walls > 0) walledTicks++
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
+        countBowSpins()
+        if (player.isInLava) lavaTicks++
+        val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
+        // Un inventaire vide n'est pas encore garni, ou ne l'est déjà plus
+        if (planksLeft > 0) planksUsed = maxOf(planksUsed, PLANKS - planksLeft)
+        if (BlockPos.getAllInBox(BlockPos(player.posX - 1.3, player.posY, player.posZ - 1.3), BlockPos(player.posX + 1.3, player.posY, player.posZ + 1.3))
+                .any { place -> world.getBlockState(place).block.let { it === Blocks.lava || it === Blocks.flowing_lava } }) nearLavaTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
+    }
+
+    /** Les gestes faits pour le style, vus du serveur. */
+    private fun countFlair() {
+        recentSlots.addLast(player.inventory.currentItem)
+        if (recentSlots.size > SCROLL_TICKS) recentSlots.removeFirst()
+        if (recentSlots.distinct().size >= 8) {
+            scrolls++
+            recentSlots.clear()
+        }
+        val isBowing = player.isSneaking && player.rotationPitch > 40
+        if (isBowing && !wasBowing) greetings++
+        wasBowing = isBowing
+
+        val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastSeenYaw)
+        lastSeenYaw = player.rotationYaw
+        if (player.isUsingItem) return recentTurns.clear()
+        recentTurns.addLast(turned)
+        if (recentTurns.size > SPIN_TICKS) recentTurns.removeFirst()
+        if (abs(recentTurns.sum()) < FULL_TURN) return
+        recentTurns.clear()
+        spins += if (won == null) distance else -1.0
+    }
+
+    private fun countBowSpins() {
+        val turned = MathHelper.wrapAngleTo180_float(player.rotationYaw - lastYaw)
+        lastYaw = player.rotationYaw
+        val before = drawnTurn
+        drawnTurn = if (player.isUsingItem && player.heldItem?.item is ItemBow) before + turned else 0f
+        if (abs(before) < FULL_TURN && abs(drawnTurn) >= FULL_TURN) bowSpins++
     }
 
     /** Angle entre le regard de [who] et [other], vus de dessus, en degrés. */
@@ -380,11 +528,16 @@ class Duel(
 
     private fun fightingTick() {
         fightTicks++
+        guardTicks = if (player.isBlocking) guardTicks + 1 else 0
+        longestGuard = maxOf(longestGuard, guardTicks)
         followPlayer()
+        if (!rules.healsWithTime) stopHealing()
         when (scene) {
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
             Scene.POTION -> player.health = HURT_HEALTH
+            Scene.DRAINED -> drain()
+            Scene.ABLAZE -> setAlight()
             else -> {}
         }
         flights.entries.removeAll { (flight, speed) ->
@@ -441,11 +594,19 @@ class Duel(
             victim === player -> if (isVulnerable) {
                 hitAt = fightTicks
                 if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
+                if (weapon === rival) {
+                    swordHitsTaken++
+                    if (player.isBlocking) parriedHits++
+                }
             }
             !isVulnerable && !wasHooked -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
-                if (weapon is EntityArrow) arrowHits++ else swordHits++
+                if (weapon is EntityArrow) arrowHits++ else {
+                    swordHits++
+                    if (player.isSprinting) sprintHits++
+                    struckAt = fightTicks
+                }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
             }
@@ -477,8 +638,28 @@ class Duel(
         if (state == State.FIGHTING && entity === player) consumed++
     }
 
+    /** Vrai si le joueur vient de manger la tête en or qu'il a en main, comme Hypixel le permet d'un clic. */
+    fun eatHead(entity: EntityPlayer): Boolean {
+        val held = entity.heldItem
+        if (state != State.FIGHTING || held?.item !== Items.skull) return false
+        if (--held.stackSize <= 0) entity.inventory.setInventorySlotContents(entity.inventory.currentItem, null)
+        entity.addPotionEffect(PotionEffect(Potion.regeneration.id, HEAD_REGENERATION_TICKS, 1))
+        entity.addPotionEffect(PotionEffect(Potion.absorption.id, HEAD_ABSORPTION_TICKS, 0))
+        if (entity === player) heads++
+        return true
+    }
+
+    fun onBucket(entity: EntityPlayer, bucket: Item) {
+        if (state != State.FIGHTING || entity !== player) return
+        if (bucket === Items.lava_bucket) lavaPoured++
+        if (bucket === Items.water_bucket) waterPoured++
+        bucketUses += "${fightTicks / 20} s ${BUCKETS[bucket] ?: "?"} (%.0f, %.0f)".format(player.posX, player.posZ)
+    }
+
     fun onBlocked(entity: EntityPlayer) {
-        if (state == State.FIGHTING && entity === player) blocks++
+        if (state != State.FIGHTING || entity !== player) return
+        blocks++
+        if (struckAt == 0 || fightTicks - struckAt > BLOCK_AFTER_HIT_TICKS) idleBlocks++
     }
 
     private fun end(isWon: Boolean) {
@@ -543,6 +724,22 @@ class Duel(
         const val SPLASH_REGENERATION = 16385
         const val POTION_TICKS = 900
 
+        /** Points de vie perdus à chaque fois, et ticks entre deux fois. */
+        const val DRAIN = 4f
+        const val DRAIN_PERIOD = 40
+
+        /** Au-delà, un blocage ne suit plus le coup donné. */
+        const val BLOCK_AFTER_HIT_TICKS = 8
+
+        /** Dix secondes de régénération II, deux minutes d'absorption. */
+        const val HEAD_REGENERATION_TICKS = 200
+        const val HEAD_ABSORPTION_TICKS = 2400
+        const val HUNGRY = 17
+        val BUCKETS = mapOf(Items.lava_bucket to "lave", Items.water_bucket to "eau", Items.bucket to "vide")
+
+        const val ALIGHT_PERIOD = 200
+        const val ALIGHT_SECONDS = 8
+
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10
 
@@ -554,7 +751,17 @@ class Duel(
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0
+
+        /** Deux piles, dans le kit du mode UHC. */
+        const val PLANKS = 128
         const val PAPER_SLOT = 7
+
+        /** Presque un tour, en degrés : la visée ordinaire finit les derniers. */
+        const val FULL_TURN = 330f
+
+        /** Durée la plus longue d'un tour complet et d'un défilement des objets, avec un peu de marge. */
+        const val SPIN_TICKS = 14
+        const val SCROLL_TICKS = 12
         const val RANKED = "§b[MVP§c+§b] ${Rival.NAME}"
         const val LINE = "§a▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
     }

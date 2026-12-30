@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.player
 
+import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.rotateLeft
@@ -9,12 +10,16 @@ import best.spaghetcodes.kira.utils.Task
 import best.spaghetcodes.kira.utils.Tasks
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.Vec3
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Déplacements du bot : touches tenues, sauts, relance du sprint et pas de côté. */
 object Movement {
 
     private var wantsForward = false
     private var wTap: Task? = null
+    private var nextWTap: Task? = null
     private var hop: Task? = null
 
     private var randomStrafe: Task? = null
@@ -74,10 +79,16 @@ object Movement {
     }
 
     /**
-     * Lâche « avancer » un court instant pour relancer le sprint, et donc le recul du prochain coup.
-     * Sans [durationMs], ne lâche que le temps d'un tick du jeu.
+     * Lâche « avancer » un court instant (Z-tap) pour relancer le sprint, et donc le recul du prochain coup.
+     * Sans [durationMs], ne lâche que le temps d'un tick du jeu. [delayMs] : temps à attendre avant de lâcher.
      */
-    fun wTap(durationMs: Int = 0) {
+    fun wTap(durationMs: Int = 0, delayMs: Int = 0) {
+        if (RandomUtils.randomIntInRange(1, 100) > Kira.settings.wTapChance) return
+        nextWTap?.cancel()
+        if (delayMs > 0) nextWTap = Tasks.match.after(delayMs) { releaseForward(durationMs) } else releaseForward(durationMs)
+    }
+
+    private fun releaseForward(durationMs: Int) {
         wTap?.cancel()
         wantsForward = true
         Keys.release(Key.FORWARD)
@@ -104,6 +115,30 @@ object Movement {
         if (forward == 0 && left == 0) return null
         val look = EntityUtils.get2dLookVec(player)
         return look.scale(forward.toDouble()).add(look.rotateLeft(90.0).scale(left.toDouble())).normalize()
+    }
+
+    /**
+     * Pendant un tour complet, enfonce les touches qui continuent d'emmener le joueur là où il allait. À appeler à
+     * chaque demi-tick, une fois les touches choisies : un autre réflexe, comme éviter le feu, passe avant.
+     */
+    fun keepCourse(player: EntityPlayer) {
+        val course = Aim.courseWhileTurning ?: return
+        if (Keys.hasReflex) return
+        val (forward, left) = turnedKeys(down(Key.FORWARD) - down(Key.BACK), down(Key.LEFT) - down(Key.RIGHT), player.rotationYaw - course)
+        Keys.force(Key.FORWARD, forward > 0)
+        Keys.force(Key.BACK, forward < 0)
+        Keys.force(Key.LEFT, left > 0)
+        Keys.force(Key.RIGHT, left < 0)
+    }
+
+    /**
+     * Les touches qui emmènent dans la même direction que [forward] et [left], une fois le regard tourné de [turn]
+     * degrés vers la droite. À 22,5° près : il n'y a que huit directions.
+     */
+    internal fun turnedKeys(forward: Int, left: Int, turn: Float): Pair<Int, Int> {
+        if (forward == 0 && left == 0) return 0 to 0
+        val angle = atan2(left.toDouble(), forward.toDouble()) + Math.toRadians(turn.toDouble())
+        return Math.round(cos(angle) * DIAGONAL).toInt().coerceIn(-1, 1) to Math.round(sin(angle) * DIAGONAL).toInt().coerceIn(-1, 1)
     }
 
     private fun down(key: Key): Int = if (Keys.isDown(key)) 1 else 0
@@ -144,4 +179,7 @@ object Movement {
 
     private val Task?.isPending: Boolean
         get() = this != null && isPending
+
+    /** Une touche compte à moins de 67,5° de la direction voulue : cos(67,5°) × 1,3066 = 0,5. */
+    private const val DIAGONAL = 1.3066
 }

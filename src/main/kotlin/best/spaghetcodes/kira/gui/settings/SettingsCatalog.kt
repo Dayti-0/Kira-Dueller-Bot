@@ -39,7 +39,8 @@ object SettingsCatalog {
                 ValueUnit.MILLISECONDS, ::accelerates
             ),
             ClickPreview(::accelerates),
-            slider(Settings::maxDistanceAttack, ValueScale.steps(3..6), ValueUnit.BLOCKS) { it.kiraHit }
+            slider(Settings::maxDistanceAttack, ValueScale.steps(3..6), ValueUnit.BLOCKS) { it.kiraHit },
+            slider(Settings::wTapChance, ValueScale.steps(0..100, 5), ValueUnit.PERCENT) { it.kiraHit }
         ),
         SettingsSection(
             "aim", Icon.CROSSHAIR,
@@ -56,18 +57,21 @@ object SettingsCatalog {
                 { it.blockMode.ordinal }, { s, i -> s.hitBlockMode = i }
             ) { it.hitBlock },
             slider(Settings::hitBlockChance, ValueScale.steps(0..100, 5), ValueUnit.PERCENT) {
-                it.hitBlock && it.blockMode != HitBlockMode.HITS
+                it.hitBlock && it.blockMode == HitBlockMode.CHANCE
             },
             Range("hitsBeforeBlock", Settings::hitBlockMinHits, Settings::hitBlockMaxHits, ValueScale.steps(1..10), ValueUnit.HITS) {
                 it.hitBlock && it.blockMode == HitBlockMode.HITS
-            },
-            decimalSlider(Settings::hitBlockTradeDistance, ValueScale.steps(2.5f, 5f, 0.1f), ValueUnit.DECIMAL_BLOCKS, ::predicts),
-            slider(Settings::hitBlockDurationTicks, ValueScale.steps(1..10), ValueUnit.TICKS, ::predicts),
-            slider(Settings::hitBlockComboTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts),
-            slider(Settings::recentHitSelfTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts),
-            slider(Settings::recentHitTargetTicks, ValueScale.steps(1..20), ValueUnit.TICKS, ::predicts)
+            }
         ),
-        SettingsSection("attitude", Icon.FIST, Switch(Settings::rodDefence), Switch(Settings::tauntSneak)),
+        SettingsSection(
+            "attitude", Icon.FIST,
+            Switch(Settings::recoilJump), Switch(Settings::idleGuard), Switch(Settings::boxingStepBack), Switch(Settings::rodDefence)
+        ),
+        SettingsSection(
+            "style", Icon.CROWN,
+            Switch(Settings::greeting), Switch(Settings::hotbarScroll), Switch(Settings::jumpSpin), Switch(Settings::bowSpin),
+            Switch(Settings::tauntSneak), Switch(Settings::winSneak), Switch(Settings::winSpin)
+        ),
         SettingsSection("boxing", Icon.BOXING_GLOVE, Switch(Settings::boxingFish))
     )
 
@@ -117,7 +121,6 @@ object SettingsCatalog {
             "waiting", Icon.HOURGLASS,
             Switch(Settings::lobbyOnStop),
             Switch(Settings::lobbyMovement),
-            Switch(Settings::winSneak),
             Switch(Settings::antiDetection)
         )
     )
@@ -161,6 +164,4 @@ object SettingsCatalog {
     fun fit(settings: Settings) = all.forEach { it.fit(settings) }
 
     private fun accelerates(settings: Settings) = settings.kiraHit && settings.progressiveClicks
-
-    private fun predicts(settings: Settings) = settings.hitBlock && settings.blockMode == HitBlockMode.PREDICTION
 }

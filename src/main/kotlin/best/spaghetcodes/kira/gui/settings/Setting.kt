@@ -185,13 +185,11 @@ enum class ValueUnit(
 ) {
     CLICKS,
     BLOCKS(hasSingular = true),
-    DECIMAL_BLOCKS(decimals = 1, hasSingular = true),
     DEGREES,
     DECIMAL_DEGREES(decimals = 2),
     PERCENT,
     SCALE(divisor = 0.01f),
     HITS(hasSingular = true),
-    TICKS(hasSingular = true),
     GAMES(hasSingular = true),
     GAMES_OR_NEVER(hasSingular = true, isZeroNever = true),
     MINUTES_OR_NEVER(isZeroNever = true),

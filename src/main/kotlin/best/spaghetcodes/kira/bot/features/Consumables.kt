@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.RandomUtils
+import net.minecraft.item.Item
 import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.potion.Potion
@@ -17,11 +18,19 @@ import net.minecraft.potion.PotionEffect
 /** Potions reconnues à leurs effets : leur nom et leur numéro changent d'un kit à l'autre. */
 object Potions {
 
-    /** Case d'une potion qui a l'un de ces [effects], ou -1. [splash] : à jeter ou à boire, peu importe si null. */
-    fun find(vararg effects: Potion, splash: Boolean? = null): Int = Inventory.find { stack ->
-        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) &&
-            effectsOf(stack).any { effect -> effects.any { it.id == effect.potionID } }
+    /**
+     * Case d'une potion qui a l'un de ces [effects], ou -1. [splash] : à jeter ou à boire, peu importe si null.
+     * [slots] : la barre, ou une autre partie de l'inventaire.
+     */
+    fun find(vararg effects: Potion, splash: Boolean? = null, slots: IntRange = Inventory.HOTBAR): Int = Inventory.find(slots) { stack ->
+        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) && hasOne(stack, effects)
     }
+
+    /** Nombre de potions de [slots] qui ont l'un de ces [effects]. */
+    fun count(slots: IntRange, vararg effects: Potion): Int = Inventory.count(slots) { hasOne(it, effects) }
+
+    private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean =
+        effectsOf(stack).any { effect -> wanted.any { it.id == effect.potionID } }
 
     private fun effectsOf(stack: ItemStack): List<PotionEffect> =
         (stack.item as? ItemPotion)?.getEffects(stack).orEmpty()
@@ -80,11 +89,15 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         Mouse.releaseRight()
         if (!select()) break
         pause(80..130)
-        val before = heldCount()
-        Mouse.rightClick(HOLD_MS)
-        if (waitUntil(START_TIMEOUT_MS) { isUsingItem() }) {
+        val stack = HeldStack.read()
+        // Une tête en or se mange d'un clic : le tenir plus longtemps en mangerait une deuxième
+        val isInstant = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
+        Mouse.rightClick(if (isInstant) CLICK_MS else HOLD_MS)
+        if (waitUntil(if (isInstant) ANSWER_TIMEOUT_MS else START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
-            isDone = waitUntil(HOLD_MS) { !isUsingItem() || heldCount() < before }
+            waitUntil(HOLD_MS) { !isUsingItem() || stack.isConsumed() }
+            // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
+            isDone = stack.isConsumed()
             break
         }
     }
@@ -95,8 +108,30 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
 
 private fun isUsingItem(): Boolean = mc.thePlayer?.isUsingItem == true
 
-private fun heldCount(): Int = mc.thePlayer?.heldItem?.stackSize ?: 0
+/** Ce que le bot avait en main avant de manger ou de boire. */
+private class HeldStack(private val slot: Int, private val item: Item?, private val count: Int) {
+
+    /** Une potion bue laisse une fiole vide : la case garde un objet, mais ce n'est plus le même. */
+    fun isConsumed(): Boolean {
+        val stack = mc.thePlayer?.inventory?.getStackInSlot(slot)
+        return stack == null || stack.item !== item || stack.stackSize < count
+    }
+
+    companion object {
+        fun read(): HeldStack {
+            val inventory = mc.thePlayer?.inventory
+            val stack = inventory?.getCurrentItem()
+            return HeldStack(inventory?.currentItem ?: 0, stack?.item, stack?.stackSize ?: 0)
+        }
+    }
+}
 
 /** Manger ou boire prend 1,6 s : la marge couvre la latence. */
 private const val HOLD_MS = 2600
 private const val START_TIMEOUT_MS = 300
+
+/** Assez pour ne pas se perdre entre deux ticks, trop peu pour que le jeu clique deux fois. */
+private const val CLICK_MS = 120
+
+/** Le serveur seul sait que la tête est mangée : le temps d'un aller-retour. */
+private const val ANSWER_TIMEOUT_MS = 700

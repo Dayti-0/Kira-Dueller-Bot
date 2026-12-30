@@ -10,6 +10,7 @@ object Controls {
         LobbyMovement.stop()
         Movement.stopRandomStrafe()
         Mouse.stopClicking()
+        Mouse.stopDigging()
         Mouse.releaseRight()
         Aim.reset()
         Keys.releaseAll()

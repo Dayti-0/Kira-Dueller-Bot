@@ -39,10 +39,17 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         get() = field && isBusy
         private set
 
+    private var isSwordBack = false
+
+    /** La canne est en main, ou va l'être. Faux dès que l'épée est reprise, même si [isBusy] dure encore un peu. */
+    val holdsHands: Boolean
+        get() = isBusy && !isSwordBack
+
     val isReady: Boolean
         get() = Clock.now() - castAt >= (cooldownMs * bias).toLong()
 
     fun cast(opponent: EntityPlayer) = gesture.run {
+        isSwordBack = false
         Mouse.releaseRight()
         Aim.projectile = Projectile.FISHING_HOOK
         isAiming = true
@@ -58,7 +65,9 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         // Changer d'objet fait disparaître l'hameçon : on attend qu'il soit arrivé
         val flight = Aim.flightMs
         pause(flight..flight + 50)
-        Inventory.select("sword")
+        // Le bot a pu se mettre à manger entre-temps : l'épée lui prendrait la place, et resterait levée
+        if (Inventory.isHolding("rod")) Inventory.select("sword")
+        isSwordBack = true
         yield(SWAP_BACK_MS)
     }
 

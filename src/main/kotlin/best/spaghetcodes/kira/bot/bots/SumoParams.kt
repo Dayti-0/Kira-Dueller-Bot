@@ -17,8 +17,6 @@ class SumoParams(v: ParamValues) {
     val attackLatchMs by v.int
     val hardAttackDist by v.float
     val preAimDot by v.double
-    val wTapShortMs by v.int
-    val wTapLongMs by v.int
     val postHitDriveMs by v.int
 
     // Avancer, et ne pas tomber
@@ -45,8 +43,6 @@ class SumoParams(v: ParamValues) {
             param("attackLatchMs", 180, 260, 5, 220)
             param("hardAttackDist", 4.6, 5.1, 0.02, 4.9)
             param("preAimDot", 0.92, 0.995, 0.005, 0.96)
-            param("wTapShortMs", 40, 80, 5, 50)
-            param("wTapLongMs", 90, 130, 5, 100)
             param("postHitDriveMs", 100, 220, 10, 140)
             param("stopForwardDist", 1, 1.4, 0.01, 1.18)
             param("reForwardDist", 1.6, 2.6, 0.02, 2)

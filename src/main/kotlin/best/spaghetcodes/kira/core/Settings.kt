@@ -18,6 +18,14 @@ interface Settings {
     var winSneak: Boolean
     var tauntSneak: Boolean
     var rodDefence: Boolean
+    var recoilJump: Boolean
+    var idleGuard: Boolean
+    var boxingStepBack: Boolean
+    var bowSpin: Boolean
+    var jumpSpin: Boolean
+    var hotbarScroll: Boolean
+    var greeting: Boolean
+    var winSpin: Boolean
     var antiDetection: Boolean
     var boxingFish: Boolean
 
@@ -34,6 +42,7 @@ interface Settings {
     var lookRand: Float
     var maxDistanceLook: Int
     var maxDistanceAttack: Int
+    var wTapChance: Int
 
     // --- Hit & Block
     var hitBlock: Boolean
@@ -41,11 +50,6 @@ interface Settings {
     var hitBlockChance: Int
     var hitBlockMinHits: Int
     var hitBlockMaxHits: Int
-    var hitBlockTradeDistance: Float
-    var hitBlockDurationTicks: Int
-    var hitBlockComboTicks: Int
-    var recentHitSelfTicks: Int
-    var recentHitTargetTicks: Int
 
     // --- Enchaînement des parties
     var requeueMode: String
@@ -165,6 +169,14 @@ open class DefaultSettings : Settings {
     override var winSneak = false
     override var tauntSneak = true
     override var rodDefence = true
+    override var recoilJump = true
+    override var idleGuard = false
+    override var boxingStepBack = false
+    override var bowSpin = true
+    override var jumpSpin = true
+    override var hotbarScroll = true
+    override var greeting = true
+    override var winSpin = true
     override var antiDetection = false
     override var boxingFish = false
 
@@ -180,17 +192,13 @@ open class DefaultSettings : Settings {
     override var lookRand = 0.3f
     override var maxDistanceLook = 150
     override var maxDistanceAttack = 5
+    override var wTapChance = 100
 
     override var hitBlock = false
     override var hitBlockMode = 0
     override var hitBlockChance = 50
     override var hitBlockMinHits = 2
     override var hitBlockMaxHits = 4
-    override var hitBlockTradeDistance = 3.8f
-    override var hitBlockDurationTicks = 3
-    override var hitBlockComboTicks = 8
-    override var recentHitSelfTicks = 8
-    override var recentHitTargetTicks = 6
 
     override var requeueMode = RequeueMode.FAST.name
     override var requeueDelayMs = 0

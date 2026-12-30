@@ -116,7 +116,7 @@ class ModeRotationTest {
     fun `losing over and over leads to every mode`() {
         settings.smartRotation = true
         settings.rotation = BotMode.values().toList()
-        val order = List(8) { checkNotNull(play(won = false)).mode }
+        val order = List(BotMode.values().size) { checkNotNull(play(won = false)).mode }
         assertEquals(BotMode.values().toSet(), order.toSet())
     }
 

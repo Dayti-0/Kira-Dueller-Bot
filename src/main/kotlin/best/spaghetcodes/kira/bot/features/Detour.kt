@@ -1,0 +1,290 @@
+package best.spaghetcodes.kira.bot.features
+
+import best.spaghetcodes.kira.bot.player.Aim
+import best.spaghetcodes.kira.bot.player.Ground
+import best.spaghetcodes.kira.bot.player.LavaMap
+import best.spaghetcodes.kira.bot.player.Movement
+import best.spaghetcodes.kira.bot.player.Walk
+import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.Extensions.yaw
+import best.spaghetcodes.kira.utils.WorldUtils
+import net.minecraft.block.Block
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.init.Blocks
+import net.minecraft.util.BlockPos
+import net.minecraft.util.MathHelper
+import net.minecraft.util.Vec3
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * Rejoint l'adversaire quand il y a de la lave entre les deux : en fait le tour, ou saute là où elle est mince.
+ *
+ * [best.spaghetcodes.kira.bot.player.FireAvoidance] ne voit qu'à une demi-seconde de marche : devant une barrière, il
+ * ne saurait que s'arrêter.
+ */
+class Detour {
+
+    private var path: List<LavaMap.Step> = emptyList()
+    private var map: LavaMap? = null
+    private var searchedAt = 0L
+    private var blockedSince = 0L
+    private var isBackingUp = false
+
+    /** Le saut en cours, et l'heure où l'abandonner. */
+    private var jumping: LavaMap.Step? = null
+    private var jumpUntil = 0L
+
+    /** Le bot suit son chemin : la stratégie ne doit toucher ni au regard ni aux déplacements. */
+    var isRunning = false
+        private set
+
+    /** Il s'élance au-dessus de la lave : rien ne doit le freiner. */
+    var isLeaping = false
+        private set
+
+    /** À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer. */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        jumping?.let { if (Clock.now() < jumpUntil && !isAcross(player, it)) return true }
+        jumping = null
+        isLeaping = false
+        if (Clock.now() - searchedAt >= SEARCH_MS && player.onGround) search(player, opponent, distance)
+        if (path.isEmpty()) {
+            stop()
+            return false
+        }
+        isRunning = true
+        Movement.startForward()
+        Movement.startSprinting()
+        Movement.releaseJump()
+        follow(player, opponent, distance)
+        return true
+    }
+
+    fun stop() {
+        jumping = null
+        isLeaping = false
+        isBackingUp = false
+        if (!isRunning) return
+        isRunning = false
+        path = emptyList()
+        Aim.heldYaw = null
+        Strafe.stop()
+        Movement.stopBackward()
+        Movement.startForward()
+    }
+
+    // --- Le chemin
+
+    private fun search(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        searchedAt = Clock.now()
+        path = emptyList()
+        if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
+        val ground = WorldUtils.groundBelow(player)
+        val map = LavaMap { x, z -> groundAt(player, x, z, ground) }
+        this.map = map
+        if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return hold()
+        // De près, l'adversaire viendra tout seul : lui tourner autour offrirait des coups gratuits
+        if (blockedSince == 0L) blockedSince = searchedAt
+        if (!isRunning && distance < FAR && searchedAt - blockedSince < PATIENCE_MS) return
+        path = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { landing ->
+            val gap = hypot(landing.centerX - opponent.posX, landing.centerZ - opponent.posZ)
+            LEAP_COST + if (gap < GUARDED) GUARDED_COST else 0.0
+        }.orEmpty()
+    }
+
+    /** Rien à contourner. */
+    private fun hold() {
+        blockedSince = 0L
+    }
+
+    private fun groundAt(player: EntityPlayer, x: Int, z: Int, ground: Double): Ground {
+        val feet = floor(ground + 0.01).toInt()
+        return when {
+            (-1..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in LAVAS } -> Ground.LAVA
+            WorldUtils.floorAt(player, x, z, ground, 1.0, 3.0) == null -> Ground.WALL
+            else -> Ground.FREE
+        }
+    }
+
+    // --- Le suivre
+
+    private fun follow(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        val leap = path.indexOfFirst { it.leap > 0 }
+        val walked = if (leap < 0) path else path.subList(0, leap)
+        val map = map ?: return
+        // Couper au plus court tant que la ligne droite reste loin de la lave
+        val corner = walked.lastOrNull { !map.isLavaOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, CLEARANCE) }
+        if (leap < 0) isBackingUp = false
+        else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
+        val next = (corner ?: walked.firstOrNull { !isNear(player, it.to) } ?: return).to
+        head(player, opponent, Vec3(next.centerX - player.posX, 0.0, next.centerZ - player.posZ), distance)
+    }
+
+    private fun isNear(player: EntityPlayer, cell: LavaMap.Cell) = hypot(cell.centerX - player.posX, cell.centerZ - player.posZ) < 1.0
+
+    /** Vrai s'il est au pied du saut, ou dans l'axe avec juste la place de prendre son élan. */
+    private fun isRunUp(player: EntityPlayer, leap: LavaMap.Step): Boolean {
+        val along = abs((player.posX - leap.from.centerX) * (leap.to.x - leap.from.x) + (player.posZ - leap.from.centerZ) * (leap.to.z - leap.from.z)) / (leap.leap + 1.0)
+        val far = hypot(player.posX - leap.from.centerX, player.posZ - leap.from.centerZ)
+        return far < 1.0 || far <= RUN_UP + 1.0 && far - along < IN_LINE / 10
+    }
+
+    /** Court dans cette direction : en la regardant s'il en a le temps, sinon sans quitter l'adversaire des yeux. */
+    private fun head(player: EntityPlayer, opponent: EntityPlayer, direction: Vec3, distance: Float) {
+        if (distance > WATCH_DISTANCE) {
+            Aim.heldYaw = direction.yaw
+            Strafe.stop()
+            Movement.stopBackward()
+            return
+        }
+        Aim.heldYaw = null
+        steer(direction, Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).yaw)
+    }
+
+    /** Va dans cette direction avec les touches seules, en regardant vers [facing]. */
+    private fun steer(direction: Vec3, facing: Float) {
+        val turn = Math.toRadians(MathHelper.wrapAngleTo180_float(direction.yaw - facing).toDouble())
+        when {
+            cos(turn) > KEY_SHARE -> { Movement.stopBackward(); Movement.startForward() }
+            cos(turn) < -KEY_SHARE -> { Movement.stopForward(); Movement.startBackward() }
+            else -> { Movement.stopForward(); Movement.stopBackward() }
+        }
+        if (abs(sin(turn)) > KEY_SHARE) Strafe.towards(Side.left(turn < 0)) else Strafe.stop()
+    }
+
+    // --- Le saut
+
+    /** Se place dans l'axe, prend son élan, et saute au dernier moment. */
+    private fun approachLeap(player: EntityPlayer, leap: LavaMap.Step) {
+        val length = leap.leap + 1.0
+        val dirX = (leap.to.x - leap.from.x) / length
+        val dirZ = (leap.to.z - leap.from.z) / length
+        val dx = player.posX - leap.from.centerX
+        val dz = player.posZ - leap.from.centerZ
+        val along = dx * dirX + dz * dirZ
+        val aside = abs(dx * dirZ - dz * dirX)
+        if (along <= -RUN_UP) isBackingUp = false
+        Strafe.stop()
+        Movement.stopBackward()
+        if (!isBackingUp && aside < IN_LINE) {
+            Aim.heldYaw = Vec3(leap.to.centerX - player.posX, 0.0, leap.to.centerZ - player.posZ).yaw
+            val ticks = ticksToTakeOff(player, leap)
+            if (ticks != null) {
+                isLeaping = true
+                if (ticks == 0) takeOff(leap)
+                return
+            }
+            if (along < -RUN_UP) return
+            isBackingUp = true
+        }
+        // Sans se retourner : en faire le tour en courant le ferait passer dans la lave
+        Aim.heldYaw = Vec3(dirX, 0.0, dirZ).yaw
+        steer(Vec3(-dx - dirX * (RUN_UP + 0.5), 0.0, -dz - dirZ * (RUN_UP + 0.5)), player.rotationYaw)
+    }
+
+    private fun takeOff(leap: LavaMap.Step) {
+        Movement.singleJump(TAKE_OFF_MS)
+        jumping = leap
+        jumpUntil = Clock.now() + MAX_LEAP_MS
+    }
+
+    private fun isAcross(player: EntityPlayer, leap: LavaMap.Step): Boolean = player.onGround && isPast(leap, player.posX, player.posZ)
+
+    /** Vrai une fois sur la case d'arrivée, ou plus loin. */
+    private fun isPast(leap: LavaMap.Step, x: Double, z: Double): Boolean {
+        val length = leap.leap + 1.0
+        val along = ((x - leap.from.centerX) * (leap.to.x - leap.from.x) + (z - leap.from.centerZ) * (leap.to.z - leap.from.z)) / length
+        return along >= length - LANDING
+    }
+
+    /** Ticks à courir encore avant de sauter pour retomber de l'autre côté sans toucher la lave, ou null si c'est impossible. */
+    private fun ticksToTakeOff(player: EntityPlayer, leap: LavaMap.Step): Int? =
+        // L'eau casse l'élan
+        if (player.isInWater) null else ticksToTakeOff(player, leap, LAVA_TOP) ?: ticksToTakeOff(player, leap, LAVA_HEIGHT)
+
+    /** @param clear hauteur des pieds à partir de laquelle la lave ne compte plus */
+    private fun ticksToTakeOff(player: EntityPlayer, leap: LavaMap.Step, clear: Double): Int? {
+        val map = map ?: return null
+        val run = Walk(player, WorldUtils.groundBelow(player))
+        for (ticks in 0..MAX_RUN_TICKS) {
+            if (isBurnt(map, run, leap, clear)) return null
+            if (run.isOnGround && lands(map, run.copy(), leap, clear)) return ticks
+            run.step(RUN)
+        }
+        return null
+    }
+
+    private fun lands(map: LavaMap, walk: Walk, leap: LavaMap.Step, clear: Double): Boolean {
+        walk.step(JUMP)
+        // La fin du passage, s'il est étroit, se fait en courant
+        repeat(MAX_LEAP_TICKS) {
+            if (isBurnt(map, walk, leap, clear)) return false
+            if (walk.isOnGround && isPast(leap, walk.x, walk.z)) return true
+            walk.step(RUN)
+        }
+        return false
+    }
+
+    private fun isBurnt(map: LavaMap, walk: Walk, leap: LavaMap.Step, clear: Double): Boolean {
+        if (walk.y - walk.ground >= clear) return false
+        for (x in floor(walk.x - BODY).toInt()..floor(walk.x + BODY).toInt()) {
+            for (z in floor(walk.z - BODY).toInt()..floor(walk.z + BODY).toInt()) if (map.isLava(x, z) || isMiddle(leap, x, z)) return true
+        }
+        return false
+    }
+
+    /** Le milieu d'un passage étroit compte comme de la lave même s'il est encore libre : elle peut s'y refermer pendant le saut. */
+    private fun isMiddle(leap: LavaMap.Step, x: Int, z: Int): Boolean =
+        x * 2 == leap.from.x + leap.to.x && z * 2 == leap.from.z + leap.to.z
+
+    private companion object {
+        val LAVAS by lazy { setOf<Block>(Blocks.lava, Blocks.flowing_lava) }
+
+        val RUN = Walk.Input(1, 0, false)
+        val JUMP = Walk.Input(1, 0, true)
+
+        const val SEARCH_MS = 200L
+        const val MAX_DISTANCE = 40f
+        
+        /** Plus loin, contourner la lave ne coûte rien. De près, il attend un peu que l'adversaire vienne. */
+        const val FAR = 10f
+        const val PATIENCE_MS = 2000L
+
+        /** Prix d'un saut, en blocs de détour : un coup reçu en l'air ferait tomber dans la lave. */
+        const val LEAP_COST = 3.0
+
+        /** L'adversaire attend juste derrière : mieux vaut faire le tour. */
+        const val GUARDED = 4.0
+        const val GUARDED_COST = 6.0
+
+        /** Place à garder avec la lave en coupant au plus court. */
+        const val CLEARANCE = 0.6
+
+        /** De plus près, l'adversaire peut frapper : le garder dans le viseur. */
+        const val WATCH_DISTANCE = 6f
+
+        /** Part d'une direction à partir de laquelle une touche y aide : sinus de 22,5°. */
+        const val KEY_SHARE = 0.38
+
+        /** Élan à prendre, en blocs, et écart permis avec l'axe du saut. */
+        const val RUN_UP = 1.5
+        const val IN_LINE = 0.25
+        const val MAX_RUN_TICKS = 12
+        const val TAKE_OFF_MS = 100
+        const val MAX_LEAP_MS = 1500L
+        const val MAX_LEAP_TICKS = 24
+        const val LANDING = 0.3
+
+        /** La moitié du corps, un peu élargie. */
+        const val BODY = 0.32
+
+        /** Les pieds au-dessus du bloc de lave, il ne l'effleure même pas : possible s'il n'y en a qu'un à passer. Sinon, juste au-dessus du liquide. */
+        const val LAVA_TOP = 1.0
+        const val LAVA_HEIGHT = 0.75
+    }
+}

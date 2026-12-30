@@ -27,6 +27,8 @@ object Aim {
             field = value
             error = Float.MAX_VALUE
             settledFor = 0
+            fullTurn.cancel()
+            wantsFullTurn = false
         }
 
     /** Angle qui sépare encore le regard du point visé, en degrés. */
@@ -52,12 +54,28 @@ object Aim {
 
     private val feetHeight = AverageHeight()
     private val slowTurn = SlowTurn()
+    private val fullTurn = FullTurn()
+    private var wantsFullTurn = false
+    private var pace = FullTurn.Pace.CALM
+
+    /**
+     * Là où le bot regarderait sans le tour complet qu'il fait en courant, ou null hors d'un tel tour. Celui qu'il fait
+     * en bandant son arc ne compte pas.
+     */
+    var courseWhileTurning: Float? = null
+        private set
 
     /** Hauteur du regard imposée, en degrés (0 à l'horizontale, 90 vers le sol), le temps de jeter une potion. */
     var heldPitch: Float? = null
 
+    /** Comme [heldPitch], mais pour un salut : le regard y va vite, même de loin, et tout autre geste passe avant. */
+    var nodPitch: Float? = null
+
     /** Cap imposé, comme l'angle de Minecraft : le temps de courir ailleurs que vers l'adversaire. */
     var heldYaw: Float? = null
+
+    /** Le regard doit être en place tout de suite, même si l'adversaire est loin : le temps de poser un bloc. */
+    var isHurried = false
 
     /** Tourne le dos à l'adversaire et garde ce cap. */
     var isFleeing = false
@@ -76,6 +94,15 @@ object Aim {
         tracking = false
     }
 
+    /**
+     * Fait un tour complet. Au rythme [FullTurn.Pace.CALM], c'est avant de viser avec [projectile], à condition que
+     * l'adversaire soit assez loin. Aux autres, celui qui le demande a déjà vérifié que c'était le moment.
+     */
+    fun turnAround(pace: FullTurn.Pace = FullTurn.Pace.CALM) {
+        wantsFullTurn = true
+        this.pace = pace
+    }
+
     /** À appeler quand le bot lâche la corde : cette flèche-là servira à corriger les suivantes. */
     fun arrowShot() {
         lastArrow = arrowAim
@@ -85,17 +112,23 @@ object Aim {
     fun reset() {
         tracking = false
         projectile = null
+        fullTurn.cancel()
+        wantsFullTurn = false
+        courseWhileTurning = null
         arrowAim = null
         lastArrow = null
         feetHeight.clear()
         slowTurn.reset()
         heldPitch = null
+        nodPitch = null
         heldYaw = null
+        isHurried = false
         isFleeing = false
     }
 
     /** Appelé à chaque demi-tick. */
     fun tick(player: EntityPlayer, target: EntityPlayer?) {
+        courseWhileTurning = null
         if (!tracking || target == null) return slowTurn.reset()
         feetHeight.add(target.posY)
         slowTurn.see(target.posX, target.posZ)
@@ -110,7 +143,7 @@ object Aim {
         val pitch = ((wanted[1] - player.rotationPitch) + RandomUtils.randomDoubleInRange(-noise, noise)).toFloat()
 
         val slowdown = when {
-            distance <= 10f || abs(yaw) > LARGE_TURN -> 1.0f
+            isHurried || distance <= 10f || abs(yaw) > LARGE_TURN -> 1.0f
             distance <= 20f -> 0.6f
             distance <= 30f -> 0.4f
             else -> 0.2f
@@ -119,11 +152,26 @@ object Aim {
         // Un cap imposé sert à courir ou à esquiver : il n'attend pas
         if (heldYaw != null || isFleeing) slowTurn.cancel()
         val maxYaw = slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw
-        val maxPitch = settings.lookSpeedVertical * slowdown
-        player.rotationYaw += yaw.coerceIn(-maxYaw, maxYaw)
+        val nod = nodPitch?.takeIf { heldPitch == null }
+        val maxPitch = if (nod == null) settings.lookSpeedVertical * slowdown else NOD_SPEED
+        player.rotationYaw += showOff(yaw, distance) ?: yaw.coerceIn(-maxYaw, maxYaw)
+        if (fullTurn.isActive && pace != FullTurn.Pace.CALM) courseWhileTurning = wanted[0]
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)
         error = hypot(wanted[0] - player.rotationYaw, wanted[1] - player.rotationPitch)
         settledFor = if (error <= SETTLED_ERROR) settledFor + 1 else 0
+    }
+
+    /** De combien tourner pour le tour complet demandé par [turnAround], ou null s'il n'y en a pas. */
+    private fun showOff(gap: Float, distance: Float): Float? {
+        val isBusy = if (pace == FullTurn.Pace.CALM) heldYaw != null || distance < FULL_TURN_DISTANCE
+        else heldPitch != null || nodPitch != null || Movement.isDashing
+        if (isBusy || isFleeing) {
+            fullTurn.cancel()
+            wantsFullTurn = false
+        }
+        if (wantsFullTurn && (pace != FullTurn.Pace.CALM || distance >= FULL_TURN_START_DISTANCE)) fullTurn.start(gap, pace)
+        wantsFullTurn = false
+        return fullTurn.step(gap)
     }
 
     private fun wantedRotation(player: EntityPlayer, target: EntityPlayer): FloatArray {
@@ -135,7 +183,7 @@ object Aim {
                 fleeRotation = it
             }
         }
-        heldPitch?.let { rotation[1] = it }
+        (heldPitch ?: nodPitch)?.let { rotation[1] = it }
         heldYaw?.let { rotation[0] = player.rotationYaw + MathHelper.wrapAngleTo180_float(it - player.rotationYaw) }
         return rotation
     }
@@ -143,8 +191,8 @@ object Aim {
     /**
      * Yaw et pitch à prendre pour regarder [target].
      *
-     * Quand le viseur est déjà à moins de 6° et que l'adversaire n'est pas à portée d'échange
-     * (2,5 à 4 blocs), renvoie l'orientation actuelle : inutile de trembler autour de la cible.
+     * De loin, quand le viseur est déjà à moins de 6°, renvoie l'orientation actuelle : inutile de trembler
+     * autour de la cible. À portée d'échange, 6° suffisent à frapper à côté.
      */
     fun rotationTo(player: EntityPlayer, target: EntityPlayer): FloatArray {
         val point = hitboxPoint(player, target)
@@ -156,7 +204,7 @@ object Aim {
         val yaw = (atan2(dz, dx) * 180.0 / Math.PI).toFloat() - 90.0f
         val pitch = (-(atan2(dy, distance) * 180.0 / Math.PI)).toFloat()
 
-        val onTarget = EntityUtils.crossHairDistance(yaw, pitch, player) <= 6 && distance !in 2.5..4.0
+        val onTarget = EntityUtils.crossHairDistance(yaw, pitch, player) <= if (distance > CLOSE) FAR_TOLERANCE else CLOSE_TOLERANCE
         if (onTarget && heldPitch == null) return floatArrayOf(player.rotationYaw, player.rotationPitch)
 
         return floatArrayOf(
@@ -165,7 +213,10 @@ object Aim {
         )
     }
 
-    /** Le point du contour de la hitbox le plus proche, à une hauteur qui dépend de la différence de niveau. */
+    /**
+     * Le point du corps le plus proche, à une hauteur qui dépend de la différence de niveau. Pas tout au bord, d'où
+     * le moindre écart ferait sortir le viseur, et là où l'adversaire sera au prochain tick : le clic part après lui.
+     */
     private fun hitboxPoint(player: EntityPlayer, target: EntityPlayer): DoubleArray {
         val headHeight = target.posY + target.eyeHeight
         val y = when {
@@ -174,8 +225,12 @@ object Aim {
             player.posY - target.posY > 0.3 -> headHeight
             else -> player.posY + player.eyeHeight
         }
-        val (x, z) = nearestOnOutline(target.entityBoundingBox, player.posX, player.posZ)
-        return doubleArrayOf(x, y, z)
+        val body = target.entityBoundingBox.contract(EDGE, 0.0, EDGE)
+        val (x, z) = nearestOnOutline(body, player.posX, player.posZ)
+        val step = target.getVelocity()
+        // Après une téléportation, ce n'est pas une course : rien à anticiper
+        if (hypot(step.xCoord, step.zCoord) > FASTEST_RUN) return doubleArrayOf(x, y, z)
+        return doubleArrayOf(x + step.xCoord, y, z + step.zCoord)
     }
 
     private fun nearestOnOutline(box: AxisAlignedBB, x: Double, z: Double): Pair<Double, Double> {
@@ -259,6 +314,26 @@ object Aim {
 
     /** Au-delà, il ne s'agit plus de suivre l'adversaire mais de se retourner : autant le faire vite. */
     private const val LARGE_TURN = 30f
+
+    /** En degrés par demi-tick : baisser la tête prend un cinquième de seconde. */
+    private const val NOD_SPEED = 7f
+
+    /** De plus près, ne plus voir l'adversaire pendant une demi-seconde serait risqué. */
+    private const val FULL_TURN_DISTANCE = 15f
+
+    /** Pour commencer un tour à l'arc : l'adversaire a le temps de se rapprocher avant la fin. */
+    private const val FULL_TURN_START_DISTANCE = 25f
+
+    /** Jusqu'à cette distance, le regard suit l'adversaire de près. Écarts tolérés, en degrés. */
+    private const val CLOSE = 6.0
+    private const val CLOSE_TOLERANCE = 1f
+    private const val FAR_TOLERANCE = 6f
+
+    /** Marge gardée à l'intérieur du corps, large de 60 cm. */
+    private const val EDGE = 0.15
+
+    /** En blocs par tick, bien plus qu'un joueur qui court et saute avec une potion de vitesse. */
+    private const val FASTEST_RUN = 1.2
 
     /** L'adversaire est affiché en retard : trois ticks pour lisser ses déplacements, et un de latence. */
     private const val SIGHT_DELAY_TICKS = 4.0

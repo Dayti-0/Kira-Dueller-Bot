@@ -173,7 +173,7 @@ class Chase {
         BY_KEYS(38.0, 250L),
 
         /** Tourner la tête prend un peu plus de temps. */
-        BY_LOOK(45.0, 300L)
+        BY_LOOK(45.0, 350L)
     }
 
     /**

@@ -44,7 +44,9 @@ enum class Icon(code: Int) {
     FIST(0xE034),
     BOXING_GLOVE(0xE035),
     TARGET(0xE036),
-    FLASK(0xE037);
+    FLASK(0xE037),
+    HEART(0xE038),
+    CROWN(0xE039);
 
     val char: Char = code.toChar()
 }

@@ -10,6 +10,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Le choix du mode suivant](#le-choix-du-mode-suivant)
 - [La salle d'attente](#la-salle-dattente)
 - [La cadence des clics](#la-cadence-des-clics)
+- [Bloquer à l'épée](#bloquer-à-lépée)
 - [L'interface](#linterface)
 - [La caméra cinématique](#la-caméra-cinématique)
 - [Les mouvements de tête](#les-mouvements-de-tête)
@@ -36,7 +37,7 @@ flowchart LR
 | Paquet | Rôle |
 |---|---|
 | `bot` | `Bot`, le suivi de la partie et ce qu'il faut pour écrire une stratégie |
-| `bot.bots` | Les huit stratégies, et les réglages de chacune |
+| `bot.bots` | Les dix stratégies, et les réglages de chacune |
 | `bot.features` | Les gestes communs à plusieurs modes : canne, arc, potions, pas de côté, parade, esquive des flèches, poursuite, défense à la canne |
 | `bot.player` | Ce qui agit sur le joueur : regard, clics, touches, inventaire |
 | `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant ou le retour au lobby, et les options qui s'ajoutent à toutes les stratégies |
@@ -85,7 +86,7 @@ class MonMode(match: Match, values: ParamValues) : Strategy(match) {
         Movement.startForward()
     }
 
-    override fun onHitLanded() = Movement.wTap(100)
+    override fun onHitLanded() = zTap()
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (distance > jumpDistance) Movement.startJumping() else Movement.stopJumping()
@@ -153,6 +154,34 @@ Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refa
 
 `Mouse` s'en sert si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
 
+## Z-tap et choix des coups
+
+En 1.8, un coup donné en courant repousse presque deux fois plus loin, mais le serveur coupe alors la course de l'attaquant. Le jeu du joueur n'en sait rien : tant qu'il n'a pas lâché « avancer », les coups suivants ne repoussent plus.
+
+- **`Strategy.zTap`** attend 100 ms après l'annonce du coup, lâche « avancer » 50 ms, puis réappuie. En Combo, un seul tick et sans attendre, car les coups s'enchaînent. En NoDebuff et en Bow, jamais : repousser l'adversaire l'aide plus que le bot. Le réglage `wTapChance` dit combien de fois sur cent il a lieu.
+- **`HitSelect`** connaît la protection de l'adversaire et garde les clics utiles : ceux qui arrivent après elle, ceux qui la traversent, et ceux qui font moins reculer le bot (en 1.8, frapper en courant réduit la vitesse à 60 %).
+- **Un coup qui traverse la protection** (un critique après un coup normal, ou l'épée après la canne) blesse sans repousser et sans que le serveur l'annonce, mais il coupe la course. `HitSelect.onClick` le devine, et `Strategy.onSprintLost` relance aussitôt.
+
+## Bloquer à l'épée
+
+`HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée avec le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
+
+- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte dans le même tick que le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Elle se baisse au bout de 250 ms, dès que le bot est touché, ou quand c'est de nouveau à lui de frapper.
+- **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux. Un coup donné à un adversaire qui ne peut pas riposter n'est pas suivi d'un blocage.
+- **`HitDelay`** mesure le temps que met un coup à revenir du serveur, car tout le reste en dépend.
+
+L'attitude « Parer sans frapper » (`idleGuard`) utilise les mêmes classes, mais lève l'épée dès que l'adversaire peut toucher, même si le bot n'a pas frappé. Elle ne dépend pas du « Hit & Block » et elle est coupée au départ : elle fait gagner plus de duels simulés, mais le bot bloque alors deux fois plus souvent.
+
+Un joueur qui bloque va cinq fois moins vite et ne frappe pas : l'épée ne reste levée que le nécessaire, et la baisser relance le sprint à la place d'un Z-tap. En Combo, les coups s'enchaînent sans protection et la prédiction ne bloque donc jamais, et la parade non plus. Une stratégie qui a besoin des mains le dit avec `areHandsFree`.
+
+Les durées et les distances viennent de duels simulés, avec un aller-retour de 50 à 300 ms. Sans latence simulée, le blocage paraît meilleur qu'il n'est.
+
+## La lave au sol
+
+Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passage : il essaie chaque façon de marcher sur une demi-seconde et garde celle qui brûle le moins. En UHC, il garde aussi de la place avec la lave, là où marche le bot et là où un coup le pousserait. Il ne voit pas plus loin : devant une barrière de lave, il ne saurait que s'arrêter.
+
+`Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
+
 ## L'interface
 
 Le menu ne dépend ni de Minecraft ni d'OpenGL jusqu'au tout dernier moment, ce qui permet de le tester et d'en faire des images sans lancer le jeu.
@@ -178,7 +207,11 @@ Les polices sont préparées par `tools/fonts/build_fonts.py`, qui les réduit a
 
 `Aim` tourne la tête du bot deux fois par tick. Montré tel quel, son regard avancerait par saccades. Dans la vue normale, `LookSmoother` le remplace donc par celui de `SmoothLook`, plus doux, juste le temps de dessiner chaque image, puis remet le vrai. La visée, les coups et ce qui part au serveur n'en dépendent pas : le viseur affiché a seulement un léger retard.
 
-Une seule chose change vraiment la vitesse du bot : `SlowTurn` ralentit son demi-tour quand l'adversaire se téléporte hors du champ de vision.
+Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son demi-tour quand l'adversaire se téléporte hors du champ de vision.
+
+`FullTurn` fait faire un tour complet au bot pendant qu'il bande son arc. `BowShooter` le demande de temps en temps. `Aim` ne le commence que si l'adversaire est à plus de 25 blocs, et y renonce s'il arrive à moins de 15 blocs ou si un cap est imposé, par exemple pour esquiver une flèche. Le tour finit bien avant la pleine charge : il reste environ une demi-seconde pour viser.
+
+`Flair` réunit les autres gestes faits pour le style : le salut, les objets qui défilent, le tour complet en sautant. Il ne les commence que si le bot a les mains libres et si l'adversaire est loin. Pendant ce tour, `Movement.keepCourse` change de touches à mesure que le regard tourne : le bot continue de courir tout droit. Les tours d'après victoire sont dans `Celebration`. `Whim` tire au sort si le bot en a envie : aucun de ces gestes n'a lieu à chaque occasion.
 
 ## Ajouter un réglage
 
@@ -203,7 +236,7 @@ Les tests vérifient qu'aucune de ces étapes n'est oubliée.
 | **Images du menu** | Chaque page est dessinée dans `build/previews` | `PreviewTest` |
 | **Essai en jeu** | Le mod dans un vrai Minecraft 1.8.9 avec Forge | `src/gameTest`, à chaque changement sur `main` ou dans une pull request |
 
-L'essai en jeu installe un second mod, `kira-essai`, jamais livré. `FakeHypixel` répond aux mêmes commandes qu'Hypixel sur le serveur intégré du jeu, avec les mêmes phrases dans le chat. `Rival` est l'adversaire. `RemoteServer` est un serveur distant qui coupe la connexion, annonce un redémarrage ou bannit le joueur, pour vérifier que le bot revient, ou qu'il s'arrête. `Scenario` se sert de Kira comme un joueur, avec un vrai clavier et une vraie souris, joue un duel dans chaque mode, et compare le menu affiché par la carte graphique à celui attendu. Une `Scene` provoque une situation précise, comme une marche à franchir, des flèches à esquiver, du feu au sol ou un adversaire qui refuse le contact. En ligne, l'essai est découpé en treize parties qui tournent en même temps, chacune dans son propre Minecraft.
+L'essai en jeu installe un second mod, `kira-essai`, jamais livré. `FakeHypixel` répond aux mêmes commandes qu'Hypixel sur le serveur intégré du jeu, avec les mêmes phrases dans le chat. `Rival` est l'adversaire. `RemoteServer` est un serveur distant qui coupe la connexion, annonce un redémarrage ou bannit le joueur, pour vérifier que le bot revient, ou qu'il s'arrête. `Scenario` se sert de Kira comme un joueur, avec un vrai clavier et une vraie souris, joue un duel dans chaque mode, et compare le menu affiché par la carte graphique à celui attendu. Une `Scene` provoque une situation précise, comme une marche à franchir, des flèches à esquiver, du feu au sol ou un adversaire qui refuse le contact. En ligne, l'essai est découpé en quatorze parties qui tournent en même temps, chacune dans son propre Minecraft.
 
 Il ne remplace pas une partie sur Hypixel : l'adversaire est simple, il n'y a pas de latence, et rien n'y imite l'anti-triche.
 

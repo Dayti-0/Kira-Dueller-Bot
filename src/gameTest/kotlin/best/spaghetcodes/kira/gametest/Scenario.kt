@@ -37,7 +37,7 @@ object Scenario {
             Chapter("Caméra cinématique") { cinematicCamera() }
         ),
         "duels-1" to listOf(Chapter("Un duel par mode") { duels(BotMode.CLASSIC, BotMode.CLASSIC_V2, BotMode.OP, BotMode.COMBO) }),
-        "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ) }),
+        "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ, BotMode.NODEBUFF) }),
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },
             Chapter("Flèches à esquiver") { arrowsToDodge() },
@@ -45,11 +45,23 @@ object Scenario {
         ),
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },
-            Chapter("Feu au sol") { fire() }
+            Chapter("Feu au sol") { fire() },
+            Chapter("Coups reçus et donnés") { exchanges() },
+            Chapter("Parer sans frapper") { idleGuard() },
+            Chapter("Chat ouvert pendant une parade") { guardBehindScreen() }
         ),
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },
-            Chapter("Presque mort") { recovery() }
+            Chapter("Presque mort") { recovery() },
+            Chapter("Potions de soin à jeter") { splashHealing() }
+        ),
+        "uhc" to listOf(
+            Chapter("Un duel en UHC") { duels(BotMode.UHC) },
+            Chapter("Têtes, pommes et lave") { uhcMeals() },
+            Chapter("En feu") { uhcFire() },
+            Chapter("Mur de planches et tour") { uhcBlocks() },
+            Chapter("Lave au sol") { uhcLava() },
+            Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
         ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
@@ -59,6 +71,7 @@ object Scenario {
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
+            Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
             Chapter("Partie jouée à la main") { ownGame() }

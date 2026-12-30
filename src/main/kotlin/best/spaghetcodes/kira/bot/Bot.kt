@@ -8,7 +8,10 @@ import best.spaghetcodes.kira.bot.chat.ChatParser
 import best.spaghetcodes.kira.bot.control.AntiDetection
 import best.spaghetcodes.kira.bot.control.AutoStop
 import best.spaghetcodes.kira.bot.control.Celebration
+import best.spaghetcodes.kira.bot.control.Flair
 import best.spaghetcodes.kira.bot.control.HitBlock
+import best.spaghetcodes.kira.bot.control.HitDelay
+import best.spaghetcodes.kira.bot.control.HitSelect
 import best.spaghetcodes.kira.bot.control.LobbyReturn
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
@@ -17,11 +20,12 @@ import best.spaghetcodes.kira.bot.control.Taunt
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Controls
-import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Keys
 import best.spaghetcodes.kira.bot.player.LobbyMovement
 import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.Movement
+import best.spaghetcodes.kira.bot.player.RecoilJump
 import best.spaghetcodes.kira.bot.player.StepJump
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.KiraLog
@@ -62,9 +66,11 @@ object Bot {
         private val trial = if (Kira.settings.enableTuner) Learning.of(match.mode).newTrial() else null
 
         val strategy = playbook.create(match, trial?.values ?: playbook.params.defaults())
-        val hitBlock = HitBlock(match)
+        val hitBlock = HitBlock(match, hitDelay)
+        val hitSelect = HitSelect(hitDelay, if (match.mode == BotMode.COMBO) HitSelect.COMBO_PROTECTION_MS else HitSelect.PROTECTION_MS)
         val antiDetection = AntiDetection(match)
         val taunt = Taunt()
+        val flair = Flair(match)
         val arrowWatch = if (Kira.settings.enableTuner) ArrowWatch(Learning.bow::record) else null
         var opponentFound = false
         var errors = 0
@@ -112,6 +118,7 @@ object Bot {
         KiraLog.info("Retour au lobby")
         Chat.send("/hub")
     }
+    private val hitDelay = HitDelay()
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 
     /** La connexion au serveur : elle ne change pas quand il envoie le joueur dans un autre monde. */
@@ -191,6 +198,7 @@ object Bot {
         reconnector.reset()
         Celebration.cancel()
         Controls.stopAll()
+        mc.thePlayer?.let(Mouse::letGo)
         Keys.enabled = false
         KiraLog.info("Bot arrêté" + if (reason == null) "" else " : ${tr(reason)}")
         if (reason == null && settings.lobbyOnStop && !flow.isFighting) {
@@ -227,17 +235,24 @@ object Bot {
         Keys.reapply()
         val fight = fight
         val opponent = match?.opponent
-        Mouse.tick(player, opponent, isEndOfTick)
-        Aim.tick(player, opponent)
-        if (isEndOfTick) LobbyMovement.tick(player)
+        if (fight != null && opponent != null && !isEndOfTick) {
+            fight.hitBlock.tick(player, opponent, fight.strategy.areHandsFree)
+        }
+        Mouse.tick(player, opponent, isEndOfTick, fight?.hitSelect?.isUseful(Clock.now(), HitSelect.powerOf(player), player.hurtTime) ?: true)
+        if (!Celebration.turn(player)) {
+            Aim.tick(player, opponent)
+            if (isEndOfTick) LobbyMovement.tick(player)
+        }
         if (fight != null) {
             if (opponent != null) {
                 fightTick(fight, player, opponent, isEndOfTick)
             } else {
                 guarded(fight) { fight.strategy.onSearch(player) }
             }
-            FireAvoidance.tick(player, opponent)
+            fight.strategy.avoidFire(player, opponent)
             StepJump.tick(player, opponent)
+            Movement.keepCourse(player)
+            if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
         } else if (isEndOfTick) {
             waitTick()
         }
@@ -260,6 +275,13 @@ object Bot {
         if (event.entity !== mc.thePlayer) return
         attackedId = event.target.entityId
         attackedAt = Clock.now()
+        val fight = fight ?: return
+        val opponent = fight.match.opponent ?: return
+        if (event.target !== opponent) return
+        hitDelay.onClick(attackedAt)
+        val losesSprint = fight.hitSelect.onClick(attackedAt, HitSelect.powerOf(mc.thePlayer))
+        fight.hitBlock.onAttack(mc.thePlayer, opponent, fight.strategy.areHandsFree)
+        if (losesSprint && !fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onSprintLost() }
     }
 
     @SubscribeEvent
@@ -278,6 +300,7 @@ object Bot {
 
     private fun onConnected(isLocal: Boolean) {
         reconnector.onConnected(isLocal)
+        hitDelay.reset()
         if (isRunning) if (isLocal) stop("kira.stop.leftServer") else queue.retryLater()
     }
 
@@ -318,6 +341,7 @@ object Bot {
         if (isEndOfTick) {
             fight.arrowWatch?.tick(player, opponent)
             fight.taunt.tick(player, opponent, distance)
+            fight.flair.tick(player, opponent, distance, fight.strategy.areHandsFree)
         }
         match.endOfTick(distance)
     }
@@ -327,6 +351,14 @@ object Bot {
     private fun onEntityHurt(entityId: Int) {
         val match = match ?: return
         val player = mc.thePlayer ?: return
+        val isOpponent = entityId == match.opponent?.entityId
+        if (isOpponent) {
+            hitDelay.onOpponentHurt(Clock.now())
+            fight?.hitBlock?.onOpponentHurt()
+            // Trop tard pour un coup d'épée : c'est la canne ou une flèche qui vient de toucher
+            val isMine = entityId == attackedId && Clock.now() - attackedAt <= HIT_ANSWER_MS && !isHooking(player, entityId)
+            fight?.hitSelect?.onOpponentHurt(Clock.now(), isMine)
+        }
         when (entityId) {
             attackedId -> {
                 attackedId = NOBODY
@@ -334,10 +366,13 @@ object Bot {
                 if (Clock.now() - attackedAt > HIT_ANSWER_MS || isHooking(player, entityId)) return
                 match.hitLanded(Clock.now())
                 val fight = fight ?: return
-                guarded(fight) { fight.strategy.onHitLanded() }
+                if (!fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onHitLanded() }
                 fight.hitBlock.onHitLanded(player)
             }
-            player.entityId -> match.hitTaken(Clock.now())
+            player.entityId -> {
+                match.hitTaken(Clock.now())
+                fight?.hitBlock?.onHurt()
+            }
         }
     }
 
@@ -391,7 +426,7 @@ object Bot {
         }
         match.won = won
         flow.onResult()
-        if (isRunning && won && settings.winSneak) Celebration.start()
+        if (isRunning && won) Celebration.start(sneaks = settings.winSneak, turns = settings.winSpin)
     }
 
     private fun onTitle(text: String) {

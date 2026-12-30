@@ -45,6 +45,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private set
 
     private var refuge: Vec3? = null
+
+    /** En NoDebuff, il a aussi de quoi se soigner. */
+    private var flasks = if (rules == Rules.NODEBUFF) 4 else 0
     private var meal = 0
 
     private val random = Random()
@@ -73,6 +76,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
     override fun onUpdate() {
         super.onUpdate()
+        if (flasks > 0 && health <= HURT_HEALTH) {
+            flasks--
+            heal(FLASK_HEALTH)
+        }
         // Un vrai joueur calcule ses déplacements lui-même : ce que le serveur change sans lui dire n'a pas d'effet
         val current = knockback ?: motion
         knockback = null
@@ -81,7 +88,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         motionZ = current.zCoord
         val target = target
         when {
-            target == null || scene == Scene.WALL -> rest()
+            target == null || scene in WAITING -> waitThere()
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             else -> fight(target)
@@ -96,6 +103,13 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     /** Le jeu d'origine ignore les coups sans dégâts entre joueurs. Les serveurs comme Hypixel, non : la canne repousse. */
     override fun attackEntityFrom(source: DamageSource, amount: Float): Boolean =
         super.attackEntityFrom(source, if (amount == 0f) HARMLESS_DAMAGE else amount)
+
+    /** Attend sur place. Tombé de sa tour, il y remonte. */
+    private fun waitThere() {
+        rest()
+        val top = rules.towerTop
+        if (scene == Scene.PERCHED && target != null && posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
 
     private fun rest() {
         stand()
@@ -167,7 +181,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
-        if (scene == Scene.ARCHER && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
+        if (scene in SHOOTING && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
         val hasBow = heldItem?.item is ItemBow
         val me = Point(posX, posY, posZ)
         fighter.tick(me, Point(target.posX, target.posY, target.posZ), keepsAway = hasBow, isSlowed = isUsingItem)
@@ -186,7 +200,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             val gap = RUSH_DISTANCE / fighter.distance
             setPosition(target.posX + (posX - target.posX) * gap, target.posY, target.posZ + (posZ - target.posZ) * gap)
         }
-        if (scene == Scene.ARCHER) {
+        if (scene in SHOOTING) {
             moveForward = 0f
             if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
@@ -219,6 +233,12 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     companion object {
         const val NAME = "Rival"
 
+        /** Les situations où il ne fait qu'attendre. */
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL)
+
+        /** Celles où il ne fait que tirer. */
+        private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
+
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f
 
@@ -233,5 +253,8 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val ARROW_SPEED = 2.85
         private const val ARROW_DROP = 0.025
         private const val MEAL_TICKS = 32
+
+        private const val HURT_HEALTH = 8f
+        private const val FLASK_HEALTH = 7f
     }
 }

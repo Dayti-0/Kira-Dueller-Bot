@@ -32,6 +32,14 @@ class Config(private val file: File) : Settings {
     override var winSneak by saved(GENERAL, "win_sneak", defaults.winSneak)
     override var tauntSneak by saved(GENERAL, "taunt_sneak", defaults.tauntSneak)
     override var rodDefence by saved(GENERAL, "rod_defence", defaults.rodDefence)
+    override var recoilJump by saved(GENERAL, "recoil_jump", defaults.recoilJump)
+    override var idleGuard by saved(GENERAL, "idle_guard", defaults.idleGuard)
+    override var boxingStepBack by saved(GENERAL, "boxing_step_back", defaults.boxingStepBack)
+    override var bowSpin by saved(GENERAL, "bow_spin", defaults.bowSpin)
+    override var jumpSpin by saved(GENERAL, "jump_spin", defaults.jumpSpin)
+    override var hotbarScroll by saved(GENERAL, "hotbar_scroll", defaults.hotbarScroll)
+    override var greeting by saved(GENERAL, "greeting", defaults.greeting)
+    override var winSpin by saved(GENERAL, "win_spin", defaults.winSpin)
     override var antiDetection by saved(MISC, "anti_detection", defaults.antiDetection)
     override var boxingFish by saved(MISC, "boxing_fish", defaults.boxingFish)
 
@@ -49,17 +57,14 @@ class Config(private val file: File) : Settings {
     override var maxDistanceLook by saved(COMBAT, "max_look_distance", defaults.maxDistanceLook)
     override var maxDistanceAttack by saved(COMBAT, "max_attack_distance", defaults.maxDistanceAttack)
 
+    override var wTapChance by saved(COMBAT, "w_tap_chance", defaults.wTapChance)
+
     // --- Hit & Block
     override var hitBlock by saved(COMBAT, "hit_&_block", defaults.hitBlock)
     override var hitBlockMode by saved(COMBAT, "hit_&_block_mode", defaults.hitBlockMode)
     override var hitBlockChance by saved(COMBAT, "hit_&_block_chance", defaults.hitBlockChance)
     override var hitBlockMinHits by saved(COMBAT, "hit_&_block_min_hits", defaults.hitBlockMinHits)
     override var hitBlockMaxHits by saved(COMBAT, "hit_&_block_max_hits", defaults.hitBlockMaxHits)
-    override var hitBlockTradeDistance by saved(COMBAT, "h&b_trade_distance", defaults.hitBlockTradeDistance)
-    override var hitBlockDurationTicks by saved(COMBAT, "h&b_block_duration_(ticks)", defaults.hitBlockDurationTicks)
-    override var hitBlockComboTicks by saved(COMBAT, "h&b_combo_ticks", defaults.hitBlockComboTicks)
-    override var recentHitSelfTicks by saved(COMBAT, "h&b_recent_self_hit_(ticks)", defaults.recentHitSelfTicks)
-    override var recentHitTargetTicks by saved(COMBAT, "h&b_recent_target_hit_(ticks)", defaults.recentHitTargetTicks)
 
     // --- Enchaînement des parties
     override var requeueMode by saved(REQUEUE, "requeue_mode", defaults.requeueMode)

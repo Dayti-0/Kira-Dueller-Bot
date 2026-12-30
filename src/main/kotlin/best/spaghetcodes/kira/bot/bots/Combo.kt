@@ -48,7 +48,7 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         }
     }
 
-    /** Un seul tick : plus long, le W-tap laisserait l'adversaire retomber hors de portée. */
+    /** Un seul tick : plus long, le Z-tap laisserait l'adversaire retomber hors de portée. */
     override fun onHitLanded() = Movement.wTap()
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
@@ -67,6 +67,9 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         jump(player, distance)
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
     }
+
+    override val areHandsFree: Boolean
+        get() = !action.isRunning
 
     // --- Objets
 

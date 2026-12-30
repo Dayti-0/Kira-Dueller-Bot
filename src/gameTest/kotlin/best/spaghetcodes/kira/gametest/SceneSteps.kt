@@ -3,17 +3,24 @@ package best.spaghetcodes.kira.gametest
 import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.BotMode
+import best.spaghetcodes.kira.bot.control.Whim
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.ArrowFlight
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.Learning
+import best.spaghetcodes.kira.core.HitBlockMode
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
+import net.minecraft.client.gui.GuiChat
+import net.minecraft.client.gui.inventory.GuiInventory
 import net.minecraft.potion.Potion
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
+
+/** Le déroulé de la dernière scène jouée. */
+private var lastTrace: Trace? = null
 
 /** Joue [scene] dans le prochain duel, jusqu'à ce que [isOver] soit vrai ou que [seconds] secondes soient passées. */
 private suspend fun Steps.scene(mode: BotMode, scene: Scene, seconds: Int, isOver: (Duel) -> Boolean): Duel? {
@@ -31,6 +38,7 @@ private suspend fun Steps.scene(mode: BotMode, scene: Scene, seconds: Int, isOve
         yield(Unit)
     }
     trace.save()
+    lastTrace = trace
     duel.stop()
     expect("$scene : le combat se termine", 15) { duel.state == Duel.State.FINISHED }
     noErrors("pendant $scene")
@@ -68,21 +76,30 @@ suspend fun Steps.arrowsToDodge() {
 
 /** À l'arc, il se déplace sans cesse, même quand l'adversaire est loin. */
 suspend fun Steps.bowFromAfar() {
-    val duel = scene(BotMode.BOW, Scene.ARCHER, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
+    Whim.isConstant = true
+    val duel = scene(BotMode.BOW, Scene.ARCHER, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 }
+    Whim.isConstant = false
+    if (duel == null) return
     val far = duel.arrowsFaced.filter { it.isOver && it.distance >= 18 }
     Report.note("Bow : flèches reçues, tirées de plus de 18 blocs : ${far.count { it.isHit }} sur ${far.size}")
     Report.check("Bow : il touche de loin", duel.arrowHits >= 5, "${duel.arrowHits} sur ${duel.arrows} en ${duel.seconds} s")
     Report.check("Bow : il garde sa perle", duel.pearls == 0, duel.pearls)
     val given = "${duel.droppedArrows} flèches lâchées en renonçant à un tir, ${duel.bowlessTicks} ticks sans arc"
     Report.check("Bow : il garde son arc en main pour esquiver", duel.bowlessTicks == 0, given)
+    Report.check("Bow : de loin, il fait un tour complet en bandant son arc", duel.bowSpins >= 1, "${duel.bowSpins} fois pour ${duel.arrows} flèches")
     keepsMoving(duel)
 }
 
 /** Collé par un adversaire, il reprend ses distances avec sa perle. */
 suspend fun Steps.bowUpClose() {
-    val duel = scene(BotMode.BOW, Scene.RUSHER, seconds = 25) { it.pearls > 0 && it.distance >= 18 } ?: return
-    val detail = "${duel.pearls} perle, adversaire à %.1f blocs après ${duel.seconds} s".format(duel.distance)
-    Report.check("Bow : collé, il s'échappe avec sa perle", duel.pearls == 1 && duel.distance >= 18, detail)
+    // L'adversaire revient aussitôt : c'est l'écart atteint qui compte, pas celui d'un instant plus tard
+    var farthest = 0.0
+    val duel = scene(BotMode.BOW, Scene.RUSHER, seconds = 25) {
+        if (it.pearls > 0) farthest = maxOf(farthest, it.distance.toDouble())
+        farthest >= 18
+    } ?: return
+    val detail = "${duel.pearls} perle, adversaire à %.1f blocs après ${duel.seconds} s".format(farthest)
+    Report.check("Bow : collé, il s'échappe avec sa perle", duel.pearls == 1 && farthest >= 18, detail)
 }
 
 /** Un mur cache l'adversaire : il va là d'où il peut tirer, sans gâcher ses flèches. */
@@ -111,11 +128,86 @@ suspend fun Steps.fire() {
 
 /** Un adversaire qui fuit pour manger est nargué, mais pas à chaque fois. */
 suspend fun Steps.taunts() {
-    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) { it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 } ?: return
+    // Son salut du début serait compté parmi les accroupissements
+    Kira.settings.greeting = false
+    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) { it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 }
+    Kira.settings.greeting = true
+    if (duel == null) return
     val taunts = duel.taunts
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
+    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
+    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
+}
+
+/** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */
+suspend fun Steps.exchanges() {
+    val settings = Kira.settings
+    settings.boxingStepBack = false
+    settings.recoilJump = false
+    val standing = Exchanges()
+    val tapping = scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { standing.isOver(it) }
+    settings.wTapChance = 0
+    val flat = scene(BotMode.BOXING, Scene.SPARRING, seconds = 20) { it.swordHits >= 15 }
+    settings.wTapChance = 100
+    settings.recoilJump = true
+    // Sans rendre les coups : sinon, il en reçoit parfois trop peu pour juger ses sauts
+    settings.kiraHit = false
+    val jumping = Exchanges()
+    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { jumping.isOver(it) }
+    settings.kiraHit = true
+    settings.boxingStepBack = true
+    val steppingBack = Exchanges()
+    scene(BotMode.BOXING, Scene.SPARRING, seconds = 35) { steppingBack.isOver(it) }
+    settings.boxingStepBack = false
+    if (tapping != null && flat != null) {
+        val detail = "${tapping.sprintHits} coups sur ${tapping.swordHits}, contre ${flat.sprintHits} sur ${flat.swordHits} sans Z-tap"
+        Report.check("Z-tap : presque tous ses coups partent en pleine course", tapping.swordHits >= 5 && tapping.sprintHits * 10 >= tapping.swordHits * 7, detail)
+        Report.check("À 0 %, il ne fait plus de Z-tap", flat.sprintHits * tapping.swordHits < tapping.sprintHits * flat.swordHits, detail)
+    }
+
+    for ((label, seen) in listOf("sans rien" to standing, "avec le saut, sans frapper" to jumping, "avec le saut et le recul" to steppingBack)) {
+        Report.note("Boxing $label : ${seen.given} coups donnés, ${seen.taken} reçus, recul de %.2f bloc par coup reçu en courant".format(seen.push))
+    }
+    Report.check("Sans l'option, il ne saute pas en recevant un coup", standing.jumps == 0, "${standing.jumps} sur ${standing.blows}")
+    val jumped = "${jumping.jumps} sur ${jumping.blows}"
+    Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
+    Report.check("Sans l'option, il ne recule pas après son coup", standing.stepsBack == 0, "${standing.stepsBack} sur ${standing.given}")
+    val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
+    Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
+}
+
+/** L'attitude « Parer sans frapper » lève l'épée même quand il n'a pas donné de coup. */
+suspend fun Steps.idleGuard() {
+    Kira.settings.idleGuard = true
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) { it.idleBlocks >= 3 }?.let {
+        val detail = "${it.idleBlocks} fois sur ${it.blocks} en ${it.seconds} s, ${it.parriedHits} coups parés sur ${it.swordHitsTaken}"
+        Report.check("« Parer sans frapper » : il lève l'épée sans avoir donné de coup", it.idleBlocks > 0, detail)
+    }
+    Kira.settings.idleGuard = false
+}
+
+/** Le chat s'ouvre alors que l'épée est levée : le jeu ne voit plus le bouton se relâcher, mais il doit continuer à frapper. */
+suspend fun Steps.guardBehindScreen() {
+    val settings = Kira.settings
+    settings.hitBlock = true
+    settings.hitBlockMode = HitBlockMode.PREDICTION.ordinal
+    var openedAt = 0
+    var hits = 0
+    val duel = scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 60) {
+        if (openedAt == 0 && it.swordHits > 0 && mc.thePlayer.isBlocking) {
+            mc.displayGuiScreen(GuiChat())
+            openedAt = it.fightTicks
+            hits = it.swordHits
+        }
+        openedAt > 0 && it.fightTicks > openedAt + SCREEN_TICKS
+    }
+    mc.displayGuiScreen(null)
+    settings.hitBlock = false
+    if (duel == null) return
+    val detail = "${duel.swordHits - hits} coups, épée levée %.1f s au plus".format(duel.longestGuard / 20f)
+    Report.check("Derrière le chat ouvert, il baisse son épée et continue à frapper", openedAt > 0 && duel.swordHits >= hits + 3 && duel.longestGuard <= 20, detail)
 }
 
 /** Un adversaire qui refuse le contact est rattrapé et coincé, au lieu d'être suivi sans fin. */
@@ -155,6 +247,115 @@ suspend fun Steps.recovery() {
     val walls = "%.1f s tout près d'un mur, dont %.1f s dans un coin".format(walled / 20f, cornered / 20f)
     Report.check("Il ne recule pas dans un coin", cornered <= 40, walls)
     Report.check("Il retourne ensuite se battre", seconds > 0 && duel.swordHits >= given + 3, "${duel.swordHits - given} coups d'épée")
+}
+
+/** Il perd sa vie sans arrêt : il doit la reprendre en se jetant ses potions, puis aller en chercher d'autres dans l'inventaire. */
+suspend fun Steps.splashHealing() {
+    var opened = 0
+    var wasOpen = false
+    val duel = scene(BotMode.NODEBUFF, Scene.DRAINED, seconds = 75) {
+        val isOpen = mc.currentScreen is GuiInventory
+        if (isOpen && !wasOpen) opened++
+        wasOpen = isOpen
+        it.potions >= 14 && !isOpen
+    } ?: return
+    val average = duel.healed / duel.potions.coerceAtLeast(1)
+    val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 8".format(average)
+    Report.note("NoDebuff : ${duel.pearls} perles lancées")
+    Report.check("NoDebuff : il jette ses potions de soin", duel.potions >= 8, detail)
+    Report.check("NoDebuff : elles éclatent sur lui", average >= 4, detail)
+    Report.check("NoDebuff : il remplit sa barre depuis l'inventaire", opened > 0 && duel.potions > 4, "$opened fois")
+    Report.check("NoDebuff : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
+}
+
+/** Montre le déroulé de la scène si un des contrôles a échoué. */
+private fun explain(vararg checks: Boolean) {
+    if (checks.any { !it }) lastTrace?.print(TRACE_PERIOD)
+}
+
+private const val TRACE_PERIOD = 5
+
+/** Temps passé derrière le chat ouvert. */
+private const val SCREEN_TICKS = 160
+
+/** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger, à l'abri de sa lave, puis reprendre celle-ci. */
+suspend fun Steps.uhcMeals() {
+    var full = 0
+    var left = 0
+    val duel = scene(BotMode.UHC, Scene.DRAINED, seconds = 75) {
+        left = it.fullBuckets
+        full = maxOf(full, left)
+        it.heads == 3 && it.consumed >= 4 && it.lavaPoured > 0 && left == full
+    } ?: return
+    val detail = "${duel.heads} têtes et ${duel.consumed} pommes en ${duel.seconds} s"
+    explain(
+        Report.check("UHC : il mange ses têtes et ses pommes", duel.heads == 3 && duel.consumed >= 4, detail),
+        Report.check("UHC : il verse de la lave pour manger", duel.lavaPoured > 0, "${duel.lavaPoured} fois"),
+        // Frappé sans arrêt, il est parfois repoussé trop loin pour la reprendre : il a une deuxième lave pour cela
+        Report.check("UHC : il ne perd pas plus d'une lave", left >= full - 1, "$left seaux pleins sur $full, ${duel.bucketUses}"),
+        Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
+    )
+}
+
+/** En feu, il s'éteint avec son eau au lieu de brûler huit secondes, et reprend le seau. */
+suspend fun Steps.uhcFire() {
+    var full = 0
+    var left = 0
+    val duel = scene(BotMode.UHC, Scene.ABLAZE, seconds = 60) {
+        left = it.fullBuckets
+        full = maxOf(full, left)
+        it.timesSetAlight >= 4 && !mc.thePlayer.isBurning && left == full
+    } ?: return
+    val average = duel.alightTicks / 20f / duel.timesSetAlight.coerceAtLeast(1)
+    val detail = "%.1f s en flammes à chaque fois, ${duel.waterPoured} seaux pour ${duel.timesSetAlight} feux".format(average)
+    explain(
+        Report.check("UHC : il éteint le feu qu'il a sur lui", duel.waterPoured >= 3 && average <= 2, detail),
+        Report.check("UHC : il reprend son eau", left == full, "$left seaux pleins sur $full")
+    )
+}
+
+/** Un mur de planches ou une tour ne protègent pas l'adversaire. */
+suspend fun Steps.uhcBlocks() {
+    // De loin, il tire d'abord ses flèches sur un adversaire qui ne bouge pas
+    scene(BotMode.UHC, Scene.PLANKS, seconds = 70) { it.isAcross && it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : il casse le mur qui le sépare de l'adversaire", it.isAcross, "en ${it.seconds} s"),
+            Report.check("UHC : il reprend ensuite l'épée", it.swordHits >= 3, "${it.swordHits} coups")
+        )
+    }
+    scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
+        explain(Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s"))
+    }
+}
+
+/** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
+suspend fun Steps.uhcLava() {
+    for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {
+        scene(BotMode.UHC, scene, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+            explain(
+                Report.check("UHC : il franchit $name", it.isAcross && it.swordHits >= 3, "en ${it.seconds} s, ${it.swordHits} coups"),
+                Report.check("UHC : il ne touche pas cette lave", it.lavaTicks == 0, "${it.lavaTicks} ticks")
+            )
+        }
+    }
+    scene(BotMode.UHC, Scene.LAVA_POOLS, seconds = 45) { false }?.let {
+        Report.note("UHC : entre quatre flaques, ${it.nearLavaTicks} ticks à moins d'un bloc de la lave sur ${it.fightTicks}")
+        explain(
+            Report.check("UHC : il se bat sans aller dans la lave", it.lavaTicks <= 20 && it.swordHits >= 5, "${it.lavaTicks} ticks dedans, ${it.swordHits} coups"),
+            Report.check("UHC : il se tient à l'écart de la lave", it.nearLavaTicks * 5 <= it.fightTicks, "${it.nearLavaTicks} ticks sur ${it.fightTicks}")
+        )
+    }
+}
+
+/** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
+suspend fun Steps.uhcSiege() {
+    val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
+    val arrows = duel.arrowsFaced.filter { it.isOver }
+    val hits = arrows.count { it.isHit }
+    explain(
+        Report.check("UHC : il s'abrite derrière ses planches", duel.planksUsed >= 2, "${duel.planksUsed} planches"),
+        Report.check("UHC : ses planches arrêtent les flèches", arrows.size >= 10 && hits * 4 <= arrows.size, "touché $hits fois sur ${arrows.size}")
+    )
 }
 
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */
