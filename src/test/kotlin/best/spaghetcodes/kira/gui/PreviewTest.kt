@@ -15,6 +15,7 @@ import best.spaghetcodes.kira.gui.ui.Ui
 import best.spaghetcodes.kira.stats.GameRecord
 import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.stats.WinLoss
+import best.spaghetcodes.kira.utils.tr
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.awt.image.BufferedImage
@@ -99,6 +100,12 @@ class PreviewTest {
         }
         drawPanel()
         save("hud", panel.list)
+
+        val stopped = Canvas(atlas)
+        stopped.begin(WIDTH, HEIGHT, scale)
+        val content = HudContent.of(false, BotMode.CLASSIC, WinLoss(12, 23), 3_912_000, 0, hasDetails = true, stopReason = tr("kira.stop.losses"))
+        HudPanel.draw(stopped, HudPanel.place(WIDTH / scale, HEIGHT / scale, settings, hasReason = true), content)
+        save("hud-stopped", stopped.list)
 
         val ui = Ui(Canvas(atlas), MenuRobot.MemoryClipboard).apply { isAnimated = false }
         ui.begin(WIDTH, HEIGHT, SCALE, now = 1L)

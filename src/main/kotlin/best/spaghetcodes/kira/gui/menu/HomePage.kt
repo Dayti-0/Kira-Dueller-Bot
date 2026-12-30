@@ -86,6 +86,7 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
     private fun phaseText(status: BotStatus): String = when {
         status.phase == Phase.PLAYING && status.opponent != null -> tr("kira.phase.playingAgainst", status.opponent)
         status.phase == Phase.PLAYING -> tr("kira.phase.playing")
+        status.stopReason != null -> status.stopReason
         status.phase == Phase.WAITING -> tr("kira.phase.waiting")
         status.isRunning -> tr("kira.phase.searching")
         else -> tr("kira.phase.lobby")

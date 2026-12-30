@@ -68,6 +68,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Changé
 
+- Kira n'affiche plus ses propres messages dans le chat : ils coupaient en deux le récapitulatif du serveur. Seules les commandes `/kira` y répondent encore. Quand le bot s'arrête tout seul, l'affichage en jeu et la page d'accueil disent pourquoi.
 - « Relance de la recherche » et les deux minutes sans adversaire durent le temps annoncé. Avant, ce temps passait deux fois trop vite : 30 secondes en duraient 15.
 - Les limites d'arrêt automatique se comptent depuis la mise en marche du bot.
 - Le bot abandonne après dix essais de reconnexion, au lieu d'insister sans fin.
@@ -78,6 +79,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 - Les réglages qui n'avaient aucun effet : clé d'API, esquive de joueurs, webhook Discord, défaites volontaires et « Auto Requeue Delay », remplacé par les deux pauses réglables.
 - Les réglages d'apprentissage qui ne changeaient rien, ou que le bot calcule maintenant lui-même.
+- « Désactiver les messages du chat », devenu inutile.
 
 ## Versions précédentes
 

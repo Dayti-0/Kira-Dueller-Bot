@@ -42,8 +42,8 @@ class SettingsCatalogTest {
 
     @Test
     fun `every stored setting is in the menu, once, and can be reset`() {
-        // Les modes se choisissent sur la page d'accueil
-        for (property in stored - setOf("currentBot", "enableModeRotation", "rotationModes")) {
+        // Les modes se choisissent sur la page d'accueil. Le dernier est un ancien réglage, encore lu dans kira.toml
+        for (property in stored - setOf("currentBot", "enableModeRotation", "rotationModes", "disableChatMessages")) {
             val settings = DefaultSettings()
             assertTrue(SettingsCatalog.all.all { it.isDefault(settings) })
 

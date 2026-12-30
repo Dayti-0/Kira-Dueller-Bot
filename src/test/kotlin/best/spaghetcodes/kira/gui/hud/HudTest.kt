@@ -79,17 +79,40 @@ class HudTest {
         for (language in TestTexts.LANGUAGES) {
             TestTexts.use(language)
             val canvas = ReadableCanvas(Atlas())
-            for (hasDetails in listOf(true, false)) {
+            val reasons = TestTexts.read(language).filterKeys { it.startsWith("kira.stop.") }.values
+            for (hasDetails in listOf(true, false)) for (reason in reasons + null) {
                 canvas.begin(width, height, HudPanel.scale(width, height, settings))
                 settings.hudDetails = hasDetails
                 val record = WinLoss(1234, 987)
-                val content = HudContent.of(true, BotMode.CLASSIC_V2, record, 36_000_000, 19, hasDetails)
-                val box = HudPanel.place(canvas.width, canvas.height, settings)
+                val content = HudContent.of(reason == null, BotMode.CLASSIC_V2, record, 36_000_000, 19, hasDetails, reason)
+                val box = HudPanel.place(canvas.width, canvas.height, settings, hasReason = reason != null)
                 HudPanel.draw(canvas, box, content)
                 assertEquals(emptyList(), canvas.texts.filter { it.isCut }.map { it.text }, language)
                 assertTrue(canvas.texts.all { it.area.x >= box.x && it.area.right <= box.right && it.area.bottom <= box.bottom }, language)
             }
         }
+    }
+
+    @Test
+    fun `the panel says why the bot stopped, right under its state`() {
+        fun texts(reason: String?): List<String> {
+            val canvas = ReadableCanvas(Atlas())
+            canvas.begin(width, height, HudPanel.scale(width, height, settings))
+            val content = HudContent.of(false, BotMode.CLASSIC, WinLoss(12, 8), 3_600_000, 0, hasDetails = true, stopReason = reason)
+            HudPanel.draw(canvas, HudPanel.place(canvas.width, canvas.height, settings, hasReason = reason != null), content)
+            return canvas.texts.sortedBy { it.area.centerY }.map { it.text }
+        }
+        assertEquals(setOf("Classic", "À l'arrêt"), texts("15 défaites de suite").take(2).toSet())
+        assertEquals("15 défaites de suite", texts("15 défaites de suite")[2])
+        assertEquals(texts(null), texts("15 défaites de suite") - "15 défaites de suite")
+    }
+
+    @Test
+    fun `at the bottom of the screen, the panel grows upwards`() {
+        settings.hudY = 1f
+        val (plain, longer) = listOf(false, true).map { HudPanel.place(854f, 480f, settings, hasReason = it) }
+        assertTrue(longer.height > plain.height)
+        assertEquals(plain.bottom, longer.bottom, 0.01f)
     }
 
     // --- Éditeur

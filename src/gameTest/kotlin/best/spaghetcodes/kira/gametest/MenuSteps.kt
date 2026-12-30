@@ -76,10 +76,9 @@ suspend fun Steps.commands() {
     expect("/kira mode sumo choisit le mode", 5) { Kira.settings.mode == BotMode.SUMO }
     say("/kira rapport")
     expect("/kira rapport copie de quoi décrire un problème", 5) { "Kira ${BuildInfo.VERSION}" in GuiScreen.getClipboardString() }
+    say("/kira stats")
+    pause(1000)
+    val replies = newLinesFromKira()
+    Report.check("Kira répond aux commandes dans le chat", replies.size == 4, replies.joinToString(" / "))
     noErrors("pendant les commandes")
-}
-
-private suspend fun Steps.compare(name: String) {
-    Camera.compared = name
-    expect("Image « $name » prise", 10) { Camera.compared == null }
 }

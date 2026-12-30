@@ -40,6 +40,15 @@ class MenuTest {
     }
 
     @Test
+    fun `the home page says why the bot stopped by itself`() {
+        assertTrue(tr("kira.phase.lobby") in menu.screen)
+        host.stopReason = tr("kira.stop.losses")
+        menu.frame()
+        assertTrue(tr("kira.stop.losses") in menu.screen)
+        assertFalse(tr("kira.phase.lobby") in menu.screen)
+    }
+
+    @Test
     fun `a click on a tile adds its mode, another one removes it`() {
         menu.click("Sumo")
         assertEquals(listOf(BotMode.CLASSIC, BotMode.SUMO), settings.playedModes)

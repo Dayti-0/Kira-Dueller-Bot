@@ -28,13 +28,14 @@ class HudEditor(private val ui: Ui, private val settings: Settings, private val 
     private var guideX: Float? = null
     private var guideY: Float? = null
 
-    fun draw(pixelWidth: Int, pixelHeight: Int) {
+    /** [hasReason] : comme pour [HudPanel.place], qui doit trouver le panneau au même endroit. */
+    fun draw(pixelWidth: Int, pixelHeight: Int, hasReason: Boolean = false) {
         val canvas = ui.canvas
         // Le panneau a sa propre échelle : ses positions sont converties dans celle de l'éditeur
         val ratio = HudPanel.scale(pixelWidth, pixelHeight, settings) / canvas.scale
         val width = canvas.width / ratio
         val height = canvas.height / ratio
-        val panel = HudPanel.place(width, height, settings)
+        val panel = HudPanel.place(width, height, settings, hasReason)
         val box = Box(panel.x * ratio, panel.y * ratio, panel.width * ratio, panel.height * ratio)
 
         toolbar()
@@ -48,7 +49,7 @@ class HudEditor(private val ui: Ui, private val settings: Settings, private val 
         if (touch.isHeld) {
             val x = snap((ui.input.mouseX - grabX) / ratio, panel.width, width) { guideX = it * ratio }
             val y = snap((ui.input.mouseY - grabY) / ratio, panel.height, height) { guideY = it * ratio }
-            HudPanel.moveTo(x, y, width, height, settings)
+            HudPanel.moveTo(x, y, width, height, settings, hasReason)
         }
         if (ui.input.wheel != 0f && ui.isHovered(box)) {
             settings.hudScale = (round(settings.hudScale * 10 + ui.input.wheel) / 10).coerceIn(MIN_SCALE, MAX_SCALE)

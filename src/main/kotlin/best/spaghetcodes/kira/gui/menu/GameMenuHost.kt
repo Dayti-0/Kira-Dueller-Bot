@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.Screens
 import best.spaghetcodes.kira.utils.Background
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.tr
 import net.minecraft.client.gui.GuiScreen
 import net.minecraft.client.settings.GameSettings
 import net.minecraft.util.Util
@@ -24,7 +25,7 @@ object GameMenuHost : MenuHost {
     override val settings get() = Kira.settings
 
     override val status
-        get() = BotStatus(Bot.isRunning, Bot.phase, Bot.mode, Bot.match?.opponentName, Bot.runningMs)
+        get() = BotStatus(Bot.isRunning, Bot.phase, Bot.mode, Bot.match?.opponentName, Bot.runningMs, Bot.stopReason?.let { tr(it) })
 
     override val toggleKey: String
         get() = GameSettings.getKeyDisplayString(KeyBindings.toggleBot.keyCode)

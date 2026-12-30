@@ -1,6 +1,5 @@
 package best.spaghetcodes.kira.utils
 
-import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.core.mc
 import net.minecraft.util.ChatComponentText
 import net.minecraft.util.EnumChatFormatting
@@ -15,19 +14,16 @@ object Chat {
     }
 
     /**
-     * Affiche un texte du fichier de langue, visible seulement par le joueur.
+     * Répond à ce que le joueur vient de demander, avec un texte du fichier de langue. Lui seul le voit.
      *
-     * L'option « Désactiver les messages du chat » le masque, sauf si [always] est vrai : c'est le
-     * cas des réponses à une commande ou à une touche.
+     * Le bot n'écrit jamais ici de lui-même : sa ligne couperait en deux le texte du serveur, comme le récapitulatif
+     * d'un duel. Ce qu'il fait se lit dans l'affichage en jeu.
      */
-    fun info(key: String, vararg args: Any, always: Boolean = false) =
-        show(EnumChatFormatting.GRAY, tr(key, *args), always)
+    fun reply(key: String, vararg args: Any) = show(EnumChatFormatting.GRAY, tr(key, *args))
 
-    fun warn(key: String, vararg args: Any, always: Boolean = false) =
-        show(EnumChatFormatting.YELLOW, tr(key, *args), always)
+    fun warn(key: String, vararg args: Any) = show(EnumChatFormatting.YELLOW, tr(key, *args))
 
-    private fun show(color: EnumChatFormatting, text: String, always: Boolean) {
-        if (!always && Kira.settings.disableChatMessages) return
+    private fun show(color: EnumChatFormatting, text: String) {
         mc.thePlayer?.addChatMessage(ChatComponentText("$PREFIX$color$text"))
     }
 }

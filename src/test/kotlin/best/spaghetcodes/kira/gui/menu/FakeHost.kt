@@ -26,6 +26,7 @@ class FakeHost(private val folder: File) : MenuHost {
 
     override val settings = CountedSettings()
     var isRunning = false
+    var stopReason: String? = null
     var runningMs = 3_912_000L
     var isClosed = false
     val calls = ArrayList<String>()
@@ -34,7 +35,7 @@ class FakeHost(private val folder: File) : MenuHost {
         get() = if (isRunning) {
             BotStatus(true, Phase.PLAYING, settings.mode, OPPONENT, runningMs)
         } else {
-            BotStatus(false, Phase.LOBBY, settings.mode, null, runningMs)
+            BotStatus(false, Phase.LOBBY, settings.mode, null, runningMs, stopReason)
         }
 
     override val toggleKey = "SEMICOLON"

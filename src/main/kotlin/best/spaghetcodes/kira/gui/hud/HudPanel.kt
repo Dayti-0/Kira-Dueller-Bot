@@ -7,6 +7,7 @@ import best.spaghetcodes.kira.gui.render.Align
 import best.spaghetcodes.kira.gui.render.Box
 import best.spaghetcodes.kira.gui.render.Canvas
 import best.spaghetcodes.kira.gui.render.FontFace
+import best.spaghetcodes.kira.gui.render.Icon
 import best.spaghetcodes.kira.gui.render.ScreenScale
 import best.spaghetcodes.kira.gui.render.TextStyle
 import best.spaghetcodes.kira.gui.ui.Theme
@@ -18,7 +19,11 @@ import best.spaghetcodes.kira.utils.tr
 data class HudCell(val value: String, val label: String)
 
 /** Tout ce qu'affiche le panneau : deux contenus égaux donnent la même image. */
-data class HudContent(val isRunning: Boolean, val mode: BotMode, val time: String, val cells: List<HudCell>) {
+data class HudContent(
+    val isRunning: Boolean, val mode: BotMode, val time: String, val cells: List<HudCell>,
+    /** Pourquoi le bot s'est arrêté, quand ce n'est pas le joueur qui l'a fait. */
+    val stopReason: String?
+) {
 
     companion object {
         private const val HOUR_MS = 3_600_000f
@@ -27,7 +32,8 @@ data class HudContent(val isRunning: Boolean, val mode: BotMode, val time: Strin
         private const val MIN_TIME_FOR_PACE_MS = 5 * 60_000L
 
         fun of(
-            isRunning: Boolean, mode: BotMode, record: WinLoss, runningMs: Long, clicksPerSecond: Int, hasDetails: Boolean
+            isRunning: Boolean, mode: BotMode, record: WinLoss, runningMs: Long, clicksPerSecond: Int, hasDetails: Boolean,
+            stopReason: String? = null
         ): HudContent {
             val cells = arrayListOf(
                 HudCell(record.wins.toString(), tr("kira.stats.wins")),
@@ -40,7 +46,7 @@ data class HudContent(val isRunning: Boolean, val mode: BotMode, val time: Strin
                 cells += HudCell(pace, tr("kira.hud.winsPerHour"))
                 cells += HudCell(clicksPerSecond.toString(), tr("kira.hud.clicks"))
             }
-            return HudContent(isRunning, mode, Format.duration(runningMs), cells)
+            return HudContent(isRunning, mode, Format.duration(runningMs), cells, stopReason)
         }
     }
 }
@@ -50,6 +56,7 @@ object HudPanel {
 
     private const val WIDTH = 186f
     private const val HEADER_HEIGHT = 27f
+    private const val REASON_HEIGHT = 18f
     private const val ROW_HEIGHT = 35f
     private const val BOTTOM = 4f
     private const val CELLS_PER_ROW = 3
@@ -67,14 +74,17 @@ object HudPanel {
     fun scale(pixelWidth: Int, pixelHeight: Int, settings: Settings): Float =
         ScreenScale.of(pixelWidth, pixelHeight) * NORMAL_SCALE * settings.hudScale
 
-    private fun height(hasDetails: Boolean) = HEADER_HEIGHT + (if (hasDetails) 2 else 1) * ROW_HEIGHT + BOTTOM
+    private fun height(hasDetails: Boolean, hasReason: Boolean) =
+        HEADER_HEIGHT + (if (hasReason) REASON_HEIGHT else 0f) + (if (hasDetails) 2 else 1) * ROW_HEIGHT + BOTTOM
 
     /**
      * Place du panneau sur un écran de cette taille, dans ses propres unités. `hudX` et `hudY` partagent
      * l'espace libre : 0 à gauche ou en haut, 1 à droite ou en bas. Il ne sort donc jamais de l'écran.
+     *
+     * @param hasReason le panneau a une ligne de plus, qui dit pourquoi le bot s'est arrêté
      */
-    fun place(width: Float, height: Float, settings: Settings): Box {
-        val panelHeight = height(settings.hudDetails)
+    fun place(width: Float, height: Float, settings: Settings, hasReason: Boolean = false): Box {
+        val panelHeight = height(settings.hudDetails, hasReason)
         return Box(
             SCREEN_MARGIN + settings.hudX.coerceIn(0f, 1f) * freeSpace(width, WIDTH),
             SCREEN_MARGIN + settings.hudY.coerceIn(0f, 1f) * freeSpace(height, panelHeight),
@@ -83,9 +93,9 @@ object HudPanel {
     }
 
     /** Déplace le panneau pour que son coin en haut à gauche soit à ce point, ou au plus près. */
-    fun moveTo(x: Float, y: Float, width: Float, height: Float, settings: Settings) {
+    fun moveTo(x: Float, y: Float, width: Float, height: Float, settings: Settings, hasReason: Boolean = false) {
         settings.hudX = share(x, freeSpace(width, WIDTH))
-        settings.hudY = share(y, freeSpace(height, height(settings.hudDetails)))
+        settings.hudY = share(y, freeSpace(height, height(settings.hudDetails, hasReason)))
     }
 
     private fun freeSpace(screen: Float, panel: Float) = maxOf(0f, screen - panel - 2 * SCREEN_MARGIN)
@@ -102,10 +112,18 @@ object HudPanel {
         val time = if (content.isRunning) content.time else tr("kira.status.stopped")
         canvas.text(time, box.right - 11f, headerY, Theme.SMALL, Theme.TEXT_SOFT, Align.RIGHT)
 
+        var cellsY = box.y + HEADER_HEIGHT
+        if (content.stopReason != null) {
+            val reasonY = cellsY + REASON_HEIGHT / 2 - 2f
+            canvas.icon(Icon.INFO, box.x + 17f, reasonY, 12f, Theme.WARNING)
+            canvas.text(content.stopReason, box.x + 29f, reasonY, LABEL, Theme.WARNING, maxWidth = box.width - 40f)
+            cellsY += REASON_HEIGHT
+        }
+
         val cellWidth = (box.width - 12f) / CELLS_PER_ROW
         content.cells.forEachIndexed { i, cell ->
             val centerX = box.x + 6f + (i % CELLS_PER_ROW + 0.5f) * cellWidth
-            val y = box.y + HEADER_HEIGHT + i / CELLS_PER_ROW * ROW_HEIGHT
+            val y = cellsY + i / CELLS_PER_ROW * ROW_HEIGHT
             canvas.text(cell.value, centerX, y + 11f, VALUE, Theme.TEXT, Align.CENTER, cellWidth)
             canvas.text(cell.label, centerX, y + 25f, LABEL, Theme.TEXT_SOFT, Align.CENTER, cellWidth - 2f)
         }

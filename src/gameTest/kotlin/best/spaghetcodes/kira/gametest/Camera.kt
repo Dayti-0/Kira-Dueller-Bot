@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.gametest
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.Screens
 import best.spaghetcodes.kira.gui.hud.Hud
+import best.spaghetcodes.kira.gui.hud.HudContent
 import best.spaghetcodes.kira.gui.menu.MenuWindow
 import best.spaghetcodes.kira.gui.render.Canvas
 import best.spaghetcodes.kira.gui.ui.Ui
@@ -50,6 +51,10 @@ object Camera {
 
     val isEditingHud: Boolean
         get() = Screens.isEditingHud
+
+    /** Ce que le panneau affiché en jeu dit de l'arrêt du bot. */
+    val shownStopReason: String?
+        get() = (read(Hud, "content") as HudContent?)?.stopReason
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     fun beforeScreen(event: GuiScreenEvent.DrawScreenEvent.Pre) {

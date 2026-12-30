@@ -63,7 +63,7 @@ private suspend fun Steps.outage(server: RemoteServer) {
 
 private suspend fun Steps.ban(server: RemoteServer) {
     server.kick("You are temporarily banned for 29d 23h 59m 59s from this server!")
-    expect("Banni, il s'arrête", 10) { !Bot.isRunning && wasTold("kira.msg.banned") }
+    expect("Banni, il s'arrête", 10) { hasStopped("kira.stop.banned") }
 }
 
 /** Hypixel prévient avant de redémarrer un de ses serveurs, et donne l'adresse où revenir. */
@@ -99,7 +99,7 @@ private suspend fun Steps.restartDuringDuel(server: RemoteServer, hypixel: Remot
     server.endDuel(isWon = true)
     expect("Le duel fini, il change de serveur", 10) { isInside && hypixel.logins == 2 }
     playDuel(hypixel, isWon = true)
-    expect("Ce duel a compté : le bot s'arrête après deux parties", 5) { !Bot.isRunning && wasTold("kira.msg.autoStop.games") }
+    expect("Ce duel a compté : le bot s'arrête après deux parties", 5) { hasStopped("kira.stop.games") }
     expect("Et il quitte le serveur", 30) { mc.theWorld == null }
     Kira.settings.disconnectAfterGames = 0
 }
@@ -129,7 +129,9 @@ private suspend fun Steps.losingStreak(server: RemoteServer) {
     repeat(AutoStop.MAX_LOSSES_IN_A_ROW - 1) { playDuel(server, isWon = false) }
     Report.check("Une défaite de moins que la limite ne l'arrête pas", Bot.isRunning)
     playDuel(server, isWon = false)
-    expect("La dernière défaite l'arrête", 5) { !Bot.isRunning && wasTold("kira.msg.autoStop.losses") }
+    expect("La dernière défaite l'arrête", 5) { hasStopped("kira.stop.losses") }
+    expect("L'affichage dit pourquoi", 2) { Camera.shownStopReason == tr("kira.stop.losses") }
+    compare("arret-automatique")
     expect("Et il quitte le serveur", 30) { mc.theWorld == null }
     Kira.settings.antiBug = false
 }
@@ -138,7 +140,7 @@ private suspend fun Steps.timeLimit(server: RemoteServer) {
     Kira.settings.disconnectAfterMinutes = 1
     join(server)
     val since = System.currentTimeMillis()
-    expect("Le temps choisi est écoulé : le bot s'arrête", 75) { !Bot.isRunning && wasTold("kira.msg.autoStop.minutes") }
+    expect("Le temps choisi est écoulé : le bot s'arrête", 75) { hasStopped("kira.stop.minutes") }
     val seconds = (System.currentTimeMillis() - since) / 1000f
     Report.check("Il a tenu une minute", seconds in 58f..62f, "%.1f s".format(seconds))
     expect("Et il quitte le serveur", 30) { mc.theWorld == null }
@@ -171,7 +173,7 @@ private suspend fun Steps.departure(server: RemoteServer) {
     expect("Échap ouvre le menu du jeu", 5) { mc.currentScreen is GuiIngameMenu }
     val screen = ScaledResolution(mc)
     RealInput.click(screen.scaledWidth / 2 * screen.scaleFactor, (screen.scaledHeight / 4 + DISCONNECT_BUTTON) * screen.scaleFactor)
-    expect("Le joueur s'en va : le bot s'arrête", 10) { mc.theWorld == null && !Bot.isRunning && wasTold("kira.msg.leftServer") }
+    expect("Le joueur s'en va : le bot s'arrête", 10) { mc.theWorld == null && hasStopped("kira.stop.leftServer") }
     pause(10_000)
     Report.check("Et il ne revient pas", server.logins == logins && mc.theWorld == null)
 }
@@ -194,4 +196,4 @@ private const val DISCONNECT_BUTTON = 114
 private val isInside: Boolean
     get() = mc.theWorld != null && mc.thePlayer != null && mc.currentScreen == null
 
-private fun wasTold(key: String) = KiraLog.recent().any { tr(key) in it.message }
+private fun hasStopped(reason: String) = !Bot.isRunning && Bot.stopReason == reason

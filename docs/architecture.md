@@ -164,6 +164,8 @@ Le menu ne dépend ni de Minecraft ni d'OpenGL jusqu'au tout dernier moment, ce 
 
 Les couleurs et les tailles sont toutes dans `Theme`. Le rouge est réservé à ce qui est actif ou à l'action principale.
 
+Kira n'affiche rien dans le chat de lui-même : sa ligne couperait en deux le texte du serveur. `Chat.reply` et `Chat.warn` ne servent qu'à répondre au joueur, par exemple à une commande `/kira`. L'état du bot se lit dans l'affichage en jeu (`HudPanel`), et le détail de ce qu'il fait dans la page « Diagnostic » (`KiraLog`).
+
 Les polices sont préparées par `tools/fonts/build_fonts.py`, qui les réduit aux caractères utiles. Pour ajouter une icône : une ligne dans ce script, une dans `Icon.kt`, puis relancer le script.
 
 ## La caméra cinématique

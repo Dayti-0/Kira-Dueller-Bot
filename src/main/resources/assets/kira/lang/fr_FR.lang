@@ -262,7 +262,7 @@ kira.setting.cinematicCamera.info=Filme le bot pendant qu'il joue, sans viseur. 
 kira.setting.cameraDistance=Distance de la caméra
 kira.setting.cameraDistance.info=Elle recule d'elle-même quand l'adversaire s'éloigne.
 
-kira.section.menu=Menu et chat
+kira.section.menu=Menu
 kira.setting.interfaceScale=Taille du menu
 kira.setting.interfaceScale.info=La taille normale s'adapte déjà à l'écran.
 kira.setting.interfaceScale.small=Petite
@@ -270,8 +270,6 @@ kira.setting.interfaceScale.normal=Normale
 kira.setting.interfaceScale.large=Grande
 kira.setting.interfaceAnimations=Animations
 kira.setting.interfaceAnimations.info=Transitions douces dans le menu.
-kira.setting.disableChatMessages=Masquer les messages du mod
-kira.setting.disableChatMessages.info=N'écrit plus les résultats ni les changements de mode dans le chat.
 
 kira.section.tracking=Suivi
 kira.setting.trackOwnGames=Compter mes parties
@@ -316,24 +314,17 @@ kira.unit.minutes_or_never=%s min
 kira.unit.seconds=%s s
 kira.unit.milliseconds=%s s
 
-# Messages dans le chat : pas d'espace insécable, la police de Minecraft ne l'affiche pas
-kira.msg.started=Bot en marche, mode %s.
-kira.msg.stopped=Bot arrêté.
-kira.msg.backToLobby=Retour au lobby.
-kira.msg.leftServer=Le serveur a été quitté : le bot s'est arrêté.
-kira.msg.banned=Ce compte est banni de ce serveur : le bot s'est arrêté.
-kira.msg.reconnectFailed=Impossible de se reconnecter : le bot s'est arrêté.
-kira.msg.strategyError=Trop d'erreurs pendant le combat : le bot s'est arrêté. Le détail est dans /kira, page Diagnostic.
+# Pourquoi le bot s'est arrêté tout seul, sous « À l'arrêt » dans l'affichage en jeu et à l'accueil du menu
+kira.stop.games=Nombre de parties atteint
+kira.stop.minutes=Temps de jeu atteint
+kira.stop.losses=15 défaites de suite
+kira.stop.leftServer=Serveur quitté
+kira.stop.banned=Compte banni de ce serveur
+kira.stop.reconnectFailed=Reconnexion impossible
+kira.stop.strategyError=Trop d'erreurs, voir Diagnostic
+
+# Réponses dans le chat : pas d'espace insécable, la police de Minecraft ne l'affiche pas
 kira.msg.screenError=Le menu n'a pas pu s'afficher. /kira rapport copie de quoi signaler le problème.
-kira.msg.won=Victoire ! Session : %s gagnées, %s perdues, ratio %s.
-kira.msg.lost=Défaite. Session : %s gagnées, %s perdues, ratio %s.
-kira.msg.rotation.games=Mode suivant : %s.
-kira.msg.rotation.best=Mode suivant : %s, où Kira a le plus de chances de gagner.
-kira.msg.rotation.retry=Mode suivant : %s, pour voir si Kira y gagne plus maintenant.
-kira.msg.rotation.noOpponent=Pas d'adversaire depuis deux minutes, passage au mode %s.
-kira.msg.autoStop.games=Nombre de parties atteint : le bot s'arrête.
-kira.msg.autoStop.minutes=Temps de jeu atteint : le bot s'arrête.
-kira.msg.autoStop.losses=15 défaites de suite : le bot s'arrête.
 kira.msg.mode=Mode choisi : %s.
 kira.msg.modes=Modes possibles : %s.
 kira.msg.stats.session=Session : %s victoires, %s défaites.
