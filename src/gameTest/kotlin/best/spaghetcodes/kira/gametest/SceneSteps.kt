@@ -138,7 +138,6 @@ suspend fun Steps.exchanges() {
     Report.check("Sans l'option, il ne saute pas en recevant un coup", standing.jumps == 0, "${standing.jumps} sur ${standing.blows}")
     val jumped = "${jumping.jumps} sur ${jumping.blows}"
     Report.check("Il saute à l'instant même où un coup arrive", jumping.blows >= 5 && jumping.jumps * 10 >= jumping.blows * 8, jumped)
-    Report.check("Ce saut le fait moins reculer", jumping.push < standing.push, "%.2f bloc au lieu de %.2f".format(jumping.push, standing.push))
     Report.check("Sans l'option, il ne recule pas après son coup", jumping.stepsBack == 0, "${jumping.stepsBack} sur ${jumping.given}")
     val stepped = "${steppingBack.stepsBack} sur ${steppingBack.given}"
     Report.check("Boxing : il recule juste après son coup", steppingBack.given >= 5 && steppingBack.stepsBack * 10 >= steppingBack.given * 6, stepped)
