@@ -2,6 +2,7 @@ package best.spaghetcodes.kira.bot.bots
 
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
+import best.spaghetcodes.kira.bot.features.BowTrust
 import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Buckets
 import best.spaghetcodes.kira.bot.features.Cover
@@ -39,6 +40,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val detour = Detour()
     private val cover = Cover(opponentWatch)
     private val lowGround = LowGround()
+    private val trust = BowTrust()
     private val setup = HotbarSetup(NEEDED)
     private val meal = Script()
     private var hasEatenFirst = false
@@ -48,8 +50,15 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override val canWaitForHealth: Boolean
         get() = false
 
-    /** Les flèches sont comptées : aucune ne part dans un mur. */
-    override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+    /** Les flèches sont comptées : aucune ne part dans un mur, ni quand il faut d'abord sortir de la lave. */
+    override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player)
+
+    /** Deux flèches ratées de suite : il les esquive, et bander l'arc le laisse prendre de l'écart. */
+    override val isBowWorthIt: Boolean
+        get() = trust.isWorthIt
+
+    override fun onArrowShot() = trust.arrowShot()
 
     override fun onStart() {
         super.onStart()
@@ -68,6 +77,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         get() = super.areHandsFree && !isUsingItems && !breach.isActive
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        trust.update(opponent.hurtTime)
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return
@@ -83,6 +93,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val canEat = now() >= retryAt && canHeal(player, health)
         when {
             player.isBurning && buckets.hasWater -> begin { buckets.extinguish(player) }
+            distance >= LAVA_TAKE_DISTANCE && FireAvoidance.isInLava(player) && buckets.canTakeLava(player) -> begin { buckets.takeLava(player) }
+            !buckets.hasWater && (player.isBurning || isTakeBackTime(opponent, distance)) && buckets.canTakeWater(player) ->
+                begin { buckets.takeWater(player) }
             distance >= SETUP_DISTANCE && !opponentWatch.isDrawingBow && setup.isIncomplete() ->
                 begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
             canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
@@ -224,6 +237,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         const val SETUP_CLOSE_DISTANCE = 3.5f
 
         const val JUMP_DISTANCE = 9f
+
+        /** Pris dans la lave, mieux vaut l'assécher que d'y patauger. De plus près, le coup reçu les yeux baissés coûterait plus cher. */
+        const val LAVA_TAKE_DISTANCE = 6f
 
         /** Assez loin pour manger une pomme avant le premier contact. */
         const val OPENING_DISTANCE = 22f

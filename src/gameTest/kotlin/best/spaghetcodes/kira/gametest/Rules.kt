@@ -182,6 +182,22 @@ enum class Rules(
         for ((x, z) in places) world.setBlockState(center.add(x, 0, z), Blocks.flowing_lava.defaultState)
     }
 
+    /** Enferme le joueur, là où il commence : un mur dans son dos, des planches devant et à gauche, une lave à ses pieds. */
+    fun setLavaTrap(world: WorldServer) {
+        val feet = BlockPos(start)
+        fun put(x: Int, y: Int, z: Int) = world.setBlockState(feet.add(x, y, z), Blocks.planks.defaultState, NO_UPDATE)
+        for (x in -3..3) for (y in 0..2) put(x, y, -2)
+        for (z in -1..1) for (y in 0..1) put(2, y, z)
+        put(1, 0, 2)
+        put(0, 0, 3)
+        world.setBlockState(feet, Blocks.flowing_lava.defaultState)
+    }
+
+    /** Vrai tant que la source de [setLavaTrap] est là. */
+    fun isTrapFull(world: WorldServer): Boolean = world.getBlockState(BlockPos(start)).let {
+        (it.block === Blocks.lava || it.block === Blocks.flowing_lava) && it.block.getMetaFromState(it) == 0
+    }
+
     /** Enlève tout ce que les joueurs ont posé ou versé. */
     fun clear(world: WorldServer) = fill(world, false, 1 - HALF_WIDTH until HALF_WIDTH, 0..4, 1 - HALF_LENGTH until HALF_LENGTH)
 
