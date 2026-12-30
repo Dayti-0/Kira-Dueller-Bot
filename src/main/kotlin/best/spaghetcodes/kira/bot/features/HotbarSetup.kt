@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.bot.player.openInventory
 import best.spaghetcodes.kira.bot.player.swapWithHotbar
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
+import net.minecraft.init.Items
 import net.minecraft.item.ItemStack
 
 /**
@@ -50,14 +51,17 @@ class HotbarSetup(private val needed: List<(ItemStack) -> Boolean>) {
     private fun missing(): ((ItemStack) -> Boolean)? =
         needed.firstOrNull { Inventory.find(matches = it) < 0 && Inventory.find(InventoryScreen.STOCK, it) >= 0 }
 
-    /** Une case vide, un objet dont le bot ne se sert pas, ou un deuxième de la même sorte. */
+    /**
+     * Une case vide, un objet dont le bot ne se sert pas, ou un deuxième de la même sorte. Un seau vide ne part qu'en
+     * dernier : il peut encore reprendre de l'eau, ou la lave où le bot est pris.
+     */
     private fun uselessSlot(): Int? {
         val inventory = mc.thePlayer?.inventory ?: return null
-        return Inventory.HOTBAR.firstOrNull { inventory.getStackInSlot(it) == null }
-            ?: Inventory.HOTBAR.firstOrNull { slot ->
-                val stack = inventory.getStackInSlot(slot)
-                needed.none { it(stack) && Inventory.find(matches = it) == slot }
-            }
+        val useless = Inventory.HOTBAR.filter { slot ->
+            val stack = inventory.getStackInSlot(slot) ?: return slot
+            needed.none { it(stack) && Inventory.find(matches = it) == slot }
+        }
+        return useless.firstOrNull { inventory.getStackInSlot(it).item !== Items.bucket } ?: useless.firstOrNull()
     }
 
     private companion object {

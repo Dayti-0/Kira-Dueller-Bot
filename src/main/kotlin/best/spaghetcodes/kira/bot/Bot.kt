@@ -126,6 +126,12 @@ object Bot {
     }
     private val kitPicker = KitPicker(onDone = ::strollInRoom)
     private val hitDelay = HitDelay()
+
+    /** Temps que met le serveur à répondre à un clic, en millisecondes. Voir [HitDelay]. */
+    val serverDelayMs: Long
+        get() = hitDelay.ms
+
+    fun onHookSeen(delay: Long) = hitDelay.onHookSeen(delay)
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 
     /** La connexion au serveur : elle ne change pas quand il envoie le joueur dans un autre monde. */

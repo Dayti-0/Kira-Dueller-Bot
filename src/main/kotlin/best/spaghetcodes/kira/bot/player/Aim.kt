@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.bot.player
 
 import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.BowCorrection
 import best.spaghetcodes.kira.bot.tuning.Learning
@@ -252,13 +253,17 @@ object Aim {
         val velocity = target.getVelocity()
         val hitHeight = if (projectile.isArrow) feetHeight.average + ArrowFlight.BODY_CENTER else target.posY + HIT_HEIGHT
         val height = hitHeight - (player.posY + player.getEyeHeight() - LAUNCH_DROP)
+        // Le délai des flèches fait partie de ce que le bot apprend en tirant
+        // Celui qui vient d'être touché est projeté : cette vitesse-là ne dure pas
+        val delay = if (projectile.isArrow || target.hurtTime > 0) SIGHT_DELAY_TICKS
+        else SMOOTHING_TICKS + DELAY_SHARE * Bot.serverDelayMs / 50
         var correction = BowCorrection.NONE
         var ticks = 0.0
         var distance = 0.0
         var rotation: FloatArray? = null
         // La durée du vol dépend du point visé, et le point visé de la durée du vol
         repeat(3) {
-            val lead = ticks + SIGHT_DELAY_TICKS + correction.lead
+            val lead = ticks + delay + correction.lead
             val dx = target.posX + velocity.xCoord * lead - player.posX
             val dz = target.posZ + velocity.zCoord * lead - player.posZ
             distance = hypot(dx, dz)
@@ -337,6 +342,10 @@ object Aim {
 
     /** L'adversaire est affiché en retard : trois ticks pour lisser ses déplacements, et un de latence. */
     private const val SIGHT_DELAY_TICKS = 4.0
+    private const val SMOOTHING_TICKS = 3.0
+
+    /** Part du délai mesuré à prévoir pour la canne : tout prévoir raterait celui qui change souvent de direction. */
+    private const val DELAY_SHARE = 0.5
 
     /** Hauteur visée avec la canne ou une perle. */
     private const val HIT_HEIGHT = 0.7

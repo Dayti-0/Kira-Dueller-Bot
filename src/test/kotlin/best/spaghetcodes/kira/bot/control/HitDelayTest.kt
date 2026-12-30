@@ -16,6 +16,17 @@ class HitDelayTest {
     }
 
     @Test
+    fun `the hook gives the delay too, and the delay follows the connection`() {
+        val delay = HitDelay()
+        repeat(7) { delay.onHookSeen(160) }
+        assertEquals(160, delay.ms)
+        delay.onHookSeen(3000)
+        assertEquals(160, delay.ms)
+        repeat(7) { delay.onHookSeen(140) }
+        assertEquals(140, delay.ms)
+    }
+
+    @Test
     fun `it is guessed, then measured`() {
         assertEquals(100, delay.ms)
         hit(60)

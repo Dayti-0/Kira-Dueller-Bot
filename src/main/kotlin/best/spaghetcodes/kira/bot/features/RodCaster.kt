@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.features
 
+import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
@@ -7,6 +8,7 @@ import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Projectile
 import best.spaghetcodes.kira.bot.waitUntil
+import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
@@ -27,6 +29,10 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
     private var bias = 1.0f
     private var isWatching = false
     private var hurtTimeAtCast = 0
+    private var flightAtCast = 0
+
+    /** Le serveur n'a pas encore montré l'hameçon du dernier lancer. */
+    private var awaitsHook = false
 
     private var hits = 0
     private var misses = 0
@@ -59,6 +65,9 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         castAt = Clock.now()
         isWatching = true
         hurtTimeAtCast = opponent.hurtTime
+        flightAtCast = Aim.flightMs
+        // Celui du lancer d'avant est peut-être encore affiché : il fausserait la mesure
+        awaitsHook = mc.thePlayer?.fishEntity == null
         Mouse.rightClick(RandomUtils.randomIntInRange(70, 95))
         yield(CLICK_MS)
         isAiming = false
@@ -73,13 +82,19 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
 
     /** À appeler à chaque passage : devine si le dernier lancer a touché. */
     fun watch(opponent: EntityPlayer) {
-        if (!isWatching) return
         val elapsed = Clock.now() - castAt
-        if (elapsed in HIT_WINDOW_MS && opponent.hurtTime > 0 && opponent.hurtTime != hurtTimeAtCast) {
+        if (awaitsHook && mc.thePlayer?.fishEntity != null) {
+            awaitsHook = false
+            Bot.onHookSeen(elapsed)
+        }
+        if (!isWatching) return
+        // Le temps que l'hameçon arrive, et que le serveur le dise
+        val latest = flightAtCast + Bot.serverDelayMs + MARGIN_MS
+        if (elapsed in EARLIEST_HIT_MS..latest && opponent.hurtTime > 0 && opponent.hurtTime != hurtTimeAtCast) {
             isWatching = false
             hits++
             bias = maxOf(0.85f, bias * 0.92f)
-        } else if (elapsed > MISS_AFTER_MS) {
+        } else if (elapsed > latest) {
             isWatching = false
             misses++
             if (misses - hits >= 2) bias = minOf(maxBias, bias * 1.10f)
@@ -99,7 +114,7 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
          */
         const val SWAP_BACK_MS = 100L
 
-        val HIT_WINDOW_MS = 80L..420L
-        const val MISS_AFTER_MS = 480L
+        const val EARLIEST_HIT_MS = 80L
+        const val MARGIN_MS = 150L
     }
 }

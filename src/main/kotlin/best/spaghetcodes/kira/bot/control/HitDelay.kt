@@ -1,9 +1,10 @@
 package best.spaghetcodes.kira.bot.control
 
 /**
- * Temps que met un coup à revenir du serveur : du clic à l'annonce de la blessure.
+ * Temps que met le serveur à répondre à un clic. Il se mesure tout seul, et suit la connexion quand elle change.
  *
- * Il se mesure sur le premier clic donné à un adversaire que rien ne protège, le seul qui touche à coup sûr.
+ * Deux réponses servent : la blessure, sur le premier coup donné à un adversaire que rien ne protège, le seul qui
+ * touche à coup sûr ; et l'hameçon, que le serveur crée quand la canne est lancée, même s'il manque sa cible.
  */
 class HitDelay {
 
@@ -22,12 +23,18 @@ class HitDelay {
 
     fun onOpponentHurt(now: Long) {
         val delay = now - sureClickAt
-        if (sureClickAt != 0L && delay <= MAX_MS) {
-            samples.addLast(delay)
-            if (samples.size > MAX_SAMPLES) samples.removeFirst()
-        }
+        if (sureClickAt != 0L) add(delay)
         sureClickAt = 0L
         lastEventAt = now
+    }
+
+    /** L'hameçon est apparu [delay] millisecondes après le lancer. */
+    fun onHookSeen(delay: Long) = add(delay)
+
+    private fun add(delay: Long) {
+        if (delay !in 0..MAX_MS) return
+        samples.addLast(delay)
+        if (samples.size > MAX_SAMPLES) samples.removeFirst()
     }
 
     /** Sur un autre serveur, le délai n'est plus le même. */
