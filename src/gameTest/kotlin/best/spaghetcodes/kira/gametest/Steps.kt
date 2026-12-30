@@ -38,12 +38,12 @@ suspend fun Steps.compare(name: String) {
 
 private var knownLines = 0
 
-/** « [Kira] » au début d'une ligne du chat, avec les codes de ses couleurs. */
-private val FROM_KIRA = Regex("""\[CHAT] .{0,3}\[.{0,3}Kira.{0,3}] """)
+/** Dans le journal, une ligne du chat qui commence par « [Kira] », avec les codes de ses couleurs. Le groupe est son texte. */
+private val FROM_KIRA = Regex("""^\S+ \[[^\]]+]: \[CHAT] .{0,3}\[.{0,3}Kira.{0,3}] (.*)""")
 
 /** Ce que Kira a écrit dans le chat depuis le dernier appel : Minecraft recopie chaque ligne du chat dans son journal. */
 fun newLinesFromKira(): List<String> {
-    val lines = File(mc.mcDataDir, "logs/latest.log").readLines().filter { FROM_KIRA in it }
+    val lines = File(mc.mcDataDir, "logs/latest.log").readLines().mapNotNull { FROM_KIRA.find(it)?.groupValues?.get(1) }
     return lines.drop(knownLines).also { knownLines = lines.size }
 }
 
