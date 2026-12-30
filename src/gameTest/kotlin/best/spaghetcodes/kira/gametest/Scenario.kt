@@ -54,6 +54,7 @@ object Scenario {
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },
+            Chapter("Bow de près") { bowUpClose() },
             Chapter("Bow derrière un mur") { bowAroundWall() }
         ),
         "options" to listOf(

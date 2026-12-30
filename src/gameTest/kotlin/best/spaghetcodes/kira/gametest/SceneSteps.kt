@@ -78,6 +78,13 @@ suspend fun Steps.bowFromAfar() {
     keepsMoving(duel)
 }
 
+/** Collé par un adversaire, il reprend ses distances avec sa perle. */
+suspend fun Steps.bowUpClose() {
+    val duel = scene(BotMode.BOW, Scene.RUSHER, seconds = 25) { it.pearls > 0 && it.distance >= 18 } ?: return
+    val detail = "${duel.pearls} perle, adversaire à %.1f blocs après ${duel.seconds} s".format(duel.distance)
+    Report.check("Bow : collé, il s'échappe avec sa perle", duel.pearls == 1 && duel.distance >= 18, detail)
+}
+
 /** Un mur cache l'adversaire : il va là d'où il peut tirer, sans gâcher ses flèches. */
 suspend fun Steps.bowAroundWall() {
     val duel = scene(BotMode.BOW, Scene.WALL, seconds = 40) { it.arrowHits >= 4 } ?: return

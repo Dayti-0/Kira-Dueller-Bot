@@ -20,6 +20,9 @@ enum class Scene {
     /** L'adversaire se bat à l'arc comme d'habitude : ce sont les flèches du joueur qui comptent. */
     TARGET,
 
+    /** L'adversaire se bat à l'arc, mais se téléporte une fois à côté du joueur, comme avec une perle. */
+    RUSHER,
+
     /** Un mur coupe le terrain, et l'adversaire attend derrière. */
     WALL,
 
