@@ -88,6 +88,10 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     /** Faux si tirer ne servirait à rien, par exemple dans un mur. */
     protected open fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
 
+    /** Distances où tirer même sur un adversaire qui fait face et n'a pas sorti son arc. */
+    protected open val freeShotDistance: ClosedFloatingPointRange<Float>
+        get() = FREE_SHOT_DISTANCE
+
     protected val isRodReady: Boolean
         get() = rod.isReady && Inventory.has("rod")
 
@@ -184,7 +188,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
             shoot { reactiveShotAt = now() }
             return true
         }
-        val isFreeShot = isBowWorthIt && if (turnsAway || chase.isKeptAway) distance <= 30f else distance in 28f..33f
+        val isFreeShot = isBowWorthIt && if (turnsAway || chase.isKeptAway) distance <= 30f else distance in freeShotDistance
         if (isFreeShot) shoot {}
         return isFreeShot
     }
@@ -207,8 +211,10 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         }
     }
 
-    private companion object {
+    protected companion object {
+        val FREE_SHOT_DISTANCE = 28f..33f
+
         /** De plus près, sa flèche arrive avant que le bot ait fini de bander son arc : autant l'esquiver. */
-        const val REPLY_DISTANCE = 18f
+        private const val REPLY_DISTANCE = 18f
     }
 }

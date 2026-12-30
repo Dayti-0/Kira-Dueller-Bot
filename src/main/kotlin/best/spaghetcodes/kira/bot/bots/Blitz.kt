@@ -3,6 +3,8 @@ package best.spaghetcodes.kira.bot.bots
 import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
+import best.spaghetcodes.kira.bot.features.Breach
+import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.Potions
 import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.consume
@@ -30,6 +32,10 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val healing = SplashHealing(*HEALING, isHasty = true)
     private val boosting = SplashHealing(*BOOSTS, isHasty = true)
 
+    // Tout le monde reçoit des planches : certains s'enferment derrière pour reprendre de la vie
+    private val detour = Detour()
+    private val breach = Breach()
+
     /** Boire, manger, jeter ou poser : une seule chose à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
     private var retryAt = 0L
@@ -48,11 +54,14 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         get() = action.isRunning || healing.isActive || boosting.isActive
 
     override val areHandsFree: Boolean
-        get() = super.areHandsFree && !isUsingItems
+        get() = super.areHandsFree && !isUsingItems && !breach.isActive
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (isUsingItems) return
-        if (!isBusy() && !parry.isActive && useItems(player, opponent, distance)) return
+        if (!isBusy() && !parry.isActive) {
+            if (useItems(player, opponent, distance)) return
+            if (!detour.isRunning && breach.tick(player, opponent)) return
+        }
         super.onTick(player, opponent, distance)
     }
 
@@ -77,6 +86,9 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     }
 
     private inline fun begin(gesture: () -> Unit) {
+        detour.stop()
+        // Avant le geste : il reprend l'épée
+        breach.stop()
         standDown()
         gesture()
     }
@@ -155,6 +167,22 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         Inventory.select("sword")
     }
 
+    // --- Les planches de l'adversaire
+
+    /** Une flèche dans ses planches est perdue. */
+    override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+
+    /** Contourne son mur. Le bot le casse seulement s'il n'y a pas d'autre chemin : taper dessus à l'épée ne sert à rien. */
+    override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        !isBusy() && !parry.isActive && !Mouse.isRightDown && detour.tick(player, opponent, distance)
+
+    override val freeShotDistance: ClosedFloatingPointRange<Float>
+        get() = when {
+            Inventory.count("arrow") <= SPARE_ARROWS -> FREE_SHOT_DISTANCE
+            opponentWatch.isStill -> STILL_SHOT_DISTANCE
+            else -> SPARE_SHOT_DISTANCE
+        }
+
     // --- Déplacements
 
     override fun updateJump(player: EntityPlayer, distance: Float) {
@@ -169,6 +197,13 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val HARMFUL = arrayOf(Potion.poison, Potion.wither, Potion.harm, Potion.weakness, Potion.moveSlowdown)
 
         const val JUMP_DISTANCE = 9f
+
+        /** Au-delà, les flèches ne se comptent plus : le bot tire dès qu'il a le temps de bander son arc. */
+        const val SPARE_ARROWS = 5
+        val SPARE_SHOT_DISTANCE = 14f..33f
+
+        /** Celui qui pose ses planches ou mange n'avance pas. */
+        val STILL_SHOT_DISTANCE = 9f..33f
 
         /** Distance où l'adversaire ne touchera pas avant que la potion éclate, et ticks rouges restants d'un coup tout juste reçu. */
         const val SAFE_DISTANCE = 5.5f

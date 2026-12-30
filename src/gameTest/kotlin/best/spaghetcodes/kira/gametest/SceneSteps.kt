@@ -411,6 +411,23 @@ suspend fun Steps.uhcBlocks() {
     }
 }
 
+/** En Blitz, tout le monde a des planches : un petit abri se contourne, et un mur sans passage se casse à la hache. */
+suspend fun Steps.blitzPlanks() {
+    scene(BotMode.BLITZ, Scene.SHIELD, seconds = 40) { it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("Blitz : il contourne l'abri de l'adversaire sans le casser", it.shieldBroken == 0, "${it.shieldBroken} planches cassées"),
+            Report.check("Blitz : il frappe l'adversaire caché derrière", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
+    scene(BotMode.BLITZ, Scene.PLANKS, seconds = 50) { it.isAcross && it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("Blitz : il casse le mur qui barre tout le terrain", it.isAcross, "en ${it.seconds} s"),
+            Report.check("Blitz : il reprend ensuite l'épée", it.swordHits >= 3, "${it.swordHits} coups")
+        )
+    }
+    stopBot()
+}
+
 /** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
 suspend fun Steps.uhcLava() {
     for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {
