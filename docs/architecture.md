@@ -8,6 +8,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Écrire une stratégie](#écrire-une-stratégie)
 - [L'apprentissage](#lapprentissage)
 - [Le choix du mode suivant](#le-choix-du-mode-suivant)
+- [La salle d'attente](#la-salle-dattente)
 - [La cadence des clics](#la-cadence-des-clics)
 - [L'interface](#linterface)
 - [La caméra cinématique](#la-caméra-cinématique)
@@ -134,6 +135,14 @@ Quand le joueur a choisi plusieurs modes, `ModeRotation` décide duquel jouer, e
 La note d'un mode est une part de victoires. Elle part de ses vingt dernières parties des sessions passées, qui ne pèsent pas plus que trois parties, et s'ajuste avec celles de la session. À chaque partie jouée, dans n'importe quel mode, les précédentes comptent 5 % de moins : un mode qui a mal commencé retrouve donc sa chance, et un mode qui cesse de réussir est vite quitté. Un petit bonus sur la note de départ fait passer devant, à résultats égaux, le mode le moins essayé.
 
 Ces nombres viennent de sessions simulées, avec deux à huit modes dont les chances de gagner changent en cours de route. Autour de ces valeurs, le résultat ne change presque pas.
+
+## La salle d'attente
+
+En attendant le combat, `Stroll` choisit au hasard des virages et des sauts, et `LobbyMovement` les transforme en touches. Le regard change de vitesse peu à peu : les virages s'enchaînent sans à-coup.
+
+Avant de prendre un virage ou de sauter, `Stroll` l'essaie avec `Walk`, qui refait la marche d'un joueur tick par tick. Il ne le garde que si le joueur a ensuite la place de tourner en rond, loin du vide, des murs et de l'eau. Une issue existe donc toujours. S'il n'y a pas la place, il va le plus loin possible, s'arrête et se retourne.
+
+`LobbyWalk` donne deux façons de patienter : de larges virages en sautant sans arrêt sur un grand terrain, des virages serrés et quelques sauts sur la plateforme de Sumo.
 
 ## La cadence des clics
 

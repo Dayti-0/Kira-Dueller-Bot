@@ -57,6 +57,7 @@ object Scenario {
             Chapter("Bow derrière un mur") { bowAroundWall() }
         ),
         "options" to listOf(
+            Chapter("Salle d'attente") { waitingRoom() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },
             Chapter("Partie jouée à la main") { ownGame() }

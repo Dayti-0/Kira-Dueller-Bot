@@ -36,6 +36,7 @@ object FakeHypixel {
     enum class Trouble { SILENCE, REFUSAL }
 
     private const val LOBBY = 0
+    private const val USUAL_WAIT = 6
     private val LOBBY_SPAWN = Vec3(0.5, 4.0, 0.5)
 
     /** Deux mondes plats, chacun son tour : relancer une partie change donc toujours de monde. */
@@ -52,6 +53,9 @@ object FakeHypixel {
 
     /** Situation à provoquer dans le prochain duel, au lieu d'un vrai combat. */
     @Volatile var nextScene: Scene? = null
+
+    /** Secondes d'attente avant le prochain combat. */
+    @Volatile var nextWait = USUAL_WAIT
 
     /** Ce qui arrivera aux prochaines demandes, une par une. */
     val troubles = ConcurrentLinkedQueue<Trouble>()
@@ -148,9 +152,10 @@ object FakeHypixel {
         if (built.add(room to rules)) rules.build(world)
         move(player, room, rules.start)
         player.inventory.clear()
-        duel = Duel(rules, world, player, isNextRigged, nextScene)
+        duel = Duel(rules, world, player, isNextRigged, nextScene, nextWait)
         isNextRigged = false
         nextScene = null
+        nextWait = USUAL_WAIT
     }
 
     private fun worldOf(dimension: Int): WorldServer = MinecraftServer.getServer().worldServerForDimension(dimension)
