@@ -135,6 +135,8 @@ suspend fun Steps.taunts() {
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
+    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
+    Report.check("Il fait défiler ses objets en courant", duel.scrolls > 0, "${duel.scrolls} fois en ${duel.seconds} s")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. En Boxing, un pas en arrière suit chaque coup donné. */

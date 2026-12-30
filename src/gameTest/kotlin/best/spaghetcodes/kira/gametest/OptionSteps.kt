@@ -62,7 +62,6 @@ suspend fun Steps.flair() {
     Whim.isConstant = false
     val spins = duels.flatMap { it.spins }
     Report.check("Il salue l'adversaire une fois par duel, au plus", duels.all { it.greetings <= 1 } && duels.count { it.greetings == 1 } >= 2, duels.map { it.greetings })
-    Report.check("Il fait défiler ses objets en courant", duels.any { it.scrolls > 0 }, duels.map { it.scrolls })
     val leaps = spins.filter { it >= 0 }
     Report.check("Il fait un tour complet en sautant, de loin", leaps.any { it > 5 }, leaps.map { "%.0f".format(it) })
     val victories = duels.filter { it.won == true }
