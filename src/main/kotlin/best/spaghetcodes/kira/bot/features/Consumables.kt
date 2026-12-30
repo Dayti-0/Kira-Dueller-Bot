@@ -18,11 +18,19 @@ import net.minecraft.potion.PotionEffect
 /** Potions reconnues à leurs effets : leur nom et leur numéro changent d'un kit à l'autre. */
 object Potions {
 
-    /** Case d'une potion qui a l'un de ces [effects], ou -1. [splash] : à jeter ou à boire, peu importe si null. */
-    fun find(vararg effects: Potion, splash: Boolean? = null): Int = Inventory.find { stack ->
-        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) &&
-            effectsOf(stack).any { effect -> effects.any { it.id == effect.potionID } }
+    /**
+     * Case d'une potion qui a l'un de ces [effects], ou -1. [splash] : à jeter ou à boire, peu importe si null.
+     * [slots] : la barre, ou une autre partie de l'inventaire.
+     */
+    fun find(vararg effects: Potion, splash: Boolean? = null, slots: IntRange = Inventory.HOTBAR): Int = Inventory.find(slots) { stack ->
+        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) && hasOne(stack, effects)
     }
+
+    /** Nombre de potions de [slots] qui ont l'un de ces [effects]. */
+    fun count(slots: IntRange, vararg effects: Potion): Int = Inventory.count(slots) { hasOne(it, effects) }
+
+    private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean =
+        effectsOf(stack).any { effect -> wanted.any { it.id == effect.potionID } }
 
     private fun effectsOf(stack: ItemStack): List<PotionEffect> =
         (stack.item as? ItemPotion)?.getEffects(stack).orEmpty()

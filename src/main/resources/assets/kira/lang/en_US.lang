@@ -407,3 +407,8 @@ kira.param.fightDistance=Distance kept from the opponent (blocks)
 kira.param.jumpAggroDist=Distance beyond which to jump (blocks)
 kira.param.stopForwardComboDist=Distance to stop advancing in a combo (blocks)
 kira.param.potionHpThreshold=Health at which to heal
+
+kira.param.healHealth=Health at which to throw a potion
+kira.param.doubleHealHealth=Health at which to throw two of them
+kira.param.refillDistance=Distance to refill the hotbar (blocks)
+kira.param.chasePearlDistance=Distance to catch up with a pearl (blocks)

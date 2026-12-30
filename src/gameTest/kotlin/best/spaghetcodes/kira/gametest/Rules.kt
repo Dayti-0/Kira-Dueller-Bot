@@ -67,6 +67,14 @@ enum class Rules(
     BLITZ(
         "Blitz Duel", "duels_blitz_duel",
         listOf(stack(Items.iron_sword), stack(Items.bow), potion(16389), potion(8194), stack(Items.arrow, 16)), IRON_ARMOR
+    ),
+    NODEBUFF(
+        "NoDebuff Duel", "duels_potion_duel",
+        listOf(
+            stack(Items.diamond_sword).with(Enchantment.sharpness, 1).with(Enchantment.fireAspect, 1), stack(Items.ender_pearl, 12),
+            potion(SPEED), potion(FIRE_RESISTANCE)
+        ) + List(4) { potion(SPLASH_HEALING) } + stack(Items.cooked_beef, 16) + List(3) { potion(SPEED) } + List(24) { potion(SPLASH_HEALING) },
+        DIAMOND_ARMOR
     );
 
     fun equip(player: EntityPlayerMP) {
@@ -156,6 +164,11 @@ private val LEATHER_ARMOR = listOf(Items.leather_helmet, Items.leather_chestplat
 
 /** Une pomme en or enchantée est une pomme en or avec cette valeur de dégâts. */
 private const val ENCHANTED = 1
+
+/** Vitesse II, résistance au feu longue, et soin II à jeter. */
+private const val SPEED = 8226
+private const val FIRE_RESISTANCE = 8259
+private const val SPLASH_HEALING = 16421
 
 private fun stack(item: Item, count: Int = 1) = ItemStack(item, count)
 

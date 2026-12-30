@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.bot.tuning.ArrowShot
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.menu.GameMenuHost
+import net.minecraft.client.gui.inventory.GuiInventory
 import net.minecraft.potion.Potion
 import java.io.File
 import java.util.Locale
@@ -180,6 +181,24 @@ suspend fun Steps.recovery() {
     val walls = "%.1f s tout près d'un mur, dont %.1f s dans un coin".format(walled / 20f, cornered / 20f)
     Report.check("Il ne recule pas dans un coin", cornered <= 40, walls)
     Report.check("Il retourne ensuite se battre", seconds > 0 && duel.swordHits >= given + 3, "${duel.swordHits - given} coups d'épée")
+}
+
+/** Il perd sa vie sans arrêt : il doit la reprendre en se jetant ses potions, puis aller en chercher d'autres dans l'inventaire. */
+suspend fun Steps.splashHealing() {
+    var opened = 0
+    var wasOpen = false
+    val duel = scene(BotMode.NODEBUFF, Scene.DRAINED, seconds = 75) {
+        val isOpen = mc.currentScreen is GuiInventory
+        if (isOpen && !wasOpen) opened++
+        wasOpen = isOpen
+        it.potions >= 14 && !isOpen
+    } ?: return
+    val average = duel.healed / duel.potions.coerceAtLeast(1)
+    val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 8".format(average)
+    Report.check("NoDebuff : il jette ses potions de soin", duel.potions >= 8, detail)
+    Report.check("NoDebuff : elles éclatent sur lui", average >= 4, detail)
+    Report.check("NoDebuff : il remplit sa barre depuis l'inventaire", opened > 0 && duel.potions > 4, "$opened fois")
+    Report.check("NoDebuff : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
 }
 
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */

@@ -36,5 +36,8 @@ enum class Scene {
     WEAK,
 
     /** Comme [RUNNER], mais le joueur reste blessé, et une potion le soigne depuis le début. */
-    POTION
+    POTION,
+
+    /** L'adversaire se bat comme d'habitude, et le joueur perd deux cœurs toutes les deux secondes. */
+    DRAINED
 }

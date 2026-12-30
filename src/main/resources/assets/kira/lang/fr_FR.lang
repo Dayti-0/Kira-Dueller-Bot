@@ -407,3 +407,8 @@ kira.param.fightDistance=Distance gardée avec l'adversaire (blocs)
 kira.param.jumpAggroDist=Distance au-delà de laquelle sauter (blocs)
 kira.param.stopForwardComboDist=Distance pour ne plus avancer en combo (blocs)
 kira.param.potionHpThreshold=Points de vie pour se soigner
+
+kira.param.healHealth=Points de vie pour jeter une potion
+kira.param.doubleHealHealth=Points de vie pour en jeter deux
+kira.param.refillDistance=Distance pour remplir la barre d'objets (blocs)
+kira.param.chasePearlDistance=Distance pour le rejoindre avec une perle (blocs)

@@ -101,6 +101,11 @@ class Duel(
     @Volatile var potions = 0
         private set
 
+    /** Points de vie que ses potions lui ont rendus, pendant [Scene.DRAINED]. */
+    @Volatile var healed = 0f
+        private set
+    private var drainedHealth = 20f
+
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
         private set
@@ -217,7 +222,7 @@ class Duel(
     private val startsAt = wait * TICKS_PER_SECOND
     private var endedAt = 0
 
-    /** Deux des huit modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
+    /** Deux des neuf modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
     private val isFrench = rules == Rules.BLITZ || rules == Rules.BOXING
 
     fun tick() {
@@ -322,6 +327,14 @@ class Duel(
         )
     }
 
+    /** Ce que ses potions lui rendent se voit d'un tick à l'autre : la faim remplie, elle, rend un point à la fois. */
+    private fun drain() {
+        val gained = player.health - drainedHealth
+        if (gained > 1.5f) healed += gained
+        if (fightTicks % DRAIN_PERIOD == 0) player.health = (player.health - DRAIN).coerceAtLeast(1f)
+        drainedHealth = player.health
+    }
+
     /** Le terrain que demande la situation, le temps du combat. */
     private fun setTerrain(isChanged: Boolean) {
         when (scene) {
@@ -391,6 +404,7 @@ class Duel(
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
             Scene.POTION -> player.health = HURT_HEALTH
+            Scene.DRAINED -> drain()
             else -> {}
         }
         flights.entries.removeAll { (flight, speed) ->
@@ -552,6 +566,10 @@ class Duel(
 
         const val SPLASH_REGENERATION = 16385
         const val POTION_TICKS = 900
+
+        /** Points de vie perdus à chaque fois, et ticks entre deux fois. */
+        const val DRAIN = 4f
+        const val DRAIN_PERIOD = 40
 
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10

@@ -10,7 +10,7 @@
 
 ## Ce que Kira sait faire
 
-Kira joue huit modes, chacun avec sa propre façon de combattre.
+Kira joue neuf modes, chacun avec sa propre façon de combattre.
 
 | Mode | Comment il joue |
 |---|---|
@@ -22,6 +22,7 @@ Kira joue huit modes, chacun avec sa propre façon de combattre.
 | **Boxing** | Court droit sur l'adversaire, et recule un court instant après chaque coup donné, pour éviter la riposte. |
 | **Bow** | Court et saute entre ses tirs, garde ses distances, et contourne les murs pour trouver une ligne de tir. |
 | **Blitz** | Se sert de ce que contient le kit choisi : potions, pommes, canne ou arc. |
+| **NoDebuff** | Tourne le dos et jette ses potions de soin juste devant ses pas, pour qu'elles éclatent sur lui. Remplit sa barre depuis l'inventaire quand l'adversaire est loin. |
 
 À l'épée, il coupe la route à un adversaire qui fuit ou qui le tient à distance, et le coince contre un mur. Tant que l'adversaire peut frapper, il le garde dans son viseur. Presque mort et mené, il le tient lui-même à l'écart à coups de canne, sans se laisser enfermer dans un coin, le temps que sa vie remonte.
 

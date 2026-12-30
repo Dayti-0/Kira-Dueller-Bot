@@ -45,6 +45,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private set
 
     private var refuge: Vec3? = null
+
+    /** En NoDebuff, il a aussi de quoi se soigner. */
+    private var flasks = if (rules == Rules.NODEBUFF) 4 else 0
     private var meal = 0
 
     private val random = Random()
@@ -73,6 +76,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
     override fun onUpdate() {
         super.onUpdate()
+        if (flasks > 0 && health <= HURT_HEALTH) {
+            flasks--
+            heal(FLASK_HEALTH)
+        }
         // Un vrai joueur calcule ses déplacements lui-même : ce que le serveur change sans lui dire n'a pas d'effet
         val current = knockback ?: motion
         knockback = null
@@ -233,5 +240,8 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val ARROW_SPEED = 2.85
         private const val ARROW_DROP = 0.025
         private const val MEAL_TICKS = 32
+
+        private const val HURT_HEALTH = 8f
+        private const val FLASK_HEALTH = 7f
     }
 }

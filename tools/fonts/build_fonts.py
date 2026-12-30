@@ -80,6 +80,7 @@ ICONS = {
     0xE035: "fill/boxing-glove",
     0xE036: "fill/target",
     0xE037: "fill/flask",
+    0xE038: "fill/heart",
 }
 
 

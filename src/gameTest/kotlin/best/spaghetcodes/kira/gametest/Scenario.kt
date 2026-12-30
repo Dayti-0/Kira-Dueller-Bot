@@ -37,7 +37,7 @@ object Scenario {
             Chapter("Caméra cinématique") { cinematicCamera() }
         ),
         "duels-1" to listOf(Chapter("Un duel par mode") { duels(BotMode.CLASSIC, BotMode.CLASSIC_V2, BotMode.OP, BotMode.COMBO) }),
-        "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ) }),
+        "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ, BotMode.NODEBUFF) }),
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },
             Chapter("Flèches à esquiver") { arrowsToDodge() },
@@ -50,7 +50,8 @@ object Scenario {
         ),
         "situations-3" to listOf(
             Chapter("Adversaire qui refuse le contact") { evaders() },
-            Chapter("Presque mort") { recovery() }
+            Chapter("Presque mort") { recovery() },
+            Chapter("Potions de soin à jeter") { splashHealing() }
         ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },

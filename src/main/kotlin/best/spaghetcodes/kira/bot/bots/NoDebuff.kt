@@ -1,0 +1,159 @@
+package best.spaghetcodes.kira.bot.bots
+
+import best.spaghetcodes.kira.bot.Match
+import best.spaghetcodes.kira.bot.Script
+import best.spaghetcodes.kira.bot.ScriptScope
+import best.spaghetcodes.kira.bot.Strategy
+import best.spaghetcodes.kira.bot.features.Chase
+import best.spaghetcodes.kira.bot.features.HotbarRefill
+import best.spaghetcodes.kira.bot.features.Potions
+import best.spaghetcodes.kira.bot.features.SplashHealing
+import best.spaghetcodes.kira.bot.features.Strafe
+import best.spaghetcodes.kira.bot.features.consume
+import best.spaghetcodes.kira.bot.pause
+import best.spaghetcodes.kira.bot.player.Aim
+import best.spaghetcodes.kira.bot.player.Inventory
+import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.Movement
+import best.spaghetcodes.kira.bot.player.Projectile
+import best.spaghetcodes.kira.bot.tuning.ParamValues
+import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.RandomUtils
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemFood
+import net.minecraft.potion.Potion
+
+/**
+ * NoDebuff : épée, une trentaine de potions de soin à jeter, vitesse, résistance au feu et perles.
+ *
+ * Les deux joueurs ont de quoi se soigner longtemps : gagne celui qui perd le moins de potions, et qui n'est jamais
+ * pris sans une dans la barre.
+ */
+class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
+
+    private val params = NoDebuffParams(values)
+    private val chase = Chase()
+    private val healing = SplashHealing()
+    private val refill = HotbarRefill()
+
+    /** Boire, manger ou lancer une perle : une seule chose à la fois. */
+    private val action = Script()
+    private var retryAt = 0L
+    private var pearlAt = 0L
+
+    override fun onStart() {
+        Aim.start()
+        Movement.startSprinting()
+        action.run {
+            pause(150..300)
+            for (effect in BUFFS) drink(effect)
+        }
+    }
+
+    override fun onEnd(won: Boolean?) = refill.close()
+
+    override val areHandsFree: Boolean
+        get() = !isBusy
+
+    private val isBusy: Boolean
+        get() = action.isRunning || healing.isActive || refill.isActive
+
+    override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        chase.observe(player, opponent, distance)
+        if (!healing.isActive && !refill.isActive && needsHealing(player) && healing.has() && canThrow(player, distance)) {
+            action.cancel()
+            chase.stop()
+            Aim.projectile = null
+            return healing.start(player, opponent, if (player.health <= params.doubleHealHealth) 2 else 1)
+        }
+        if (isBusy) return
+        if (prepare(player, distance)) return chase.stop()
+
+        if (!Inventory.isHolding("sword")) Inventory.select("sword")
+        if (!player.isSprinting) Movement.startSprinting()
+        Mouse.startClicking()
+        Movement.startForward()
+        if (chase.tick(player, opponent, distance, canRun = true)) return
+        if (distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
+        if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
+    }
+
+    private fun needsHealing(player: EntityPlayer): Boolean = player.health <= params.healHealth && !healing.isHealing
+
+    /**
+     * Un coup reçu pendant la chute de la potion envoie le bot loin d'elle. Le bon moment est donc hors de portée, ou
+     * juste après un coup : l'adversaire ne peut plus blesser avant une demi-seconde.
+     */
+    private fun canThrow(player: EntityPlayer, distance: Float): Boolean =
+        distance >= SAFE_DISTANCE || player.hurtTime >= JUST_HURT || player.health <= params.doubleHealHealth
+
+    /** Profite de la distance pour remplir la barre, boire ou manger. Vrai si le bot s'y met. */
+    private fun prepare(player: EntityPlayer, distance: Float): Boolean {
+        if (now() < retryAt) return false
+        val missing = refill.missing()
+        val isOut = !healing.has() && missing > 0
+        when {
+            isOut && needsHealing(player) || missing >= WORTH_OPENING && distance >= params.refillDistance ->
+                refill.start { taken -> taken >= MIN_TAKEN && distanceToOpponent() < CONTACT }
+            distance >= DRINK_DISTANCE && BUFFS.any { isMissing(player, it) && Potions.find(it) >= 0 } ->
+                action.run { drink(BUFFS.first { isMissing(player, it) && Potions.find(it) >= 0 }) }
+            distance >= DRINK_DISTANCE && player.foodStats.foodLevel <= HUNGRY && foodSlot() >= 0 ->
+                action.run { if (!consume { Inventory.selectSlot(foodSlot()) }) retryLater() }
+            canPearl() && distance > params.chasePearlDistance && player.health > PEARL_HEALTH -> action.run { throwPearl() }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun isMissing(player: EntityPlayer, effect: Potion) = !player.isPotionActive(effect)
+
+    private suspend fun ScriptScope.drink(effect: Potion) {
+        val slot = Potions.find(effect)
+        if (slot < 0) return
+        Strafe.stop()
+        Movement.stopJumping()
+        Movement.stopForward()
+        if (!consume { Inventory.selectSlot(slot) }) retryLater()
+    }
+
+    private fun foodSlot(): Int = Inventory.find { it.item is ItemFood }
+
+    private fun canPearl(): Boolean = now() - pearlAt > PEARL_COOLDOWN_MS && Inventory.has("pearl")
+
+    private suspend fun ScriptScope.throwPearl() {
+        pearlAt = now()
+        Mouse.stopClicking()
+        Mouse.releaseRight()
+        Inventory.select("pearl")
+        Aim.projectile = Projectile.ENDER_PEARL
+        pause(250..400)
+        Mouse.rightClick(RandomUtils.randomIntInRange(60, 90))
+        pause(120..180)
+        Aim.projectile = null
+        Inventory.select("sword")
+    }
+
+    private fun retryLater() {
+        retryAt = now() + 1500
+    }
+
+    private companion object {
+        val BUFFS = listOf(Potion.moveSpeed, Potion.fireResistance)
+        const val JUMP_DISTANCE = 8f
+        const val DRINK_DISTANCE = 7f
+
+        /** Distance où l'adversaire ne touchera pas avant que la potion éclate, et ticks rouges restants d'un coup tout juste reçu. */
+        const val SAFE_DISTANCE = 5.5f
+        const val JUST_HURT = 8
+
+        /** Ouvrir l'inventaire arrête le bot : pas pour moins de trois potions. À court, il en prend au moins deux. */
+        const val WORTH_OPENING = 3
+        const val MIN_TAKEN = 2
+        const val CONTACT = 4.5f
+
+        /** Vie au-dessus de laquelle les 5 points que coûte une perle ne mettent pas en danger. */
+        const val PEARL_HEALTH = 15f
+        const val HUNGRY = 12
+        const val PEARL_COOLDOWN_MS = 16_000L
+    }
+}

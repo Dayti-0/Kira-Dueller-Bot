@@ -17,7 +17,8 @@ private val playbooks = mapOf(
     BotMode.SUMO to Playbook(SumoParams.SUMO, ::Sumo),
     BotMode.BOXING to Playbook(BoxingParams.BOXING, ::Boxing),
     BotMode.BOW to Playbook(BowParams.BOW, ::BowDuel),
-    BotMode.BLITZ to Playbook(BlitzParams.BLITZ, ::Blitz)
+    BotMode.BLITZ to Playbook(BlitzParams.BLITZ, ::Blitz),
+    BotMode.NODEBUFF to Playbook(NoDebuffParams.NODEBUFF, ::NoDebuff)
 )
 
 val BotMode.playbook: Playbook

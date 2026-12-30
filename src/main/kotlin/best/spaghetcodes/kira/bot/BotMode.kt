@@ -25,7 +25,8 @@ enum class BotMode(
     SUMO("Sumo", "/play duels_sumo_duel", lobbyWalk = LobbyWalk.PLATFORM),
     BOXING("Boxing", "/play duels_boxing_duel"),
     BOW("Bow", "/play duels_bow_duel"),
-    BLITZ("Blitz", "/play duels_blitz_duel", hasSwordBlock = true);
+    BLITZ("Blitz", "/play duels_blitz_duel", hasSwordBlock = true),
+    NODEBUFF("NoDebuff", "/play duels_potion_duel", hasSwordBlock = true);
 
     companion object {
         private val all = values()

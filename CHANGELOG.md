@@ -13,6 +13,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 ### Nouveau
 
 - **Menu.** Sept pages au lieu de trois onglets, avec une recherche, une explication pour chaque réglage et un bouton pour revenir à la valeur d'origine. Net à toutes les tailles d'écran.
+- **Mode NoDebuff.** Le bot boit sa vitesse et sa résistance au feu, puis se bat à l'épée. Blessé, il tourne le dos à l'adversaire et jette une potion de soin juste devant ses pas, pour qu'elle éclate sur lui en pleine course et loin de l'autre. Il choisit son moment : hors de portée, ou juste après un coup reçu. Quand l'adversaire est loin, il ouvre l'inventaire et remplit sa barre.
 - **Statistiques.** Évolution du taux de victoire, résultats par mode et historique, pour la session ou depuis le début. Vos propres duels peuvent être comptés à part.
 - **Apprentissage.** Une page montre ce que le bot préfère désormais aux réglages d'origine, et à quel point il en est sûr.
 - **Visée à l'arc.** Le bot regarde où passent ses flèches et corrige tout seul sa visée, selon la distance. Ce qu'il apprend dans un mode sert dans tous les autres.
