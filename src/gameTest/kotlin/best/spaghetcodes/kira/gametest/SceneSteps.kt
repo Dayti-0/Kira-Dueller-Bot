@@ -356,6 +356,15 @@ suspend fun Steps.uhcFire() {
     )
 }
 
+/** Sous un plafond bas, il saute sans arrêt : il y va plus vite qu'à découvert, où un sprint sauté fait 7 blocs par seconde. */
+suspend fun Steps.uhcTunnel() {
+    scene(BotMode.UHC, Scene.TUNNEL, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+        val speed = it.tunnelWalked * 20 / it.tunnelTicks.coerceAtLeast(1)
+        val detail = "%.1f blocs par seconde pendant ${it.tunnelTicks} ticks".format(speed)
+        explain(Report.check("UHC : il saute sans arrêt sous un plafond bas", it.tunnelTicks > 0 && speed >= 8, detail))
+    }
+}
+
 /** Un mur de planches ou une tour ne protègent pas l'adversaire. */
 suspend fun Steps.uhcBlocks() {
     // De loin, il tire d'abord ses flèches sur un adversaire qui ne bouge pas

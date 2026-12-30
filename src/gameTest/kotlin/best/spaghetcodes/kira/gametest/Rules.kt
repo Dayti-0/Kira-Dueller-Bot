@@ -147,6 +147,10 @@ enum class Rules(
     fun setPlanks(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, 1 - HALF_WIDTH until HALF_WIDTH, 0..2, 0..0, Blocks.planks)
 
+    /** Pose un plafond de planches à deux blocs du sol, sur toute la largeur du terrain, ou l'enlève. */
+    fun setTunnel(world: WorldServer, isRaised: Boolean) =
+        fill(world, isRaised, 1 - HALF_WIDTH until HALF_WIDTH, 2..2, -TUNNEL_HALF_LENGTH..TUNNEL_HALF_LENGTH, Blocks.planks)
+
     /** Le haut de la tour de [setTower]. */
     val towerTop: Vec3
         get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
@@ -190,6 +194,7 @@ enum class Rules(
         private const val FAR_END = 26
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9
+        const val TUNNEL_HALF_LENGTH = 8
         private const val TOWER_HEIGHT = 4
         private const val TOWER_OFFSET = 8
 

@@ -140,6 +140,12 @@ class Duel(
     @Volatile var nearLavaTicks = 0
         private set
 
+    /** Ticks passés sous le plafond bas, et chemin fait là-dessous. */
+    @Volatile var tunnelTicks = 0
+        private set
+    @Volatile var tunnelWalked = 0.0
+        private set
+
     /** Le joueur est passé de l'autre côté du milieu du terrain. */
     val isAcross: Boolean
         get() = player.posZ > rules.center.z + 1
@@ -378,7 +384,7 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
-            Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                 }
@@ -415,6 +421,7 @@ class Duel(
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
             Scene.PLANKS -> rules.setPlanks(world, isChanged)
+            Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
@@ -443,6 +450,10 @@ class Duel(
     private fun followPlayer() {
         val place = Vec3(player.posX, 0.0, player.posZ)
         walked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
+        if (scene == Scene.TUNNEL && abs(place.zCoord - rules.center.z - 0.5) < Rules.TUNNEL_HALF_LENGTH) {
+            tunnelTicks++
+            tunnelWalked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
+        }
         lastPlace = place
         if (hypot(place.xCoord - stopPlace.xCoord, place.zCoord - stopPlace.zCoord) > 1) {
             stopPlace = place

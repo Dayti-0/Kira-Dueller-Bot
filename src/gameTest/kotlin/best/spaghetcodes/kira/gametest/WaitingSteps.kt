@@ -10,6 +10,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 private const val WATCHED_SECONDS = 25
+private const val FIRST_SECONDS = 4
 
 /** Ses virages sont tirés au hasard : sur 3 000 attentes simulées, le plus long atteint 1 420°. L'ancien cercle en Sumo : 2 490°. */
 private const val MAX_SPIN = 1800f
@@ -28,6 +29,9 @@ suspend fun Steps.waitingRoom() {
         Report.check("Sumo : il ne saute que de temps en temps", jumps(moments) in 5..20 && onGround > 50, "au sol $onGround % du temps")
     }
     waitIn(BotMode.CLASSIC)?.let { moments ->
+        val start = Rules.CLASSIC.start.zCoord
+        val furthestBack = moments.take(FIRST_SECONDS * 20).minOf { it.z } - start
+        Report.check("Classic : au départ, il ne va pas vers le mur de derrière", furthestBack > -2, "%.1f blocs".format(furthestBack))
         Report.check("Classic : il ne se cogne pas aux murs", moments.none { it.isAgainstWall })
         val onGround = percent(moments) { it.isOnGround }
         Report.check("Classic : il saute sans arrêt", jumps(moments) > 35, "au sol $onGround % du temps")

@@ -19,6 +19,8 @@ class StrollTest {
     /** 37 blocs sur 61 entre quatre murs, avec un pilier de temps en temps. */
     private val arena = Floor { x, z, _ -> GROUND.takeIf { abs(x) <= 18 && abs(z) <= 30 && (x.mod(12) != 6 || z.mod(12) != 6) } }
 
+    private val openArena = Floor { x, z, _ -> GROUND.takeIf { abs(x) <= 18 && abs(z) <= 30 } }
+
     @Test
     fun `it stays away from the void and from walls`() {
         for ((kind, floor) in listOf(LobbyWalk.PLATFORM to platform, LobbyWalk.PLATFORM to holedPlatform, LobbyWalk.ARENA to arena)) {
@@ -116,6 +118,36 @@ class StrollTest {
             assertTrue(ticks.none { distanceToDanger(cage, it) == 0.0 })
             assertTrue(ticks.sumOf { abs(it.turn).toDouble() } > 360)
         }
+    }
+
+    @Test
+    fun `it sets off straight ahead, not towards the wall behind`() {
+        for (seed in 1..40) {
+            val ticks = walk(LobbyWalk.ARENA, openArena, seed, Walk(0.5, GROUND, -19.5, GROUND)).take(120)
+            assertTrue("$seed : ${ticks.minOf { it.z }}", ticks.minOf { it.z } > -20.5)
+        }
+    }
+
+    @Test
+    fun `placed elsewhere by the server, it sets off the new way`() {
+        for (seed in 1..40) {
+            val stroll = Stroll(LobbyWalk.ARENA, Random(seed.toLong()))
+            repeat(10) { stroll.next(Walk(0.5, GROUND, 19.5, GROUND, yaw = 180f), 0f, openArena) }
+            val walk = Walk(0.5, GROUND, -19.5, GROUND)
+            repeat(100) {
+                val step = stroll.next(walk, 0f, openArena)
+                walk.yaw += step.turn
+                walk.step(step.input)
+                assertTrue("$seed : ${walk.z}", walk.z > -20.5)
+            }
+        }
+    }
+
+    @Test
+    fun `it stays in the open rather than along walls`() {
+        val ticks = (1..40).flatMap { walk(LobbyWalk.ARENA, openArena, it, Walk(0.5, GROUND, -19.5, GROUND)) }
+        val nearWalls = ticks.count { minOf(18.5 - abs(it.x - 0.5), 30.5 - abs(it.z - 0.5)) < 3 }
+        assertTrue("$nearWalls sur ${ticks.size}", nearWalls * 25 < ticks.size)
     }
 
     private class Tick(val x: Double, val z: Double, val turn: Float, val isRunning: Boolean, val isOnGround: Boolean)

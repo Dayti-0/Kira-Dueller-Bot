@@ -52,6 +52,8 @@ class Detour {
         jumping?.let { if (Clock.now() < jumpUntil && !isAcross(player, it)) return true }
         jumping = null
         isLeaping = false
+        // En l'air, il ne peut plus que finir son saut : changer d'avis le ferait retomber dans la lave
+        if (isRunning && !player.onGround) return true
         if (Clock.now() - searchedAt >= SEARCH_MS && player.onGround) search(player, opponent, distance)
         if (path.isEmpty()) {
             stop()
@@ -85,7 +87,8 @@ class Detour {
         path = emptyList()
         if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
         val ground = WorldUtils.groundBelow(player)
-        val map = LavaMap { x, z -> groundAt(player, x, z, ground) }
+        val reaches = HashMap<BlockPos, Int>()
+        val map = LavaMap { x, z -> groundAt(player, x, z, ground, reaches) }
         this.map = map
         if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return hold()
         // De près, l'adversaire viendra tout seul : lui tourner autour offrirait des coups gratuits
@@ -102,13 +105,37 @@ class Detour {
         blockedSince = 0L
     }
 
-    private fun groundAt(player: EntityPlayer, x: Int, z: Int, ground: Double): Ground {
+    /** @param reaches les cases de lave déjà regardées, voir [reachAt] */
+    private fun groundAt(player: EntityPlayer, x: Int, z: Int, ground: Double, reaches: MutableMap<BlockPos, Int>): Ground {
         val feet = floor(ground + 0.01).toInt()
         return when {
-            (-1..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in LAVAS } -> Ground.LAVA
+            willBeLava(x, z) { cellX, cellZ -> reaches.getOrPut(BlockPos(cellX, 0, cellZ)) { reachAt(cellX, feet, cellZ) } } -> Ground.LAVA
+            // L'eau ralentit, mais se traverse
+            (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } -> Ground.FREE
             WorldUtils.floorAt(player, x, z, ground, 1.0, 3.0) == null -> Ground.WALL
             else -> Ground.FREE
         }
+    }
+
+    /** Vrai s'il y a de la lave là, ou si celle d'à côté va s'y étaler : elle avance d'un bloc par seconde et demie. */
+    private inline fun willBeLava(x: Int, z: Int, reach: (Int, Int) -> Int): Boolean {
+        for (dx in -SPREAD..SPREAD) {
+            val left = SPREAD - abs(dx)
+            for (dz in -left..left) if (reach(x + dx, z + dz) >= abs(dx) + abs(dz)) return true
+        }
+        return false
+    }
+
+    /** De combien de blocs la lave de cette colonne peut encore s'étaler, ou -1 s'il n'y en a pas. */
+    private fun reachAt(x: Int, feet: Int, z: Int): Int {
+        for (y in feet - 1..feet + 1) {
+            val state = mc.theWorld.getBlockState(BlockPos(x, y, z))
+            if (state.block !in LAVAS) continue
+            val level = state.block.getMetaFromState(state)
+            // Celle qui tombe repart comme une source
+            return if (level >= FALLING) SPREAD else SPREAD - level / LEVELS_PER_BLOCK
+        }
+        return -1
     }
 
     // --- Le suivre
@@ -244,13 +271,19 @@ class Detour {
 
     private companion object {
         val LAVAS by lazy { setOf<Block>(Blocks.lava, Blocks.flowing_lava) }
+        val WATERS by lazy { setOf<Block>(Blocks.water, Blocks.flowing_water) }
 
         val RUN = Walk.Input(1, 0, false)
         val JUMP = Walk.Input(1, 0, true)
 
+        /** Une source de lave s'étale de trois blocs, et son niveau monte de deux à chaque bloc. */
+        const val SPREAD = 3
+        const val LEVELS_PER_BLOCK = 2
+        const val FALLING = 8
+
         const val SEARCH_MS = 200L
         const val MAX_DISTANCE = 40f
-        
+
         /** Plus loin, contourner la lave ne coûte rien. De près, il attend un peu que l'adversaire vienne. */
         const val FAR = 10f
         const val PATIENCE_MS = 2000L

@@ -47,6 +47,9 @@ enum class Scene {
     /** Un mur de planches barre tout le terrain, et l'adversaire attend derrière. */
     PLANKS,
 
+    /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
+    TUNNEL,
+
     /** L'adversaire attend en haut d'une tour, hors de portée de l'épée. */
     PERCHED,
 

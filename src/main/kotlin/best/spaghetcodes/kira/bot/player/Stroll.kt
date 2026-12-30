@@ -2,8 +2,10 @@ package best.spaghetcodes.kira.bot.player
 
 import java.util.Random
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sign
+import kotlin.math.sin
 
 /**
  * Façon de patienter, selon la place qu'il y a. Les rotations sont en degrés par tick.
@@ -15,21 +17,22 @@ import kotlin.math.sign
  * @property margin distance à garder avec le vide et les murs, en blocs
  * @property maxClimb hauteur qu'il accepte de monter, en blocs : 0,6 se monte sans sauter, et un saut atteint 1,25
  * @property maxDrop hauteur dont il accepte de descendre, en blocs
+ * @property view distance à laquelle il regarde pour aller vers l'espace libre, en blocs. 0 : tous les virages se valent
  */
 enum class LobbyWalk(
     val sharpestTurn: Float, val easing: Float, val straightTicks: IntRange, val runTicks: IntRange?,
-    val margin: Double, val maxClimb: Double, val maxDrop: Double
+    val margin: Double, val maxClimb: Double, val maxDrop: Double, val view: Int
 ) {
     /** Un grand terrain : de larges virages, en sautant sans arrêt. */
     ARENA(
         sharpestTurn = 4.5f, easing = 0.4f, straightTicks = 20..60, runTicks = null,
-        margin = 0.7, maxClimb = 1.2, maxDrop = 3.0
+        margin = 0.7, maxClimb = 1.2, maxDrop = 3.0, view = 16
     ),
 
     /** Une petite plateforme au-dessus du vide : des virages plus serrés, et un saut de temps en temps. */
     PLATFORM(
         sharpestTurn = 7.5f, easing = 0.9f, straightTicks = 8..20, runTicks = 10..60,
-        margin = 1.0, maxClimb = 0.6, maxDrop = 0.6
+        margin = 1.0, maxClimb = 0.6, maxDrop = 0.6, view = 0
     )
 }
 
@@ -49,6 +52,9 @@ fun interface Floor {
  * Ne dépend pas de Minecraft. Chaque virage et chaque saut est d'abord essayé avec [Walk], et n'est gardé que s'il
  * reste ensuite la place de tourner en rond. Il y a donc toujours une issue : le joueur ne tombe pas de la
  * plateforme, et ne se retrouve pas face à un mur.
+ *
+ * Sur un grand terrain, il prend parmi plusieurs virages celui qui mène vers l'espace libre : tout droit au départ,
+ * puis loin des murs et des coins.
  */
 class Stroll(private val kind: LobbyWalk, private val random: Random = Random()) {
 
@@ -69,14 +75,26 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
     private var pitchTicks = 0
     private var nod = 0f
 
+    /** Direction du regard au départ, et temps passé depuis. */
+    private var startYaw = 0f
+    private var age = 0
+    private var expectedYaw = Float.NaN
+
     /** À appeler une fois par tick. [walk] : le joueur tel qu'il est maintenant. */
     fun next(walk: Walk, pitch: Float, floor: Floor): Step {
+        // Le serveur vient de le placer ailleurs, tourné comme il le veut : c'est un nouveau départ
+        if (!(abs(walk.yaw - expectedYaw) < 1)) {
+            startYaw = walk.yaw
+            age = 0
+        }
+        age++
         val path = Path(walk, floor)
         val canRun = chooseBend(path)
         val input = if (canRun) Walk.Input(1, bend.left, hops(walk, path)) else Walk.Input(0, 0, false)
         bend.ticks--
         turn += (bend.turn - turn).coerceIn(-kind.easing, kind.easing)
         if (abs(turn) > kind.sharpestTurn * STRAIGHT) spin = if (spin * turn < 0) turn else spin + turn
+        expectedYaw = walk.yaw + turn
         return Step(turn, nod(pitch), input)
     }
 
@@ -85,12 +103,14 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
     /** Garde le virage en cours tant qu'il mène quelque part, sinon en prend un autre. Faux s'il n'y a pas la place de courir. */
     private fun chooseBend(path: Path): Boolean {
         for (isHopping in if (kind.runTicks == null) listOf(true, false) else listOf(false)) {
-            val open = bends().firstOrNull { path.isOpen(it, if (isHopping) it.ticks else 0) } ?: continue
-            bend = open
+            fun isOpen(bend: Bend) = path.isOpen(bend, if (isHopping) bend.ticks else 0)
+            if (bend.ticks > 0 && isOpen(bend)) return true
+            val open = newBends().filter(::isOpen)
+            bend = (if (kind.view == 0) open.firstOrNull() else open.take(CHOICES).maxByOrNull(path::appeal)) ?: continue
             return true
         }
         // Trop à l'étroit pour tourner en rond : il va le plus loin possible, puis s'arrête et se retourne
-        val (longest, ticks) = bends().map { it to path.length(it, 0) }.maxByOrNull { it.second }!!
+        val (longest, ticks) = (sequenceOf(bend).filter { it.ticks > 0 } + newBends()).map { it to path.length(it, 0) }.maxByOrNull { it.second }!!
         val canRun = ticks >= STOP_TICKS
         bend = if (canRun) longest else Bend(kind.sharpestTurn * sideToLookAt(), 1)
         return canRun
@@ -103,9 +123,8 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
         else -> sign(turn).toInt()
     }
 
-    /** Le virage en cours, puis d'autres au hasard, et enfin les deux plus serrés : l'un d'eux au moins est toujours possible. */
-    private fun bends(): Sequence<Bend> = sequence {
-        if (bend.ticks > 0) yield(bend)
+    /** Des virages au hasard, puis les deux plus serrés : l'un d'eux au moins est toujours possible. */
+    private fun newBends(): Sequence<Bend> = sequence {
         for (attempt in 1..ATTEMPTS) yield(randomBend(isFree = attempt > ATTEMPTS / 2))
         for (side in listOf(1, -1)) yield(Bend(kind.sharpestTurn * side, SHORT_TICKS))
     }
@@ -163,6 +182,30 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
             return if (first == ENDLESS) first else maxOf(first, length(bend, hopTicks, -kind.sharpestTurn))
         }
 
+        /** Attrait de l'endroit où mène [bend] : la place devant et autour, sans se retourner juste après le départ. */
+        fun appeal(bend: Bend): Double {
+            val walk = start.copy()
+            var turn = turn
+            var around = kind.view
+            for (tick in 1..bend.ticks) {
+                turn += (bend.turn - turn).coerceIn(-kind.easing, kind.easing)
+                walk.yaw += turn
+                walk.step(Walk.Input(1, bend.left, true))
+                if (tick % LOOK_PERIOD == 0 || tick == bend.ticks) around = minOf(around, (0 until 8).minOf { room(walk, it * 45f, kind.view / 2) })
+            }
+            val ahead = room(walk, walk.yaw, kind.view)
+            val away = if (age < START_TICKS) abs(walk.yaw - startYaw) - WIDEST_START else 0f
+            return ahead + around * AROUND_WEIGHT - maxOf(away, 0f) * TURN_BACK_COST
+        }
+
+        /** Blocs praticables dans la direction [yaw], [max] au plus. */
+        private fun room(walk: Walk, yaw: Float, max: Int): Int {
+            val angle = Math.toRadians(yaw.toDouble())
+            var level = start.ground
+            for (distance in 1..max) level = heightAt(walk.x - sin(angle) * distance, walk.z + cos(angle) * distance, level) ?: return distance - 1
+            return max
+        }
+
         private fun length(bend: Bend, hopTicks: Int, circle: Float): Int {
             val walk = start.copy()
             var turn = turn
@@ -202,6 +245,16 @@ class Stroll(private val kind: LobbyWalk, private val random: Random = Random())
         const val ENDLESS = Int.MAX_VALUE
         const val ATTEMPTS = 30
         const val SHORT_TICKS = 10
+
+        /** Virages comparés avant d'en prendre un. */
+        const val CHOICES = 10
+        const val LOOK_PERIOD = 15
+        const val AROUND_WEIGHT = 2
+
+        /** Juste après le départ, il s'écarte peu de la direction où il regardait : chaque degré de plus coûte. */
+        const val START_TICKS = 100
+        const val WIDEST_START = 60f
+        const val TURN_BACK_COST = 0.15
 
         /** De quoi s'arrêter en pleine course avant le danger. */
         const val STOP_TICKS = 6
