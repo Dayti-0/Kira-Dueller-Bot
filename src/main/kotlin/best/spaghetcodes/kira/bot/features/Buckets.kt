@@ -105,7 +105,9 @@ class Buckets {
         if (slot < 0) return
         takeInHand(slot)
         val isAimed = holdAim(MAX_AIM_MS) { source(liquid) ?: player.positionVector }
-        if (isAimed && source(liquid) != null && click(slot)) poured = null
+        if (!isAimed || source(liquid) == null || !click(slot)) return
+        // Le serveur a pu refuser le seau : si la source est encore là un peu plus tard, il y reviendra
+        poured = Poured(liquid.liquid, liquid.near, Clock.now() + RETRY_MS, liquid.expiresAt)
     }
 
     /**
@@ -229,6 +231,9 @@ class Buckets {
         const val MAX_AIM_MS = 350
         const val MAX_CLICK_MS = 400
         const val MAX_SOAK_MS = 400
+
+        /** Le temps que le serveur montre si le liquide est repris. */
+        const val RETRY_MS = 1000L
 
         /** Passé ce temps, le liquide est loin derrière. */
         const val FORGET_MS = 60_000L

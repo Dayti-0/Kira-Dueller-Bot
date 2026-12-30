@@ -43,6 +43,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
 - Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer. Il ne pare jamais une flèche qui va le manquer.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
+- Sous un plafond de deux blocs de haut, le bot saute sans arrêt en courant : il passe plus vite.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
 - Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.

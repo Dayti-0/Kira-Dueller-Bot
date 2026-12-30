@@ -21,7 +21,8 @@ object Mouse {
 
     private var clicking = false
     private var leftHoldTicks = 0
-    private var isDigging = false
+    var isDigging = false
+        private set
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
 

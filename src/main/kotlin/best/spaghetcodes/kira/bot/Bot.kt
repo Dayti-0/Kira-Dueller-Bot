@@ -25,6 +25,7 @@ import best.spaghetcodes.kira.bot.player.Keys
 import best.spaghetcodes.kira.bot.player.LobbyMovement
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
+import best.spaghetcodes.kira.bot.player.LowCeiling
 import best.spaghetcodes.kira.bot.player.RecoilJump
 import best.spaghetcodes.kira.bot.player.StepJump
 import best.spaghetcodes.kira.bot.tuning.Learning
@@ -251,6 +252,7 @@ object Bot {
             }
             fight.strategy.avoidFire(player, opponent)
             StepJump.tick(player, opponent)
+            LowCeiling.tick(player)
             Movement.keepCourse(player)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
         } else if (isEndOfTick) {

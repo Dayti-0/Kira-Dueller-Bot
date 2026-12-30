@@ -60,6 +60,7 @@ object Scenario {
             Chapter("Têtes, pommes et lave") { uhcMeals() },
             Chapter("En feu") { uhcFire() },
             Chapter("Mur de planches et tour") { uhcBlocks() },
+            Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
         ),

@@ -180,7 +180,7 @@ Les durées et les distances viennent de duels simulés, avec un aller-retour de
 
 Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passage : il essaie chaque façon de marcher sur une demi-seconde et garde celle qui brûle le moins. En UHC, il garde aussi de la place avec la lave, là où marche le bot et là où un coup le pousserait. Il ne voit pas plus loin : devant une barrière de lave, il ne saurait que s'arrêter.
 
-`Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
+`Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Une case où la lave va s'étaler compte déjà comme de la lave : son niveau dit jusqu'où elle ira. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
 
 ## L'interface
 
