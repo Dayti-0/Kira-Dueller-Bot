@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.bot
 
 import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
@@ -30,6 +31,9 @@ abstract class Strategy(protected val match: Match) {
 
     /** Appelé deux fois par tick (début et fin) tant que l'adversaire est visible. */
     abstract fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float)
+
+    /** Appelé après [onTick] : corrige les touches pour ne pas marcher dans le feu ni la lave. */
+    open fun avoidFire(player: EntityPlayer, opponent: EntityPlayer?) = FireAvoidance.tick(player, opponent)
 
     /** Un coup a touché. Sert surtout à relancer le sprint : pas appelé si bloquer à l'épée vient de le faire. */
     open fun onHitLanded() {}

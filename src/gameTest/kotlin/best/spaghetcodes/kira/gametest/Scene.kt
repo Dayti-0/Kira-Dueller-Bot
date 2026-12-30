@@ -48,5 +48,17 @@ enum class Scene {
     PLANKS,
 
     /** L'adversaire attend en haut d'une tour, hors de portée de l'épée. */
-    PERCHED
+    PERCHED,
+
+    /** Deux laves posées à six blocs l'une de l'autre barrent le milieu du terrain, et l'adversaire attend derrière. */
+    LAVA_BARRIER,
+
+    /** Des laves barrent tout le terrain, d'un mur à l'autre : il faut sauter là où elles se touchent à peine. */
+    LAVA_WALL,
+
+    /** L'adversaire se bat comme d'habitude, entre quatre flaques de lave. */
+    LAVA_POOLS,
+
+    /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
+    SIEGE
 }

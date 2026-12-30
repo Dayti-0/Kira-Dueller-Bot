@@ -57,7 +57,9 @@ object Scenario {
             Chapter("Un duel en UHC") { duels(BotMode.UHC) },
             Chapter("Têtes, pommes et lave") { uhcMeals() },
             Chapter("En feu") { uhcFire() },
-            Chapter("Mur de planches et tour") { uhcBlocks() }
+            Chapter("Mur de planches et tour") { uhcBlocks() },
+            Chapter("Lave au sol") { uhcLava() },
+            Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
         ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },

@@ -181,7 +181,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
-        if (scene == Scene.ARCHER && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
+        if (scene in SHOOTING && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
         val hasBow = heldItem?.item is ItemBow
         val me = Point(posX, posY, posZ)
         fighter.tick(me, Point(target.posX, target.posY, target.posZ), keepsAway = hasBow, isSlowed = isUsingItem)
@@ -200,7 +200,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             val gap = RUSH_DISTANCE / fighter.distance
             setPosition(target.posX + (posX - target.posX) * gap, target.posY, target.posZ + (posZ - target.posZ) * gap)
         }
-        if (scene == Scene.ARCHER) {
+        if (scene in SHOOTING) {
             moveForward = 0f
             if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
@@ -234,7 +234,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.PERCHED)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL)
+
+        /** Celles où il ne fait que tirer. */
+        private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
 
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f

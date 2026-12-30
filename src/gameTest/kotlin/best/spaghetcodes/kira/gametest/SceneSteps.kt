@@ -272,6 +272,36 @@ suspend fun Steps.uhcBlocks() {
     }
 }
 
+/** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
+suspend fun Steps.uhcLava() {
+    for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {
+        scene(BotMode.UHC, scene, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+            explain(
+                Report.check("UHC : il franchit $name", it.isAcross && it.swordHits >= 3, "en ${it.seconds} s, ${it.swordHits} coups"),
+                Report.check("UHC : il ne touche pas cette lave", it.lavaTicks == 0, "${it.lavaTicks} ticks")
+            )
+        }
+    }
+    scene(BotMode.UHC, Scene.LAVA_POOLS, seconds = 45) { false }?.let {
+        Report.note("UHC : entre quatre flaques, ${it.nearLavaTicks} ticks à moins d'un bloc de la lave sur ${it.fightTicks}")
+        explain(
+            Report.check("UHC : il se bat sans aller dans la lave", it.lavaTicks <= 20 && it.swordHits >= 5, "${it.lavaTicks} ticks dedans, ${it.swordHits} coups"),
+            Report.check("UHC : il se tient à l'écart de la lave", it.nearLavaTicks * 5 <= it.fightTicks, "${it.nearLavaTicks} ticks sur ${it.fightTicks}")
+        )
+    }
+}
+
+/** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
+suspend fun Steps.uhcSiege() {
+    val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
+    val arrows = duel.arrowsFaced.filter { it.isOver }
+    val hits = arrows.count { it.isHit }
+    explain(
+        Report.check("UHC : il s'abrite derrière ses planches", duel.planksUsed >= 2, "${duel.planksUsed} planches"),
+        Report.check("UHC : ses planches arrêtent les flèches", arrows.size >= 10 && hits * 4 <= arrows.size, "touché $hits fois sur ${arrows.size}")
+    )
+}
+
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */
 suspend fun Steps.appleOrPotion() {
     var mealsBefore = 0

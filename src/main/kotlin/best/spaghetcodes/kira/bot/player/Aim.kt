@@ -63,6 +63,9 @@ object Aim {
     /** Cap imposé, comme l'angle de Minecraft : le temps de courir ailleurs que vers l'adversaire. */
     var heldYaw: Float? = null
 
+    /** Le regard doit être en place tout de suite, même si l'adversaire est loin : le temps de poser un bloc. */
+    var isHurried = false
+
     /** Tourne le dos à l'adversaire et garde ce cap. */
     var isFleeing = false
         set(value) {
@@ -100,6 +103,7 @@ object Aim {
         slowTurn.reset()
         heldPitch = null
         heldYaw = null
+        isHurried = false
         isFleeing = false
     }
 
@@ -119,7 +123,7 @@ object Aim {
         val pitch = ((wanted[1] - player.rotationPitch) + RandomUtils.randomDoubleInRange(-noise, noise)).toFloat()
 
         val slowdown = when {
-            distance <= 10f || abs(yaw) > LARGE_TURN -> 1.0f
+            isHurried || distance <= 10f || abs(yaw) > LARGE_TURN -> 1.0f
             distance <= 20f -> 0.6f
             distance <= 30f -> 0.4f
             else -> 0.2f

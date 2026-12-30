@@ -18,7 +18,6 @@ import best.spaghetcodes.kira.bot.control.Taunt
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Controls
-import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Keys
 import best.spaghetcodes.kira.bot.player.LobbyMovement
@@ -242,7 +241,7 @@ object Bot {
             } else {
                 guarded(fight) { fight.strategy.onSearch(player) }
             }
-            FireAvoidance.tick(player, opponent)
+            fight.strategy.avoidFire(player, opponent)
             StepJump.tick(player, opponent)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
         } else if (isEndOfTick) {
