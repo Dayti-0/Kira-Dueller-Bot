@@ -69,6 +69,8 @@ interface Settings {
     var sendAutoGG: Boolean
     var ggMessage: String
     var ggDelay: Int
+
+    /** N'est plus dans le menu, car le bot n'écrit plus de lui-même dans le chat. L'option « Anti-détection » en tient encore compte. */
     var disableChatMessages: Boolean
 
     // --- Affichage

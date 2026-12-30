@@ -20,7 +20,7 @@ import net.minecraftforge.fml.client.FMLClientHandler
  *
  * Si c'est le joueur qui est parti, ou si le compte est banni, [onGiveUp] est appelé à la place.
  */
-class Reconnector(private val onGiveUp: (messageKey: String) -> Unit) {
+class Reconnector(private val onGiveUp: (reason: String) -> Unit) {
 
     private val plan = ReconnectPlan(RandomUtils::randomIntInRange)
     private var attempt: Task? = null
@@ -80,11 +80,11 @@ class Reconnector(private val onGiveUp: (messageKey: String) -> Unit) {
         when {
             server == null -> {}
             quitOnPurpose -> tryAgain()
-            screen !is GuiDisconnected -> onGiveUp("kira.msg.leftServer")
+            screen !is GuiDisconnected -> onGiveUp("kira.stop.leftServer")
             else -> {
                 val reason = reasonOf(screen)
                 KiraLog.info("Connexion perdue : $reason")
-                if (ReconnectPlan.isBan(reason)) onGiveUp("kira.msg.banned") else tryAgain()
+                if (ReconnectPlan.isBan(reason)) onGiveUp("kira.stop.banned") else tryAgain()
             }
         }
         quitOnPurpose = false
@@ -94,7 +94,7 @@ class Reconnector(private val onGiveUp: (messageKey: String) -> Unit) {
         val delay = plan.nextDelayMs(serverRestart = restartAddress != null)
         if (delay == null) {
             KiraLog.warn("Reconnexion abandonnée après ${ReconnectPlan.MAX_ATTEMPTS} essais")
-            onGiveUp("kira.msg.reconnectFailed")
+            onGiveUp("kira.stop.reconnectFailed")
             return
         }
         attempt = Tasks.session.after(delay) {

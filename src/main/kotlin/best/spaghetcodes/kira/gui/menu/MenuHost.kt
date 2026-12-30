@@ -13,7 +13,9 @@ class BotStatus(
     val phase: Phase,
     val mode: BotMode,
     val opponent: String?,
-    val runningMs: Long
+    val runningMs: Long,
+    /** Pourquoi le bot s'est arrêté, quand ce n'est pas le joueur qui l'a fait. */
+    val stopReason: String? = null
 )
 
 /** Ce que le menu montre et commande : le vrai jeu ([GameMenuHost]), ou un exemple dans les tests. */

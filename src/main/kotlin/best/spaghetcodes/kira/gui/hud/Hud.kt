@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.gui.render.Canvas
 import best.spaghetcodes.kira.gui.render.GlRenderer
 import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.tr
 import net.minecraftforge.client.event.RenderGameOverlayEvent
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 
@@ -50,7 +51,7 @@ object Hud {
         val width = mc.displayWidth
         val height = mc.displayHeight
         val scale = HudPanel.scale(width, height, Kira.settings)
-        val box = HudPanel.place(width / scale, height / scale, Kira.settings)
+        val box = HudPanel.place(width / scale, height / scale, Kira.settings, hasReason = content.stopReason != null)
         val wanted = Drawn(content, box, width, height, scale, Screens.atlas.generation)
         if (wanted != drawn || Screens.atlas.isFull) {
             canvas.begin(width, height, scale)
@@ -61,6 +62,7 @@ object Hud {
     }
 
     private fun currentContent() = HudContent.of(
-        Bot.isRunning, Bot.mode, Stats.session(), Bot.runningMs, Mouse.clicksPerSecond, Kira.settings.hudDetails
+        Bot.isRunning, Bot.mode, Stats.session(), Bot.runningMs, Mouse.clicksPerSecond, Kira.settings.hudDetails,
+        Bot.stopReason?.let { tr(it) }
     )
 }
