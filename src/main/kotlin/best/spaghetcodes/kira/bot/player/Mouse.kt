@@ -21,6 +21,7 @@ object Mouse {
 
     private var clicking = false
     private var leftHoldTicks = 0
+    private var isDigging = false
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
 
@@ -42,6 +43,18 @@ object Mouse {
         clicking = false
         nextClickAt = 0L
         clicksPerSecond = 0
+    }
+
+    /** Tient le clic gauche enfoncé, pour casser le bloc visé. */
+    fun dig() {
+        stopClicking()
+        isDigging = true
+        Keys.press(Key.ATTACK)
+    }
+
+    fun stopDigging() {
+        isDigging = false
+        Keys.release(Key.ATTACK)
     }
 
     /**
@@ -75,7 +88,7 @@ object Mouse {
             cadence.reset()
             if (canClick) clickWhenDue(player)
         }
-        if (leftHoldTicks > 0) leftHoldTicks-- else Keys.release(Key.ATTACK)
+        if (leftHoldTicks > 0) leftHoldTicks-- else if (!isDigging) Keys.release(Key.ATTACK)
     }
 
     private fun canReach(player: EntityPlayer, target: EntityPlayer): Boolean =

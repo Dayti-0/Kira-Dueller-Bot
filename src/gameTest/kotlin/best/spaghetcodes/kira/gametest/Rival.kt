@@ -88,7 +88,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         motionZ = current.zCoord
         val target = target
         when {
-            target == null || scene == Scene.WALL -> rest()
+            target == null || scene in WAITING -> waitThere()
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             else -> fight(target)
@@ -103,6 +103,13 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     /** Le jeu d'origine ignore les coups sans dégâts entre joueurs. Les serveurs comme Hypixel, non : la canne repousse. */
     override fun attackEntityFrom(source: DamageSource, amount: Float): Boolean =
         super.attackEntityFrom(source, if (amount == 0f) HARMLESS_DAMAGE else amount)
+
+    /** Attend sur place. Tombé de sa tour, il y remonte. */
+    private fun waitThere() {
+        rest()
+        val top = rules.towerTop
+        if (scene == Scene.PERCHED && target != null && posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
 
     private fun rest() {
         stand()
@@ -225,6 +232,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
     companion object {
         const val NAME = "Rival"
+
+        /** Les situations où il ne fait qu'attendre. */
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.PERCHED)
 
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f

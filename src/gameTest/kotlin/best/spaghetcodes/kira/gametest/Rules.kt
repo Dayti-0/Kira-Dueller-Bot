@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gametest
 
+import net.minecraft.block.Block
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.init.Blocks
@@ -75,7 +76,24 @@ enum class Rules(
             potion(SPEED), potion(FIRE_RESISTANCE)
         ) + List(4) { potion(SPLASH_HEALING) } + stack(Items.cooked_beef, 16) + List(3) { potion(SPEED) } + List(24) { potion(SPLASH_HEALING) },
         DIAMOND_ARMOR
+    ),
+
+    /** La canne est rangée dans l'inventaire : le bot doit l'y prendre. */
+    UHC(
+        "UHC Duel", "duels_uhc_duel",
+        listOf(
+            stack(Items.diamond_sword).with(Enchantment.sharpness, 3), stack(Items.bow).with(Enchantment.power, 2),
+            stack(Items.diamond_axe), stack(Items.golden_apple, 6), goldenHeads(3), stack(Items.lava_bucket), stack(Items.water_bucket),
+            stack(Item.getItemFromBlock(Blocks.planks), 64), stack(Items.diamond_pickaxe).with(Enchantment.efficiency, 5),
+            stack(Items.fishing_rod), stack(Item.getItemFromBlock(Blocks.planks), 64), stack(Items.lava_bucket), stack(Items.water_bucket),
+            stack(Items.arrow, 24)
+        ),
+        DIAMOND_ARMOR
     );
+
+    /** En UHC, la vie ne remonte pas toute seule. */
+    val healsWithTime: Boolean
+        get() = this != UHC
 
     fun equip(player: EntityPlayerMP) {
         player.inventory.clear()
@@ -125,8 +143,23 @@ enum class Rules(
     /** Dresse au milieu du terrain un mur à contourner, ou l'enlève. */
     fun setWall(world: WorldServer, isRaised: Boolean) = fill(world, isRaised, -WALL_HALF_WIDTH..WALL_HALF_WIDTH, 0..2, 0..0)
 
-    private fun fill(world: WorldServer, isRaised: Boolean, xs: IntRange, ys: IntRange, zs: IntRange) {
-        val block = if (isRaised) Blocks.stonebrick.defaultState else Blocks.air.defaultState
+    /** Barre le terrain d'un mur de planches, trop haut pour être sauté, ou l'enlève. */
+    fun setPlanks(world: WorldServer, isRaised: Boolean) =
+        fill(world, isRaised, 1 - HALF_WIDTH until HALF_WIDTH, 0..2, 0..0, Blocks.planks)
+
+    /** Le haut de la tour de [setTower]. */
+    val towerTop: Vec3
+        get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
+
+    /** Dresse la tour où l'adversaire se réfugie, ou l'enlève. */
+    fun setTower(world: WorldServer, isRaised: Boolean) =
+        fill(world, isRaised, 0..0, 0 until TOWER_HEIGHT, TOWER_OFFSET..TOWER_OFFSET, Blocks.planks)
+
+    /** Enlève tout ce que les joueurs ont posé ou versé. */
+    fun clear(world: WorldServer) = fill(world, false, 1 - HALF_WIDTH until HALF_WIDTH, 0..4, 1 - HALF_LENGTH until HALF_LENGTH)
+
+    private fun fill(world: WorldServer, isRaised: Boolean, xs: IntRange, ys: IntRange, zs: IntRange, material: Block = Blocks.stonebrick) {
+        val block = if (isRaised) material.defaultState else Blocks.air.defaultState
         for (x in xs) for (y in ys) for (z in zs) world.setBlockState(center.add(x, y, z), block, NO_UPDATE)
     }
 
@@ -152,6 +185,8 @@ enum class Rules(
         private const val FAR_END = 26
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9
+        private const val TOWER_HEIGHT = 4
+        private const val TOWER_OFFSET = 8
 
         /** Prévient les joueurs, mais pas les blocs voisins. */
         private const val NO_UPDATE = 2
@@ -171,6 +206,11 @@ private const val FIRE_RESISTANCE = 8259
 private const val SPLASH_HEALING = 16421
 
 private fun stack(item: Item, count: Int = 1) = ItemStack(item, count)
+
+/** Comme sur Hypixel : des têtes de joueur qui portent ce nom, et que le serveur fait manger d'un clic. */
+private fun goldenHeads(count: Int) = ItemStack(Items.skull, count, PLAYER_HEAD).setStackDisplayName("§6Golden Head")
+
+private const val PLAYER_HEAD = 3
 
 private fun potion(kind: Int) = ItemStack(Items.potionitem, 1, kind)
 

@@ -39,5 +39,14 @@ enum class Scene {
     POTION,
 
     /** L'adversaire se bat comme d'habitude, et le joueur perd deux cœurs toutes les deux secondes. */
-    DRAINED
+    DRAINED,
+
+    /** L'adversaire se bat comme d'habitude, et le joueur prend feu régulièrement. */
+    ABLAZE,
+
+    /** Un mur de planches barre tout le terrain, et l'adversaire attend derrière. */
+    PLANKS,
+
+    /** L'adversaire attend en haut d'une tour, hors de portée de l'épée. */
+    PERCHED
 }

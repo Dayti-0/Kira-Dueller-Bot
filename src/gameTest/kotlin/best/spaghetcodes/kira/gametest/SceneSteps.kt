@@ -210,6 +210,44 @@ suspend fun Steps.splashHealing() {
     Report.check("NoDebuff : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
 }
 
+/** Il perd sa vie sans arrêt et rien ne la lui rend : il doit manger, à l'abri de sa lave, puis reprendre celle-ci. */
+suspend fun Steps.uhcMeals() {
+    var full = 0
+    val duel = scene(BotMode.UHC, Scene.DRAINED, seconds = 75) {
+        if (full == 0) full = it.fullBuckets
+        it.heads == 3 && it.consumed >= 4 && it.lavaPoured > 0 && it.fullBuckets == full
+    } ?: return
+    val detail = "${duel.heads} têtes et ${duel.consumed} pommes en ${duel.seconds} s"
+    Report.check("UHC : il mange ses têtes et ses pommes", duel.heads == 3 && duel.consumed >= 4, detail)
+    Report.check("UHC : il verse de la lave pour manger", duel.lavaPoured > 0, "${duel.lavaPoured} fois")
+    Report.check("UHC : il reprend sa lave", duel.fullBuckets == full, "${duel.fullBuckets} seaux pleins sur $full")
+    Report.check("UHC : il referme toujours l'inventaire", mc.currentScreen == null, mc.currentScreen)
+}
+
+/** En feu, il s'éteint avec son eau au lieu de brûler huit secondes, et reprend le seau. */
+suspend fun Steps.uhcFire() {
+    var full = 0
+    val duel = scene(BotMode.UHC, Scene.ABLAZE, seconds = 60) {
+        if (full == 0) full = it.fullBuckets
+        it.timesSetAlight >= 4 && !mc.thePlayer.isBurning && it.fullBuckets == full
+    } ?: return
+    val average = duel.alightTicks / 20f / duel.timesSetAlight.coerceAtLeast(1)
+    val detail = "%.1f s en flammes à chaque fois, ${duel.waterPoured} seaux pour ${duel.timesSetAlight} feux".format(average)
+    Report.check("UHC : il éteint le feu qu'il a sur lui", duel.waterPoured >= 3 && average <= 2, detail)
+    Report.check("UHC : il reprend son eau", duel.fullBuckets == full, "${duel.fullBuckets} seaux pleins sur $full")
+}
+
+/** Un mur de planches ou une tour ne protègent pas l'adversaire. */
+suspend fun Steps.uhcBlocks() {
+    scene(BotMode.UHC, Scene.PLANKS, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+        Report.check("UHC : il casse le mur qui le sépare de l'adversaire", it.isAcross, "en ${it.seconds} s")
+        Report.check("UHC : il reprend ensuite l'épée", it.swordHits >= 3, "${it.swordHits} coups")
+    }
+    scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
+        Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s")
+    }
+}
+
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */
 suspend fun Steps.appleOrPotion() {
     var mealsBefore = 0

@@ -177,6 +177,12 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
     BotMode.BOW -> Report.check("Bow : il tire à l'arc et touche", duel.arrowHits > 0, "${duel.arrowHits} sur ${duel.arrows}")
     BotMode.BLITZ -> Report.check("Blitz : il se sert de son arc", duel.arrows + duel.droppedArrows > 0, duel.arrows)
     BotMode.NODEBUFF -> Report.check("NoDebuff : il boit sa vitesse et sa résistance au feu", duel.consumed >= 2, duel.consumed)
+    BotMode.UHC -> {
+        Report.check("UHC : il mange une pomme ou une tête", duel.consumed + duel.heads > 0, "${duel.consumed} pommes, ${duel.heads} têtes")
+        Report.check("UHC : il prend sa canne dans l'inventaire et la lance", duel.rods > 0, duel.rods)
+        Report.note("UHC : ${duel.lavaPoured} laves et ${duel.waterPoured} eaux versées")
+        rodWear(mode, duel)
+    }
     BotMode.SUMO, BotMode.BOXING -> true
 }
 

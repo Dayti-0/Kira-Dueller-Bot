@@ -11,7 +11,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Évite le feu au sol : le contourne, saute par-dessus, ou en sort au plus vite.
+ * Évite le feu et la lave au sol : le contourne, saute par-dessus, ou en sort au plus vite.
  *
  * Essaie d'avance chaque façon de marcher sur une demi-seconde, et garde celle qui brûle le moins sans trop
  * s'écarter de là où la stratégie voulait aller. Le regard ne change pas : le bot continue de viser l'adversaire.
@@ -40,7 +40,7 @@ object FireAvoidance {
     private fun firesAround(player: EntityPlayer): List<BlockPos> {
         val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
         return BlockPos.getAllInBox(feet.add(-RADIUS, -1, -RADIUS), feet.add(RADIUS, 1, RADIUS))
-            .filter { mc.theWorld.getBlockState(it).block === Blocks.fire }
+            .filter { mc.theWorld.getBlockState(it).block in BURNING }
     }
 
     private fun isTouched(fire: BlockPos, x: Double, y: Double, z: Double): Boolean =
@@ -49,6 +49,8 @@ object FireAvoidance {
     private class Plan(private val player: EntityPlayer, opponent: EntityPlayer?, private val fires: List<BlockPos>) {
 
         private val ground = WorldUtils.groundBelow(player)
+
+        private val lava = fires.filter { mc.theWorld.getBlockState(it).block !== Blocks.fire }
 
         private val wanted = Walk.Input(
             axis(Key.FORWARD, Key.BACK), axis(Key.LEFT, Key.RIGHT), Keys.isHeld(Key.JUMP)
@@ -83,7 +85,8 @@ object FireAvoidance {
                 walk.step(way)
                 if (fires.any { isTouched(it, walk.x, walk.y, walk.z) }) {
                     ticks++
-                    if (++inFire >= IGNITION_TICKS) ignites = true
+                    // La lave enflamme dès qu'on la touche
+                    if (++inFire >= IGNITION_TICKS || lava.any { isTouched(it, walk.x, walk.y, walk.z) }) ignites = true
                 } else {
                     inFire = 0
                 }
@@ -107,6 +110,8 @@ object FireAvoidance {
 
     /** Ce que coûte une façon de marcher : [ticks] dans le feu, si le joueur s'y enflamme, et s'il y est encore à la fin. */
     private class Burn(val ticks: Int, val ignites: Boolean, val endsInFire: Boolean)
+
+    private val BURNING by lazy { setOf(Blocks.fire, Blocks.lava, Blocks.flowing_lava) }
 
     private const val RADIUS = 4
     private const val TICKS = 12

@@ -90,8 +90,10 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         if (!select()) break
         pause(80..130)
         val stack = HeldStack.read()
-        Mouse.rightClick(HOLD_MS)
-        if (waitUntil(START_TIMEOUT_MS) { isUsingItem() }) {
+        // Une tête en or se mange d'un clic : le tenir plus longtemps en mangerait une deuxième
+        val isInstant = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
+        Mouse.rightClick(if (isInstant) CLICK_MS else HOLD_MS)
+        if (waitUntil(if (isInstant) ANSWER_TIMEOUT_MS else START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
             waitUntil(HOLD_MS) { !isUsingItem() || stack.isConsumed() }
             // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
@@ -127,3 +129,9 @@ private class HeldStack(private val slot: Int, private val item: Item?, private 
 /** Manger ou boire prend 1,6 s : la marge couvre la latence. */
 private const val HOLD_MS = 2600
 private const val START_TIMEOUT_MS = 300
+
+/** Assez pour ne pas se perdre entre deux ticks, trop peu pour que le jeu clique deux fois. */
+private const val CLICK_MS = 120
+
+/** Le serveur seul sait que la tête est mangée : le temps d'un aller-retour. */
+private const val ANSWER_TIMEOUT_MS = 700

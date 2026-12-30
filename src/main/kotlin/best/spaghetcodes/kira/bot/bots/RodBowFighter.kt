@@ -72,6 +72,23 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     protected open fun onBowDrawn() {}
 
+    /** Vrai si la vie remonte assez pour qu'il vaille la peine de se tenir à l'écart. */
+    protected open val canWaitForHealth: Boolean
+        get() = true
+
+    protected val isRodReady: Boolean
+        get() = rod.isReady && Inventory.has("rod")
+
+    protected fun castRod(opponent: EntityPlayer, distance: Float) = rod.cast(opponent, distance)
+
+    /** Rend le regard et les touches avant un autre geste. */
+    protected fun standDown() {
+        chase.stop()
+        approach.stop()
+        Strafe.stop()
+        Movement.stopJumping()
+    }
+
     // --- Déroulement
 
     protected fun startFight() {
@@ -101,7 +118,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
-        if (defence.tick(player, opponent, distance)) return chase.stop()
+        if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         if (chase.isKeptAway && tryBow(player, distance, turnsAway)) return
         if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return

@@ -11,6 +11,7 @@ import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.entity.projectile.EntityPotion
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
@@ -105,6 +106,26 @@ class Duel(
     @Volatile var healed = 0f
         private set
     private var drainedHealth = 20f
+
+    /** Têtes en or mangées, seaux versés, et ticks passés en flammes, en tout et d'affilée au plus. */
+    @Volatile var heads = 0
+        private set
+    @Volatile var lavaPoured = 0
+        private set
+    @Volatile var waterPoured = 0
+        private set
+    @Volatile var alightTicks = 0
+        private set
+    @Volatile var timesSetAlight = 0
+        private set
+
+    /** Seaux pleins que le joueur a sur lui : tous, s'il a repris ce qu'il a versé. */
+    val fullBuckets: Int
+        get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
+
+    /** Le joueur est passé de l'autre côté du milieu du terrain. */
+    val isAcross: Boolean
+        get() = player.posZ > rules.center.z + 1
 
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
@@ -228,7 +249,7 @@ class Duel(
     private val startsAt = wait * TICKS_PER_SECOND
     private var endedAt = 0
 
-    /** Deux des neuf modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
+    /** Deux des dix modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
     private val isFrench = rules == Rules.BLITZ || rules == Rules.BOXING
 
     fun tick() {
@@ -343,15 +364,31 @@ class Duel(
 
     /** Le terrain que demande la situation, le temps du combat. */
     private fun setTerrain(isChanged: Boolean) {
+        if (rules == Rules.UHC && !isChanged) rules.clear(world)
         when (scene) {
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
+            Scene.PLANKS -> rules.setPlanks(world, isChanged)
+            Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.FIRE -> {
                 fires.forEach { world.setBlockToAir(it) }
                 fires.clear()
             }
             else -> {}
         }
+    }
+
+    /** Le jeu ne rend de la vie qu'à un joueur rassasié. À ce niveau, il peut encore courir. */
+    private fun stopHealing() {
+        player.foodStats.foodLevel = HUNGRY
+        rival.foodStats.foodLevel = HUNGRY
+    }
+
+    private fun setAlight() {
+        if (player.isBurning) alightTicks++
+        if (fightTicks % ALIGHT_PERIOD != 0) return
+        player.setFire(ALIGHT_SECONDS)
+        timesSetAlight++
     }
 
     private fun followPlayer() {
@@ -415,11 +452,13 @@ class Duel(
     private fun fightingTick() {
         fightTicks++
         followPlayer()
+        if (!rules.healsWithTime) stopHealing()
         when (scene) {
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
             Scene.POTION -> player.health = HURT_HEALTH
             Scene.DRAINED -> drain()
+            Scene.ABLAZE -> setAlight()
             else -> {}
         }
         flights.entries.removeAll { (flight, speed) ->
@@ -516,6 +555,23 @@ class Duel(
         if (state == State.FIGHTING && entity === player) consumed++
     }
 
+    /** Vrai si le joueur vient de manger la tête en or qu'il a en main, comme Hypixel le permet d'un clic. */
+    fun eatHead(entity: EntityPlayer): Boolean {
+        val held = entity.heldItem
+        if (state != State.FIGHTING || held?.item !== Items.skull) return false
+        if (--held.stackSize <= 0) entity.inventory.setInventorySlotContents(entity.inventory.currentItem, null)
+        entity.addPotionEffect(PotionEffect(Potion.regeneration.id, HEAD_REGENERATION_TICKS, 1))
+        entity.addPotionEffect(PotionEffect(Potion.absorption.id, HEAD_ABSORPTION_TICKS, 0))
+        if (entity === player) heads++
+        return true
+    }
+
+    fun onBucket(entity: EntityPlayer, bucket: Item) {
+        if (state != State.FIGHTING || entity !== player) return
+        if (bucket === Items.lava_bucket) lavaPoured++
+        if (bucket === Items.water_bucket) waterPoured++
+    }
+
     fun onBlocked(entity: EntityPlayer) {
         if (state == State.FIGHTING && entity === player) blocks++
     }
@@ -585,6 +641,14 @@ class Duel(
         /** Points de vie perdus à chaque fois, et ticks entre deux fois. */
         const val DRAIN = 4f
         const val DRAIN_PERIOD = 40
+
+        /** Dix secondes de régénération II, deux minutes d'absorption. */
+        const val HEAD_REGENERATION_TICKS = 200
+        const val HEAD_ABSORPTION_TICKS = 2400
+        const val HUNGRY = 17
+
+        const val ALIGHT_PERIOD = 200
+        const val ALIGHT_SECONDS = 8
 
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10

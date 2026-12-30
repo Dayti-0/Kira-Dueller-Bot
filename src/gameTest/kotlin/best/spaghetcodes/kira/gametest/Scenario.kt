@@ -53,6 +53,12 @@ object Scenario {
             Chapter("Presque mort") { recovery() },
             Chapter("Potions de soin à jeter") { splashHealing() }
         ),
+        "uhc" to listOf(
+            Chapter("Un duel en UHC") { duels(BotMode.UHC) },
+            Chapter("Têtes, pommes et lave") { uhcMeals() },
+            Chapter("En feu") { uhcFire() },
+            Chapter("Mur de planches et tour") { uhcBlocks() }
+        ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },

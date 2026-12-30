@@ -26,7 +26,8 @@ enum class BotMode(
     BOXING("Boxing", "/play duels_boxing_duel"),
     BOW("Bow", "/play duels_bow_duel"),
     BLITZ("Blitz", "/play duels_blitz_duel", hasSwordBlock = true),
-    NODEBUFF("NoDebuff", "/play duels_potion_duel", hasSwordBlock = true);
+    NODEBUFF("NoDebuff", "/play duels_potion_duel", hasSwordBlock = true),
+    UHC("UHC", "/play duels_uhc_duel", hasSwordBlock = true);
 
     companion object {
         private val all = values()

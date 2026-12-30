@@ -21,6 +21,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent
+import net.minecraftforge.event.entity.player.FillBucketEvent
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 import net.minecraftforge.fml.common.gameevent.TickEvent
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -221,10 +222,19 @@ object FakeHypixel {
         if (!event.entity.worldObj.isRemote && event.item.item is ItemSword) duel?.onBlocked(event.entityPlayer)
     }
 
-    /** La feuille de papier donnée à la fin d'une partie relance le même duel. */
+    @SubscribeEvent
+    fun onBucket(event: FillBucketEvent) {
+        if (!event.world.isRemote) duel?.onBucket(event.entityPlayer, event.current.item)
+    }
+
+    /** Une tête en or se mange d'un clic. La feuille de papier donnée à la fin d'une partie relance le même duel. */
     @SubscribeEvent
     fun onUse(event: PlayerInteractEvent) {
         val player = event.entityPlayer as? EntityPlayerMP ?: return
+        if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && duel?.eatHead(player) == true) {
+            event.isCanceled = true
+            return
+        }
         val finished = duel?.takeIf { it.state == Duel.State.FINISHED } ?: return
         if (event.action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK || player.heldItem?.item !== Items.paper || wanted != null) return
         commands += "papier"

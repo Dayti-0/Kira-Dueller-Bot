@@ -414,3 +414,8 @@ kira.param.healHealth=Health at which to throw a potion
 kira.param.doubleHealHealth=Health at which to throw two of them
 kira.param.refillDistance=Distance to refill the hotbar (blocks)
 kira.param.chasePearlDistance=Distance to catch up with a pearl (blocks)
+
+kira.param.headHealth=Health at which to eat a golden head
+kira.param.appleHealth=Health at which to eat a golden apple
+kira.param.dangerHealth=Health at which to eat without waiting
+kira.param.appleDistance=Distance at which to eat an apple (blocks)

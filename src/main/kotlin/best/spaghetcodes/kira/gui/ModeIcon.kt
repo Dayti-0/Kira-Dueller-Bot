@@ -15,4 +15,5 @@ val BotMode.icon: Icon
         BotMode.BOW -> Icon.TARGET
         BotMode.BLITZ -> Icon.FLASK
         BotMode.NODEBUFF -> Icon.HEART
+        BotMode.UHC -> Icon.CROWN
     }
