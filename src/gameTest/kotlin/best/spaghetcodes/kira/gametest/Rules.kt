@@ -93,6 +93,11 @@ enum class Rules(
             stack(Items.arrow, 24)
         ),
         DIAMOND_ARMOR
+    ),
+    BOW_SPLEEF(
+        "Bow Spleef Duel", "duels_bowspleef_duel",
+        listOf(stack(Items.bow).with(Enchantment.infinity, 1).with(Enchantment.flame, 1), stack(Items.arrow), stack(Items.feather)),
+        startDistance = 27.0, isHarmless = true
     );
 
     /** En UHC, la vie ne remonte pas toute seule. */
@@ -116,7 +121,11 @@ enum class Rules(
 
     /** Milieu du terrain. Celui de Sumo est à l'origine du monde, comme sur Hypixel. */
     val center: BlockPos
-        get() = if (this == SUMO) BlockPos(0, 60, 0) else BlockPos(200 * (ordinal + 1), 4, 0)
+        get() = when (this) {
+            SUMO -> BlockPos(0, 60, 0)
+            BOW_SPLEEF -> BlockPos(200 * (ordinal + 1), 60, 0)
+            else -> BlockPos(200 * (ordinal + 1), 4, 0)
+        }
 
     /** Là où commence le joueur. L'adversaire est en face, à [startDistance] blocs. */
     val start: Vec3
@@ -218,6 +227,12 @@ enum class Rules(
             }
             return
         }
+        if (this == BOW_SPLEEF) {
+            for (x in -SPLEEF_RADIUS..SPLEEF_RADIUS) for (z in -SPLEEF_RADIUS..SPLEEF_RADIUS) {
+                if (x * x + z * z <= SPLEEF_RADIUS * SPLEEF_RADIUS) world.setBlockState(center.add(x, -1, z), Blocks.tnt.defaultState, NO_UPDATE)
+            }
+            return
+        }
         for (x in -HALF_WIDTH..HALF_WIDTH) for (z in -HALF_LENGTH..HALF_LENGTH) {
             if (abs(x) == HALF_WIDTH || abs(z) == HALF_LENGTH) for (y in 0..4) world.setBlockState(center.add(x, y, z), stone, NO_UPDATE)
         }
@@ -229,6 +244,9 @@ enum class Rules(
 
         /** Donne la même plateforme que sur le serveur : 17 blocs de large, dont 5 à chaque bout. */
         private const val SUMO_RADIUS = 8.5
+
+        /** Celui de la carte Courtyard, qui n'a qu'un étage. */
+        const val SPLEEF_RADIUS = 20
         private const val FAR_END = 26
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9

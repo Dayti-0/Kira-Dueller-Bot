@@ -82,6 +82,7 @@ ICONS = {
     0xE037: "fill/flask",
     0xE038: "fill/heart",
     0xE039: "fill/crown",
+    0xE03A: "fill/feather",
 }
 
 

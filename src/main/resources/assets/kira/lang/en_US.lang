@@ -435,6 +435,9 @@ kira.param.startHopDelayMs=Wait before the first jump (ms)
 kira.param.blockZoneLockMs=Time between two jumps (ms)
 kira.param.rearmInnerDist=Distance of close jumps (blocks)
 kira.param.zoneRearmDelayMs=Time between two close jumps (ms)
+
+kira.param.spleefDistance=Distance kept from the opponent (blocks)
+
 kira.param.attackStartDist=Distance to always hit (blocks)
 kira.param.attackLatchMs=Shortest duration of an attack (ms)
 kira.param.hardAttackDist=Distance to hit when the aim is good (blocks)

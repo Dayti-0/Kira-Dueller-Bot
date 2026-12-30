@@ -9,22 +9,23 @@ import kotlin.math.sin
  * La marche d'un joueur, refaite tick par tick avec les règles du jeu, sur un sol plat de hauteur [ground] : dit
  * où mènent des touches avant de les enfoncer.
  *
- * @property ground hauteur du sol
+ * @property ground hauteur du sol. Peut changer d'un tick à l'autre, là où il y a des trous
  * @property yaw direction du regard, comme dans Minecraft : 0 vers les z croissants. Peut changer d'un tick à l'autre
+ * @property isUsingItem vrai pendant qu'il bande son arc ou pare : il avance bien moins vite
  * @param walkSpeed vitesse de marche du joueur sans courir, 0,1 sans potion
  */
 class Walk(
-    x: Double, y: Double, z: Double, val ground: Double,
+    x: Double, y: Double, z: Double, var ground: Double,
     private var motionX: Double = 0.0, private var motionY: Double = 0.0, private var motionZ: Double = 0.0,
-    var yaw: Float = 0f, private val walkSpeed: Double = 0.1, private val isUsingItem: Boolean = false
+    var yaw: Float = 0f, private val walkSpeed: Double = 0.1, var isUsingItem: Boolean = false
 ) {
 
     /** Des touches tenues. [forward] et [left] valent -1, 0 ou 1. */
     class Input(val forward: Int, val left: Int, val jumps: Boolean)
 
-    constructor(player: EntityPlayer, ground: Double) : this(
+    constructor(player: EntityPlayer, ground: Double, isUsingItem: Boolean = player.isUsingItem) : this(
         player.posX, player.posY, player.posZ, ground, player.motionX, player.motionY, player.motionZ, player.rotationYaw,
-        player.aiMoveSpeed / if (player.isSprinting) SPRINT_BONUS else 1.0, player.isUsingItem
+        player.aiMoveSpeed / if (player.isSprinting) SPRINT_BONUS else 1.0, isUsingItem
     ) {
         isOnGround = player.onGround
     }

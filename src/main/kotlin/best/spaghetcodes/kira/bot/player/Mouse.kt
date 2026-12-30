@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.Task
 import best.spaghetcodes.kira.utils.Tasks
+import net.minecraft.client.settings.KeyBinding
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
 import kotlin.math.roundToInt
@@ -64,6 +65,9 @@ object Mouse {
         isDigging = false
         Keys.release(Key.ATTACK)
     }
+
+    /** Un seul clic gauche, que le jeu traite au tick suivant comme celui du joueur : dans le vide ou sur un bloc. */
+    fun leftClick() = KeyBinding.onTick(Key.ATTACK.code)
 
     /**
      * Clic droit maintenu [durationMs] millisecondes. Sans effet si le bouton est déjà enfoncé.

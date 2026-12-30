@@ -46,7 +46,8 @@ enum class Icon(code: Int) {
     TARGET(0xE036),
     FLASK(0xE037),
     HEART(0xE038),
-    CROWN(0xE039);
+    CROWN(0xE039),
+    FEATHER(0xE03A);
 
     val char: Char = code.toChar()
 }

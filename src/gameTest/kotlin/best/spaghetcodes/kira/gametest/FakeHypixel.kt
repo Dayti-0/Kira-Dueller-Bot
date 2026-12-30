@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.utils.Tasks
 import net.minecraft.command.CommandBase
 import net.minecraft.command.ICommandSender
 import net.minecraft.entity.Entity
+import net.minecraft.entity.item.EntityTNTPrimed
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.init.Items
 import net.minecraft.item.ItemSword
@@ -210,7 +211,11 @@ object FakeHypixel {
 
     @SubscribeEvent
     fun onSpawn(event: EntityJoinWorldEvent) {
-        if (!event.world.isRemote) duel?.onSpawn(event.entity)
+        if (event.world.isRemote) return
+        val tnt = event.entity as? EntityTNTPrimed ?: return duel?.onSpawn(event.entity) ?: Unit
+        // En Bow Spleef, la TNT disparaît sans exploser
+        event.isCanceled = true
+        duel?.spleef?.onBroken(tnt.tntPlacedBy)
     }
 
     /** Comme sur le vrai serveur, une perle ne blesse pas. */
@@ -240,6 +245,13 @@ object FakeHypixel {
         val player = event.entityPlayer as? EntityPlayerMP ?: return
         if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && duel?.eatHead(player) == true) {
             event.isCanceled = true
+            return
+        }
+        val spleef = duel?.takeIf { it.state == Duel.State.FIGHTING }?.spleef
+        if (spleef != null) {
+            // Taper le sol ne l'enlève pas
+            if (event.action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK) event.isCanceled = true
+            else if (player.heldItem?.item === Items.feather) spleef.onFeather()
             return
         }
         val waiting = duel?.takeIf { it.state == Duel.State.WAITING }

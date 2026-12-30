@@ -537,3 +537,14 @@ suspend fun Steps.arrowMeasures() {
     Report.note("Corrections : ${corrections.joinToString(" ; ")}")
     Report.check("Sa correction reste raisonnable", listOf(15.0, 25.0, 35.0).all { abs(Learning.bow.at(it).height) < 0.7 })
 }
+
+/** Le sol disparaît sous lui : il doit remonter d'un double saut, avec la touche de saut puis avec la plume. */
+suspend fun Steps.spleefChasms() {
+    for ((scene, way) in listOf(Scene.CHASM to "la touche de saut", Scene.CHASM_FEATHER to "la plume")) {
+        val duel = scene(BotMode.BOW_SPLEEF, scene, seconds = 32) { checkNotNull(it.spleef).chasms >= 6 } ?: continue
+        val game = checkNotNull(duel.spleef)
+        val detail = "${game.jumps} doubles sauts pour ${game.chasms} trous"
+        Report.check("Bow Spleef : il remonte de chaque trou avec $way", game.chasms >= 5 && duel.won == true, detail)
+        Report.check("Bow Spleef : il ne gaspille pas ses doubles sauts avec $way", game.jumps <= game.chasms + 1, detail)
+    }
+}

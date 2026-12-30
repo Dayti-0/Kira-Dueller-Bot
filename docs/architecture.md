@@ -9,6 +9,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [L'apprentissage](#lapprentissage)
 - [Le choix du mode suivant](#le-choix-du-mode-suivant)
 - [Les kits du Blitz](#les-kits-du-blitz)
+- [Le Bow Spleef](#le-bow-spleef)
 - [La salle d'attente](#la-salle-dattente)
 - [La cadence des clics](#la-cadence-des-clics)
 - [Bloquer à l'épée](#bloquer-à-lépée)
@@ -38,7 +39,7 @@ flowchart LR
 | Paquet | Rôle |
 |---|---|
 | `bot` | `Bot`, le suivi de la partie et ce qu'il faut pour écrire une stratégie |
-| `bot.bots` | Les dix stratégies, et les réglages de chacune |
+| `bot.bots` | Les onze stratégies, et les réglages de chacune |
 | `bot.features` | Les gestes communs à plusieurs modes : canne, arc, potions, pas de côté, parade, esquive des flèches, poursuite, défense à la canne |
 | `bot.player` | Ce qui agit sur le joueur : regard, clics, touches, inventaire |
 | `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant ou le retour au lobby, et les options qui s'ajoutent à toutes les stratégies |
@@ -149,6 +150,17 @@ Ces nombres viennent de sessions simulées, avec deux à huit modes dont les cha
 Le combat lui-même ne dépend pas du nom du kit : `Blitz` se sert des objets qu'il trouve. L'arme est la plus forte de la barre (`Weapon`), et chaque potion est reconnue à ses effets. Celles qui soignent servent dès que la vie baisse ; celles qui renforcent se jettent entre 8,5 et 16 blocs, car plus près elles profiteraient aussi à l'adversaire ; celles qui affaiblissent se lancent sur lui. L'arc sert tant que les flèches ne se comptent pas : dès 14 blocs, et dès 9 sur un adversaire arrêté, qui pose ses planches ou mange. Une potion à boire qui renforce se boit à plus de 14 blocs, le temps de la finir. Une potion qui mêle le bon et le mauvais, comme la force et la lenteur du Démoniste, ne se jette jamais sur l'adversaire. Les œufs se posent pendant l'approche, et seulement ceux dont le monstre se bat.
 
 Les potions de soin se jettent ici plus vite qu'en NoDebuff (`isHasty`) : le bot en a trois ou quatre petites, et leur part perdue coûte moins cher que le temps passé dos tourné.
+
+## Le Bow Spleef
+
+Le sol est en TNT, et chaque flèche enflammée en enlève. Le premier tombé dans le vide a perdu. Quatre classes de `bot.features` font les calculs, sans dépendre de Minecraft :
+
+- `SpleefFloor` est le sol d'un tick. Il sait aussi quels blocs une flèche en vol va enlever, et quand.
+- `SpleefWalk` essaie chaque façon de marcher, de sauter ou de se diriger en l'air, et garde celle qui laisse le plus de sol autour du joueur. Elle est calculée deux fois, avec et sans l'arc bandé, car il empêche presque de se diriger : le bot ne tire que s'il n'y perd pas trop.
+- `SpleefShot` prévoit où l'adversaire posera les pieds, et vise le coin de quatre blocs le plus proche de cet endroit. La flèche part quand le regard connu du serveur l'y enverrait.
+- `ServerDelay` mesure le retard du serveur, entre une flèche lâchée et la disparition de son bloc.
+
+`DoubleJump` rattrape une chute que plus rien n'arrête. Il attend d'être au niveau du sol, car plus haut un double saut ne ferait que la retarder, et lève d'abord les yeux, car le serveur lance le joueur là où il regarde. Deux façons de le demander : appuyer deux fois sur « sauter », si le serveur le permet, ou cliquer avec la plume. La première qui marche est gardée. Le triple tir est un clic gauche avec l'arc, la répulsion une pression sur « s'accroupir » : la provocation est donc coupée dans ce mode.
 
 ## La salle d'attente
 

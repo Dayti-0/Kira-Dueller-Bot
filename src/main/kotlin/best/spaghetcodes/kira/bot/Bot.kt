@@ -375,7 +375,7 @@ object Bot {
         fight.antiDetection.onTick(distance)
         if (isEndOfTick) {
             fight.arrowWatch?.tick(player, opponent)
-            fight.taunt.tick(player, opponent, distance)
+            if (fight.strategy.maySneak) fight.taunt.tick(player, opponent, distance)
             fight.flair.tick(player, opponent, distance, fight.strategy.areHandsFree)
         }
         match.endOfTick(distance)

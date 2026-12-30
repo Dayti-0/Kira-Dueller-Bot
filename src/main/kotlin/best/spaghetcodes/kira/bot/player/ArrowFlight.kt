@@ -11,9 +11,21 @@ import kotlin.math.hypot
  * où la flèche serait passée.
  */
 class ArrowFlight(
-    private var x: Double, private var y: Double, private var z: Double,
-    private var motionX: Double, private var motionY: Double, private var motionZ: Double
+    x: Double, y: Double, z: Double, motionX: Double, motionY: Double, motionZ: Double
 ) {
+    var x = x
+        private set
+    var y = y
+        private set
+    var z = z
+        private set
+    var motionX = motionX
+        private set
+    var motionY = motionY
+        private set
+    var motionZ = motionZ
+        private set
+
     /**
      * La flèche au moment où elle passe à hauteur d'un joueur.
      *

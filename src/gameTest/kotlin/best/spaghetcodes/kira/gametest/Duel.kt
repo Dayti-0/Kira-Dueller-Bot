@@ -310,12 +310,15 @@ class Duel(
 
     val kitMenu = KitMenu(player)
     private val rival = Rival(world, rules, scene)
+
+    /** Ce que le serveur ajoute en Bow Spleef, ou null dans les autres modes. */
+    val spleef = if (rules == Rules.BOW_SPLEEF) SpleefGame(world, player, rival, scene) else null
     private var sidebar: Sidebar? = null
     private var ticks = 0
     private val startsAt = wait * TICKS_PER_SECOND
     private var endedAt = 0
 
-    /** Deux des dix modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
+    /** Deux des onze modes parlent français : le chat d'Hypixel dépend de la langue du joueur. */
     private val isFrench = rules == Rules.BLITZ || rules == Rules.BOXING
 
     fun tick() {
@@ -445,6 +448,7 @@ class Duel(
     /** Le terrain que demande la situation, le temps du combat. */
     private fun setTerrain(isChanged: Boolean) {
         if (rules == Rules.UHC && !isChanged) rules.clear(world)
+        if (rules == Rules.BOW_SPLEEF && !isChanged) rules.build(world)
         when (scene) {
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
@@ -587,6 +591,7 @@ class Duel(
             Scene.ABLAZE -> setAlight()
             else -> {}
         }
+        spleef?.tick(fightTicks)
         flights.entries.removeAll { (flight, speed) ->
             val pass = flight.step(rival.posX, rival.posY, rival.posZ)
             if (pass != null && pass.side < MAX_SIDE) {
@@ -600,7 +605,7 @@ class Duel(
             rival.posY < rules.center.y - FALL_HEIGHT -> end(true)
             rules.hitsToWin in 1..swordHits -> end(true)
             rules.hitsToWin in 1..hitsTaken -> end(false)
-            fightTicks >= MAX_SECONDS * TICKS_PER_SECOND && scene == null -> end(!isRigged && swordHits + arrowHits >= hitsTaken)
+            fightTicks >= (if (spleef != null) SPLEEF_SECONDS else MAX_SECONDS) * TICKS_PER_SECOND && scene == null -> end(!isRigged && swordHits + arrowHits >= hitsTaken)
         }
     }
 
@@ -616,7 +621,8 @@ class Duel(
     fun onHurt(event: LivingHurtEvent) {
         val victim = event.entityLiving
         if (victim !== player && victim !== rival) return
-        if (state != State.FIGHTING) {
+        // En Bow Spleef, une flèche rebondit sur un joueur
+        if (state != State.FIGHTING || spleef != null) {
             event.isCanceled = true
             return
         }
@@ -720,7 +726,8 @@ class Duel(
         player.clearActivePotions()
         player.health = player.maxHealth
         rival.health = rival.maxHealth
-        if (rules == Rules.SUMO) place()
+        spleef?.stop()
+        if (rules == Rules.SUMO || spleef != null) place()
         val winner = if (isWon) player.name else Rival.NAME
         title(S45PacketTitle.Type.SUBTITLE, "$winner won the Duel!")
         title(S45PacketTitle.Type.TITLE, if (isWon) "§6§lVICTORY!" else "§c§lDEFEAT!")
@@ -762,6 +769,9 @@ class Duel(
         const val TICKS_PER_SECOND = 20
         const val MAX_SECONDS = 75
         const val FALL_HEIGHT = 8
+
+        /** Le sol met plus longtemps à disparaître. */
+        const val SPLEEF_SECONDS = 180
         const val FIRE_PERIOD = 60
 
         /** Quatre cœurs, puis six : assez blessé pour manger en même temps que l'adversaire, sans être en danger. */

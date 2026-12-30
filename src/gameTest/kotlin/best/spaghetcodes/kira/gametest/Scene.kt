@@ -75,5 +75,11 @@ enum class Scene {
     LAVA_TRAP,
 
     /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
-    SIEGE
+    SIEGE,
+
+    /** En Bow Spleef, l'adversaire attend et le sol disparaît sous le joueur toutes les cinq secondes. */
+    CHASM,
+
+    /** Comme [CHASM], mais seule la plume permet le double saut. */
+    CHASM_FEATHER
 }

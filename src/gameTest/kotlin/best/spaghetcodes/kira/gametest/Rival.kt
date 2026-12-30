@@ -1,10 +1,15 @@
 package best.spaghetcodes.kira.gametest
 
+import best.spaghetcodes.kira.bot.features.SpleefFloor
+import best.spaghetcodes.kira.bot.features.SpleefShot
+import best.spaghetcodes.kira.bot.features.SpleefWalk
+import best.spaghetcodes.kira.bot.player.Walk
 import best.spaghetcodes.kira.gametest.Fighter.Point
 import com.mojang.authlib.GameProfile
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.entity.projectile.EntityFishHook
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
@@ -18,6 +23,7 @@ import net.minecraft.potion.Potion
 import net.minecraft.potion.PotionEffect
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.management.ItemInWorldManager
+import net.minecraft.util.BlockPos
 import net.minecraft.util.DamageSource
 import net.minecraft.util.Vec3
 import net.minecraft.world.WorldServer
@@ -54,6 +60,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private val fighter = Fighter(random)
     private val evader = Evader(random) { from, heading -> rules.roomFrom(from.x, from.z, heading) }
     private var drawIn = 0
+    private val spleefWalk = SpleefWalk(fightDistance = 9.0)
+    private var spleefWhim = 0.0
+    private var spleefJumps = 3
     private var hasRushed = false
 
     private var motion = Vec3(0.0, 0.0, 0.0)
@@ -89,6 +98,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         val target = target
         when {
             target == null || scene in WAITING -> waitThere()
+            rules == Rules.BOW_SPLEEF -> spleef(target)
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
@@ -225,6 +235,32 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         motionZ *= SPRINT_HIT_SLOWDOWN
     }
 
+    /** En Bow Spleef : court là où il reste du sol, tire sous le joueur, et remonte d'un double saut s'il tombe. */
+    private fun spleef(target: EntityPlayerMP) {
+        val floor = SpleefFloor { x, y, z -> worldObj.getBlockState(BlockPos(x, y, z)).block === Blocks.tnt }
+        if (floor.under(posX, posY, posZ) == SpleefFloor.NOTHING && posY < rules.center.y - 1 && spleefJumps > 0) {
+            spleefJumps--
+            motionY = SPLEEF_LAUNCH
+        }
+        val seen = SpleefShot.Seen(target.posX, target.posY, target.posZ, target.posX - target.prevPosX, 0.0, target.posZ - target.prevPosZ, isOnGround = true)
+        val shot = SpleefShot.best(posX, posY + getEyeHeight(), posZ, seen, floor, drawn = 0, delay = 0, minDraw = SPLEEF_DRAW)
+        if (shot != null) {
+            rotationYaw = shot.yaw + (random.nextGaussian() * SPLEEF_ERROR).toFloat()
+            rotationYawHead = rotationYaw
+            rotationPitch = shot.pitch + (random.nextGaussian() * SPLEEF_ERROR).toFloat()
+            if (--drawIn <= 0) {
+                drawIn = shot.draw + random.nextInt(8)
+                worldObj.spawnEntityInWorld(flamingArrow(worldObj, this, SpleefShot.speedOf(shot.draw)))
+            }
+        }
+        if (ticksExisted % 20 == 0) spleefWhim = random.nextDouble() * 2 * Math.PI
+        val way = spleefWalk.best(Walk(this, SpleefFloor.NOTHING, isUsingItem = false), floor, target.posX, target.posZ, spleefWhim, mayTurn = false)
+        moveForward = way.input.forward.toFloat()
+        moveStrafing = way.input.left.toFloat()
+        isSprinting = way.input.forward > 0
+        setJumping(way.input.jumps)
+    }
+
     private fun shoot(me: Point) {
         if (!isUsingItem) {
             if (--drawIn <= 0) setItemInUse(heldItem, heldItem.maxItemUseDuration)
@@ -243,13 +279,18 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.LAVA_TRAP)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
 
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f
+
+        /** En Bow Spleef : élan d'un double saut, durée de tir la plus courte, et tremblement en degrés. */
+        private const val SPLEEF_LAUNCH = 1.4
+        private const val SPLEEF_DRAW = 8
+        private const val SPLEEF_ERROR = 2.0
 
         private const val SNACK_PERIOD = 80
         private const val SPEED_UNIT = 8000.0

@@ -49,6 +49,10 @@ abstract class Strategy(protected val match: Match) {
     open val areHandsFree: Boolean
         get() = true
 
+    /** Faux si s'accroupir sert à autre chose qu'à provoquer un adversaire qui s'enfuit. */
+    open val maySneak: Boolean
+        get() = true
+
     /** Le duel est terminé. [won] vaut null si le résultat est inconnu, par exemple après un départ. */
     open fun onEnd(won: Boolean?) {}
 

@@ -1,0 +1,136 @@
+package best.spaghetcodes.kira.bot.features
+
+import best.spaghetcodes.kira.bot.player.Walk
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SpleefTest {
+
+    /** Un étage de TNT de hauteur 66, avec les seuls blocs voulus. */
+    private fun floor(isSolid: (x: Int, z: Int) -> Boolean = { _, _ -> true }) = SpleefFloor { x, y, z -> y == 65 && abs(x) < 20 && abs(z) < 20 && isSolid(x, z) }
+
+    private fun standing(x: Double, z: Double) = SpleefShot.Seen(x, TOP, z, 0.0, 0.0, 0.0, isOnGround = true)
+
+    // --- Le sol
+
+    @Test
+    fun `a block holds a player until the arrow takes it`() {
+        val floor = floor()
+        floor.doom(3.0, TOP, 3.0, ticks = 5)
+
+        assertEquals(TOP, floor.under(3.0, TOP, 3.0, ticks = 4))
+        assertEquals(SpleefFloor.NOTHING, floor.under(3.0, TOP, 3.0, ticks = 5))
+    }
+
+    @Test
+    fun `a player already below the top of a block does not climb back on it`() {
+        assertEquals(TOP, floor().under(0.5, TOP + 1.2, 0.5))
+        assertEquals(SpleefFloor.NOTHING, floor().under(0.5, TOP - 0.1, 0.5))
+    }
+
+    @Test
+    fun `an arrow in a corner takes four blocks`() {
+        assertEquals(4, floor().hitBy(2.0, TOP, 2.0))
+        assertEquals(1, floor().hitBy(2.5, TOP, 2.5))
+    }
+
+    // --- Viser
+
+    @Test
+    fun `the arrow lands where it is aimed`() {
+        for (draw in listOf(5, 8, 12, 20)) for (distance in listOf(3.0, 6.0, 9.0)) {
+            val angles = SpleefShot.towards(0.5, TOP + EYES, 0.5, 2.0, TOP, distance, draw) ?: continue
+            val impact = assertNotNull(SpleefShot.impactOf(0.5, TOP + EYES, 0.5, angles.yaw, angles.pitch, draw, floor()))
+
+            assertTrue(hypot(impact.x - 2.0, impact.z - distance) < 0.35, "bandé $draw ticks, à $distance blocs : ${impact.x} ${impact.z}")
+        }
+    }
+
+    @Test
+    fun `it aims at the four blocks under a still opponent`() {
+        val shot = assertNotNull(SpleefShot.best(0.5, TOP + EYES, 0.5, standing(2.1, 9.9), floor(), drawn = 0, delay = 4))
+
+        assertEquals(2.0 to 10.0, shot.x to shot.z)
+    }
+
+    @Test
+    fun `it aims ahead of a runner`() {
+        val runner = SpleefShot.Seen(0.5, TOP, 10.5, 0.28, 0.0, 0.0, isOnGround = true)
+
+        val shot = assertNotNull(SpleefShot.best(0.5, TOP + EYES, 0.5, runner, floor(), drawn = 0, delay = 4))
+
+        assertTrue(shot.x > 2.5, "${shot.x}")
+    }
+
+    @Test
+    fun `there is nothing to aim at under someone who falls into the void`() {
+        val falling = SpleefShot.Seen(0.5, TOP - 1, 10.5, 0.0, -0.6, 0.0, isOnGround = false)
+
+        assertNull(SpleefShot.best(0.5, TOP + EYES, 0.5, falling, floor { _, z -> z < 5 }, drawn = 0, delay = 4))
+    }
+
+    @Test
+    fun `a bow held too long still shoots`() {
+        assertNotNull(SpleefShot.best(0.5, TOP + EYES, 0.5, standing(0.5, 15.5), floor(), drawn = 60, delay = 4))
+    }
+
+    // --- Courir
+
+    private fun walk(x: Double, y: Double, z: Double, motionY: Double = 0.0) = Walk(x, y, z, TOP, motionY = motionY)
+
+    private fun best(start: Walk, floor: SpleefFloor, bowTicks: Int = 0) =
+        SpleefWalk(fightDistance = 9.0).best(start, floor, 0.5, 12.5, whim = 0.0, mayTurn = true, bowTicks = bowTicks, level = TOP)
+
+    @Test
+    fun `it never walks into a hole when there is floor elsewhere`() {
+        val floor = floor { x, z -> z < 1 && x > -6 }
+
+        assertNull(best(walk(0.5, TOP, 0.0), floor).fallsIn)
+    }
+
+    @Test
+    fun `it knows when nothing can stop the fall`() {
+        assertNotNull(best(walk(0.5, TOP + 0.5, 0.5, motionY = -0.3), floor { x, z -> hypot(x.toDouble(), z.toDouble()) > 8 }).fallsIn)
+    }
+
+    @Test
+    fun `falling anyway, it goes towards the nearest floor`() {
+        // Le sol est derrière, à cinq blocs : trop loin pour y arriver
+        val way = best(walk(0.5, TOP + 0.5, 0.5, motionY = -0.3), floor { _, z -> z < -5 })
+
+        assertTrue(way.z < 0.5, "${way.z}")
+    }
+
+    @Test
+    fun `a drawn bow costs more when the landing is far`() {
+        val floor = floor { _, z -> z < -3 }
+        val start = walk(0.5, TOP + 6, 0.5)
+
+        assertTrue(best(start, floor, bowTicks = 40).cost > best(start, floor).cost)
+    }
+
+    // --- Le retard du serveur
+
+    @Test
+    fun `it measures the delay of the server`() {
+        val delay = ServerDelay()
+        repeat(3) { shot ->
+            val impact = SpleefShot.Impact(shot * 3 + 0.5, TOP, 0.5, ticks = 5.0)
+            delay.onShot(impact)
+            // La flèche met cinq ticks, et la nouvelle en met six de plus
+            for (tick in 1..11) delay.tick(floor { x, _ -> tick < 11 || x != shot * 3 })
+        }
+
+        assertEquals(6, delay.ticks)
+    }
+
+    private companion object {
+        const val TOP = 66.0
+        const val EYES = 1.62
+    }
+}

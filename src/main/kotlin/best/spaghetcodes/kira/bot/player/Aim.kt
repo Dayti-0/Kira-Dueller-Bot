@@ -78,6 +78,9 @@ object Aim {
     /** Le regard doit être en place tout de suite, même si l'adversaire est loin : le temps de poser un bloc. */
     var isHurried = false
 
+    /** Le regard monte et descend aussi vite qu'il tourne : le temps de se rattraper d'une chute. */
+    var isPitchHurried = false
+
     /** Tourne le dos à l'adversaire et garde ce cap. */
     var isFleeing = false
         set(value) {
@@ -124,6 +127,7 @@ object Aim {
         nodPitch = null
         heldYaw = null
         isHurried = false
+        isPitchHurried = false
         isFleeing = false
     }
 
@@ -154,7 +158,8 @@ object Aim {
         if (heldYaw != null || isFleeing) slowTurn.cancel()
         val maxYaw = slowTurn.limit(yaw)?.coerceAtMost(usualYaw) ?: usualYaw
         val nod = nodPitch?.takeIf { heldPitch == null }
-        val maxPitch = if (nod == null) settings.lookSpeedVertical * slowdown else NOD_SPEED
+        val pitchSpeed = if (isPitchHurried) maxOf(settings.lookSpeedVertical, settings.lookSpeedHorizontal) else settings.lookSpeedVertical
+        val maxPitch = if (nod == null) pitchSpeed * slowdown else NOD_SPEED
         player.rotationYaw += showOff(yaw, distance) ?: yaw.coerceIn(-maxYaw, maxYaw)
         if (fullTurn.isActive && pace != FullTurn.Pace.CALM) courseWhileTurning = wanted[0]
         player.rotationPitch += pitch.coerceIn(-maxPitch, maxPitch)

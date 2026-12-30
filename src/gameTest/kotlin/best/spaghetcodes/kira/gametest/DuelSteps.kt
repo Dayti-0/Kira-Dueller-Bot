@@ -174,6 +174,7 @@ private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 private fun leastHits(mode: BotMode) = when (mode) {
     BotMode.SUMO -> 1
     BotMode.BOW -> 3
+    BotMode.BOW_SPLEEF -> 0
     else -> 4
 }
 
@@ -197,7 +198,20 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
         Report.note("UHC : ${duel.lavaPoured} laves et ${duel.waterPoured} eaux versées")
         rodWear(mode, duel)
     }
+    BotMode.BOW_SPLEEF -> spleefTools(duel)
     BotMode.SUMO, BotMode.BOXING -> true
+}
+
+private fun spleefTools(duel: Duel) {
+    val game = checkNotNull(duel.spleef)
+    val shots = duel.arrows + duel.droppedArrows
+    Report.note(
+        "Bow Spleef : $shots flèches et ${game.triples} triples tirs, ${game.broken} blocs enlevés contre ${game.rivalBroken}, " +
+            "${game.jumps} doubles sauts, ${game.repulses} répulsions, au plus ${duel.longestStop} ticks au même endroit"
+    )
+    Report.check("Bow Spleef : il tire souvent", shots >= duel.seconds * 0.6, "$shots en ${duel.seconds} s")
+    Report.check("Bow Spleef : ses flèches enlèvent le sol", game.broken >= shots * 0.6, "${game.broken} blocs pour $shots flèches")
+    Report.check("Bow Spleef : il bouge sans arrêt", duel.longestStop <= 60, "${duel.longestStop} ticks au même endroit au plus")
 }
 
 /** Ramener l'hameçon d'un clic use la canne, jusqu'à la casser. Reprendre l'épée le fait disparaître sans l'user. */

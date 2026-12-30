@@ -81,6 +81,9 @@ object WorldUtils {
     private fun isVoid(x: Double, y: Double, z: Double): Boolean =
         (0 until VOID_DEPTH).all { block(BlockPos(x, y - 0.2 - it, z)) == Blocks.air }
 
+    /** Vrai si un joueur peut se tenir sur ce bloc. */
+    fun isFloor(x: Int, y: Int, z: Int): Boolean = block(BlockPos(x, y, z)).let { it != Blocks.air && it.material.isSolid }
+
     /** Vrai si aller à gauche rapproche de [point], faux si c'est à droite. */
     fun leftOrRightToPoint(player: EntityPlayer, point: Vec3): Boolean {
         val look = EntityUtils.get2dLookVec(player)

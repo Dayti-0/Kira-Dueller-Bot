@@ -435,6 +435,9 @@ kira.param.startHopDelayMs=Attente avant le premier saut (ms)
 kira.param.blockZoneLockMs=Temps entre deux sauts (ms)
 kira.param.rearmInnerDist=Distance des sauts rapprochés (blocs)
 kira.param.zoneRearmDelayMs=Temps entre deux sauts rapprochés (ms)
+
+kira.param.spleefDistance=Distance gardée avec l'adversaire (blocs)
+
 kira.param.attackStartDist=Distance pour toujours frapper (blocs)
 kira.param.attackLatchMs=Durée minimale d'une attaque (ms)
 kira.param.hardAttackDist=Distance pour frapper si la visée est bonne (blocs)
