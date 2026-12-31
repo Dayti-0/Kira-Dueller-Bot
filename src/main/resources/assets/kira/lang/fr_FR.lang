@@ -315,7 +315,7 @@ kira.setting.oldSword.info=Le « block hit » est de retour : l'épée finit 
 
 kira.section.camera=Caméra
 kira.setting.cinematicCamera=Caméra cinématique
-kira.setting.cinematicCamera.info=Filme le bot pendant qu'il joue, sans viseur. Vous retrouvez votre vue dès qu'il s'arrête.
+kira.setting.cinematicCamera.info=Filme le bot pendant qu'il joue, sans viseur ni barre d'objets : il ne reste que les cœurs. Vous retrouvez votre vue dès qu'il s'arrête.
 kira.setting.cameraDistance=Distance de la caméra
 kira.setting.cameraDistance.info=Elle recule d'elle-même quand l'adversaire s'éloigne.
 

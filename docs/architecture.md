@@ -238,7 +238,7 @@ Les polices sont préparées par `tools/fonts/build_fonts.py`, qui les réduit a
 
 `CameraDirector` décide d'où filmer, image après image. Il ne connaît pas Minecraft : on lui dit où sont les deux joueurs, combien de temps a passé, et s'il y a un bloc à un endroit donné. Ses tests filment donc des combats entiers sans lancer le jeu.
 
-`CameraController` applique sa réponse à l'image et retire le viseur, tant que le bot joue. Le regard du joueur, lui, ne change pas : le bot vise de la même façon, et rien de plus ne part au serveur.
+`CameraController` applique sa réponse à l'image, tant que le bot joue. Il retire aussi le viseur et tout ce qui entoure les cœurs : barre d'objets et nom de l'objet pris, expérience, armure, faim et air. Le regard du joueur, lui, ne change pas : le bot vise de la même façon, et rien de plus ne part au serveur.
 
 ## Les mouvements de tête
 

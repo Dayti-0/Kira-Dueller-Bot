@@ -315,7 +315,7 @@ kira.setting.oldSword.info=Block hitting is back: the sword finishes its swing e
 
 kira.section.camera=Camera
 kira.setting.cinematicCamera=Cinematic camera
-kira.setting.cinematicCamera.info=Films the bot while it plays, without the crosshair. You get your own view back as soon as it stops.
+kira.setting.cinematicCamera.info=Films the bot while it plays, without the crosshair or the hotbar: only the hearts remain. You get your own view back as soon as it stops.
 kira.setting.cameraDistance=Camera distance
 kira.setting.cameraDistance.info=It moves back on its own when the opponent gets further away.
 

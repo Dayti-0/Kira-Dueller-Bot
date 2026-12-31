@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity
 import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
 import net.minecraftforge.client.event.RenderGameOverlayEvent
+import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 import net.minecraftforge.client.event.RenderWorldLastEvent
 import net.minecraftforge.fml.common.eventhandler.EventPriority
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
@@ -20,7 +21,7 @@ import kotlin.math.cos
 
 /**
  * Note ce que chaque image montre vraiment, d'après ce que la carte graphique a reçu : où sont la caméra et les deux
- * joueurs, et si le viseur est dessiné.
+ * joueurs, et ce qui est dessiné par-dessus.
  */
 object FilmProbe {
 
@@ -47,8 +48,11 @@ object FilmProbe {
         val isFacingCamera: Boolean
     )
 
-    /** Images où le viseur a été dessiné. */
-    var crosshairs = 0
+    /** Combien d'images montraient le viseur, les cœurs, la barre d'objets... */
+    private val overlays = HashMap<ElementType, Int>()
+
+    /** Images où le jeu pouvait écrire le nom de l'objet pris en main. */
+    var itemNames = 0
         private set
 
     /** Images après lesquelles le joueur n'a pas retrouvé son vrai regard. */
@@ -67,7 +71,8 @@ object FilmProbe {
 
     fun start() {
         frames.clear()
-        crosshairs = 0
+        overlays.clear()
+        itemNames = 0
         changedLooks = 0
         isRecording = true
     }
@@ -91,10 +96,16 @@ object FilmProbe {
         }
     }
 
+    /** Le jeu ne le dit que de ce qu'il vient vraiment de dessiner. */
     @SubscribeEvent
-    fun onOverlay(event: RenderGameOverlayEvent.Pre) {
-        if (isRecording && event.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS) crosshairs++
+    fun onOverlay(event: RenderGameOverlayEvent.Post) {
+        if (!isRecording) return
+        overlays[event.type] = shown(event.type) + 1
+        if (event.type == ElementType.ALL && mc.gameSettings.heldItemTooltips) itemNames++
     }
+
+    /** Nombre d'images où [overlay] a été dessiné. */
+    fun shown(overlay: ElementType) = overlays[overlay] ?: 0
 
     @SubscribeEvent
     fun onWorldDrawn(event: RenderWorldLastEvent) {
