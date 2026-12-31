@@ -7,6 +7,8 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.utils.Clock
 import net.minecraft.entity.player.EntityPlayer
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Le double saut du Bow Spleef : le serveur lance le joueur là où il regarde.
@@ -34,6 +36,45 @@ class DoubleJump {
     /** Double sauts qui ont vraiment lancé le joueur. */
     var used = 0
         private set
+
+    /**
+     * Le regard qui fait ressortir du trou. Le plus penché va le plus loin, mais, parti d'en dessous, il cognerait le
+     * bord du sol : il faut alors sauter plus droit.
+     *
+     * @param delay ticks avant d'être lancé
+     * @param level hauteur du sol à retrouver
+     */
+    fun pitch(player: EntityPlayer, floor: SpleefFloor, delay: Int, level: Double): Float {
+        var y = player.posY
+        var speed = player.motionY
+        repeat(delay) {
+            y += speed
+            speed = (speed - GRAVITY) * FALL_DRAG
+        }
+        val x = player.posX + player.motionX * delay / 2
+        val z = player.posZ + player.motionZ * delay / 2
+        return PITCHES.firstOrNull { isFree(x, y, z, player.rotationYaw, it, floor, level) } ?: PITCHES.last()
+    }
+
+    private fun isFree(fromX: Double, fromY: Double, fromZ: Double, yaw: Float, pitch: Float, floor: SpleefFloor, level: Double): Boolean {
+        val heading = Math.toRadians(yaw.toDouble())
+        val ahead = cos(Math.toRadians(pitch.toDouble())) * LAUNCH
+        var up = -sin(Math.toRadians(pitch.toDouble())) * LAUNCH
+        var x = fromX
+        var y = fromY
+        var z = fromZ
+        var pace = ahead
+        repeat(CLIMB_TICKS) {
+            if (y >= level) return true
+            x -= sin(heading) * pace
+            y += up
+            z += cos(heading) * pace
+            if (!floor.isClear(x, y, z)) return false
+            pace *= AIR_DRAG
+            up = (up - GRAVITY) * FALL_DRAG
+        }
+        return true
+    }
 
     fun start(player: EntityPlayer) {
         if (isPending) return
@@ -103,6 +144,16 @@ class DoubleJump {
 
         /** Un aller-retour avec le serveur, et un peu de marge. */
         const val ANSWER_MS = 450
+
+        /** De préférence loin, sinon de plus en plus droit. */
+        val PITCHES = listOf(-60f, -75f, -89f)
+
+        /** L'élan supposé, en blocs par tick : il n'est publié nulle part. */
+        const val LAUNCH = 1.6
+        const val CLIMB_TICKS = 12
+        const val GRAVITY = 0.08
+        const val FALL_DRAG = 0.98
+        const val AIR_DRAG = 0.91
 
         /** Un saut ordinaire part à 0,42 bloc par tick. */
         const val LAUNCHED = 0.45

@@ -118,8 +118,15 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     /** Attend sur place. Tombé de sa tour ou de son escalier, il y remonte. */
     private fun waitThere() {
         rest()
+        if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp()
         val top = if (scene == Scene.PERCHED) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
         if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
+
+    /** Sa propre chute finirait la situation avant celles du joueur. */
+    private fun stayUp() {
+        val center = rules.center
+        if (posY < center.y - 0.5) setPosition(center.x + 0.5, center.y + 0.1, center.z + 0.5 + rules.startDistance / 2)
     }
 
     private fun rest() {

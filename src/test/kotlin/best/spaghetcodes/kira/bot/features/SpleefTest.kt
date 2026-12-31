@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -37,6 +38,13 @@ class SpleefTest {
     fun `an arrow in a corner takes four blocks`() {
         assertEquals(4, floor().hitBy(2.0, TOP, 2.0))
         assertEquals(1, floor().hitBy(2.5, TOP, 2.5))
+    }
+
+    @Test
+    fun `there is no room for a player right under a block`() {
+        assertTrue(floor().isClear(0.5, TOP, 0.5))
+        assertFalse(floor().isClear(0.5, TOP - 2.5, 0.5))
+        assertTrue(floor { x, _ -> x != 0 }.isClear(0.5, TOP - 2.5, 0.5))
     }
 
     // --- Viser

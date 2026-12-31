@@ -44,6 +44,14 @@ class SpleefFloor(private val read: (x: Int, y: Int, z: Int) -> Boolean) {
         return NOTHING
     }
 
+    /** Vrai si un joueur tient là, les pieds à [feet], sans rentrer dans un bloc. */
+    fun isClear(x: Double, feet: Double, z: Double): Boolean {
+        for (blockX in cells(x, BODY_HALF)) for (blockZ in cells(z, BODY_HALF)) for (y in below(feet + EDGE * 2)..below(feet + BODY_HEIGHT)) {
+            if (isSolid(blockX, y, blockZ)) return false
+        }
+        return true
+    }
+
     /** Nombre de blocs du sol de hauteur [top] à moins de deux blocs et demi de cet endroit : 25 au plus. */
     fun roomAround(x: Double, top: Double, z: Double, ticks: Int = 0): Int {
         val y = below(top)
@@ -95,6 +103,7 @@ class SpleefFloor(private val read: (x: Int, y: Int, z: Int) -> Boolean) {
         private const val MASK = 0x1FFFFFL
 
         const val BODY_HALF = 0.3
+        private const val BODY_HEIGHT = 1.8
 
         /** Une flèche est large d'un demi-bloc. Une fois son bloc parti, elle tombe et enlève aussi ceux qu'elle frôle. */
         const val ARROW_HALF = 0.25

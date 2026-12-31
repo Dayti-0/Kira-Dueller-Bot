@@ -160,7 +160,7 @@ Le sol est en TNT, et chaque flèche enflammée en enlève. Le premier tombé da
 - `SpleefShot` prévoit où l'adversaire posera les pieds, et vise le coin de quatre blocs le plus proche de cet endroit. La flèche part quand le regard connu du serveur l'y enverrait.
 - `ServerDelay` mesure le retard du serveur, entre une flèche lâchée et la disparition de son bloc.
 
-`DoubleJump` rattrape une chute que plus rien n'arrête. Il attend d'être au niveau du sol, car plus haut un double saut ne ferait que la retarder, et lève d'abord les yeux, car le serveur lance le joueur là où il regarde. Deux façons de le demander : appuyer deux fois sur « sauter », si le serveur le permet, ou cliquer avec la plume. La première qui marche est gardée. Le triple tir est un clic gauche avec l'arc, la répulsion une pression sur « s'accroupir » : la provocation est donc coupée dans ce mode.
+`DoubleJump` rattrape une chute que plus rien n'arrête. Il attend d'être au niveau du sol, car plus haut un double saut ne ferait que la retarder, et lève d'abord les yeux, car le serveur lance le joueur là où il regarde. Il vise de préférence loin devant ; déjà sous le sol, il saute plus droit pour ne pas en cogner le bord, et lâche les touches en attendant. Deux façons de le demander : appuyer deux fois sur « sauter », si le serveur le permet, ou cliquer avec la plume. La première qui marche est gardée. Le triple tir est un clic gauche avec l'arc, la répulsion une pression sur « s'accroupir » : la provocation est donc coupée dans ce mode.
 
 ## La salle d'attente
 

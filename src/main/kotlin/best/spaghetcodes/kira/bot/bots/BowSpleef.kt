@@ -107,7 +107,9 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         val way = move(player, opponent, floor)
         if (doubleJump.isActive || way.fallsIn != null && rescue(player)) {
             // Le serveur lance le joueur vers là où il regarde : ne pas baisser les yeux avant d'être lancé
-            Aim.heldPitch = STRAIGHT_UP
+            Aim.heldPitch = doubleJump.pitch(player, floor, delay.ticks, level)
+            // Sous le sol, avancer mènerait sous ses bords
+            if (player.posY < level && player.motionY < 0) press(player, Walk.Input(0, 0, false))
             return stopDrawing(player)
         }
         if (opponent != null) fight(player, opponent, floor, isLeaving = heading != null)
@@ -279,7 +281,6 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         /** Le temps de lever les yeux et d'appuyer deux fois. */
         const val PRESS_TICKS = 5
         const val TOO_LOW = 1.0
-        const val STRAIGHT_UP = -60f
 
         /** L'écran lisse les déplacements des autres sur trois ticks. */
         const val SMOOTHING_TICKS = 2

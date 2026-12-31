@@ -45,7 +45,6 @@ class SpleefGame(private val world: WorldServer, private val player: EntityPlaye
     private var repulsedAt = -PAUSE
     private var wasSneaking = false
     private var wasSwinging = false
-    private val hole = ArrayList<BlockPos>()
 
     private val canJump: Boolean
         get() = jumps < POWERS && ticks - jumpedAt >= PAUSE
@@ -115,18 +114,14 @@ class SpleefGame(private val world: WorldServer, private val player: EntityPlaye
         when (ticks % CHASM_PERIOD) {
             // Le trou se referme avant le suivant : ce n'est pas la chute qui compte, mais la façon d'en sortir
             CHASM_PERIOD - 30 -> {
-                hole.forEach { world.setBlockState(it, Blocks.tnt.defaultState) }
-                hole.clear()
+                Rules.BOW_SPLEEF.build(world)
             }
             0 -> {
                 val y = floor(Rules.BOW_SPLEEF.center.y - 0.5).toInt()
                 val feet = BlockPos(floor(player.posX), y.toDouble(), floor(player.posZ))
                 for (x in -HOLE..HOLE) for (z in -HOLE..HOLE) {
                     val place = feet.add(x, 0, z)
-                    if (x * x + z * z <= HOLE * HOLE && world.getBlockState(place).block === Blocks.tnt) {
-                        world.setBlockToAir(place)
-                        hole += place
-                    }
+                    if (x * x + z * z <= HOLE * HOLE && world.getBlockState(place).block === Blocks.tnt) world.setBlockToAir(place)
                 }
                 chasms++
             }
