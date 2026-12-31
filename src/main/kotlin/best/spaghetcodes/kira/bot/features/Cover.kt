@@ -28,8 +28,10 @@ import kotlin.math.hypot
 /**
  * S'abrite derrière ses planches quand l'adversaire tire sans arrêt.
  *
- * Pose deux planches l'une sur l'autre pendant qu'il bande son arc, et reste derrière tant qu'il tire : ses flèches
- * sont comptées. Dès qu'il s'arrête, le bot sort de côté et court vers lui, jusqu'au prochain abri s'il le faut.
+ * Pose deux planches l'une sur l'autre pendant qu'il bande son arc, puis une troisième en sautant : par-dessus deux
+ * planches, une flèche tirée en plein saut ou de haut touche encore la tête. Sans flèches pour répondre,
+ * il attend plus longtemps, et ferme aussi les côtés. Il reste derrière tant que l'adversaire
+ * tire : ses flèches sont comptées. Dès qu'il s'arrête, le bot sort de côté et court vers lui, jusqu'au prochain abri s'il le faut.
  */
 class Cover(private val watch: OpponentWatch) {
 
@@ -39,6 +41,8 @@ class Cover(private val watch: OpponentWatch) {
     private var wall: BlockPos? = null
     private var builtAt = 0L
     private var waitFrom = 0L
+    private var raisedAt = 0L
+    private var widenedAt = 0L
 
     private var isDrawing = false
     private var drawnFor = 0L
@@ -62,7 +66,15 @@ class Cover(private val watch: OpponentWatch) {
         watchShots(now)
         val wall = wall
         if (wall != null) {
-            if (stays(player, opponent, wall, distance, now)) return hide(player, opponent, wall)
+            if (stays(player, opponent, wall, distance, now)) {
+                if (canRaise(player, wall, now)) {
+                    raise(player, wall)
+                } else {
+                    val side = nextSide(player, opponent, wall, now)
+                    if (side != null) widen(player, side) else hide(player, opponent, wall)
+                }
+                return true
+            }
             leave(now)
         }
         if (now < runUntil && distance >= FIGHT_DISTANCE) return run(player, opponent)
@@ -135,12 +147,76 @@ class Cover(private val watch: OpponentWatch) {
         Movement.startForward()
     }
 
+    /** La troisième planche se pose en sautant, la tête dehors : pas quand une flèche part ou arrive. */
+    private fun canRaise(player: EntityPlayer, wall: BlockPos, now: Long): Boolean =
+        player.onGround && now - raisedAt > RAISE_PAUSE_MS && watch.drawnMs < RAISE_BEFORE_MS && (watch.isDrawingBow || now - shotAt > FLIGHT_MS) &&
+            mc.theWorld.isAirBlock(wall.up(HEIGHT)) && !mc.theWorld.isAirBlock(wall.up(HEIGHT - 1)) && Inventory.find { isPlank(it) } >= 0
+
+    private fun raise(player: EntityPlayer, wall: BlockPos) = gesture.run {
+        val top = Vec3(wall.x + 0.5, (wall.y + HEIGHT).toDouble(), wall.z + 0.5)
+        raisedAt = Clock.now()
+        Strafe.stop()
+        Movement.stopForward()
+        Movement.stopBackward()
+        Mouse.stopClicking()
+        Aim.isHurried = true
+        Inventory.selectSlot(Inventory.find { isPlank(it) })
+        Movement.singleJump(JUMP_MS)
+        val isAbove = waitUntil(MAX_JUMP_MS) { lookAt(player, top) <= TOLERANCE && player.posY + player.eyeHeight > top.yCoord + ABOVE_TOP }
+        if (isAbove) {
+            Mouse.rightClick(MAX_CLICK_MS)
+            waitUntil(MAX_CLICK_MS) { !mc.theWorld.isAirBlock(wall.up(HEIGHT)) || player.onGround }
+            Mouse.releaseRight()
+        }
+        Aim.heldYaw = null
+        Aim.heldPitch = null
+        Aim.isHurried = false
+        Inventory.select("sword")
+    }
+
+    /**
+     * La case à fermer à côté du mur, ou null. Un joueur est plus large qu'une planche : une flèche qui en rase le bord
+     * le touche. Avec des flèches, le bot ne reste pas assez longtemps pour que cela en vaille la peine.
+     */
+    private fun nextSide(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos, now: Long): BlockPos? {
+        if (now - widenedAt < WIDEN_PAUSE_MS || !player.onGround || Inventory.count("arrow") > 0 || Inventory.find { isPlank(it) } < 0) return null
+        val isAlongX = abs(opponent.posX - wall.x) < abs(opponent.posZ - wall.z)
+        val sides = if (isAlongX) listOf(wall.east(), wall.west()) else listOf(wall.south(), wall.north())
+        return sides.sortedBy { player.getDistanceSq(it) }
+            .mapNotNull { foot -> (0 until HEIGHT).map { foot.up(it) }.firstOrNull { mc.theWorld.isAirBlock(it) } }
+            .firstOrNull { !mc.theWorld.isAirBlock(it.down()) && topOf(player, it) != null }
+    }
+
+    /** Un point visible du bloc sous cette case, le plus près possible du milieu : le mur en cache une partie. */
+    private fun topOf(player: EntityPlayer, cell: BlockPos): Vec3? {
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        return POINTS.flatMap { x -> POINTS.map { z -> Vec3(cell.x + x, cell.y + ABOVE_GROUND, cell.z + z) } }
+            .filter { eyes.distanceTo(it) <= REACH && WorldUtils.isClear(eyes, it) }
+            .minByOrNull { hypot(it.xCoord - cell.x - 0.5, it.zCoord - cell.z - 0.5) }
+    }
+
+    private fun widen(player: EntityPlayer, cell: BlockPos) = gesture.run {
+        widenedAt = Clock.now()
+        Strafe.stop()
+        Movement.stopForward()
+        Movement.stopBackward()
+        Mouse.stopClicking()
+        Aim.isHurried = true
+        Inventory.selectSlot(Inventory.find { isPlank(it) })
+        topOf(player, cell)?.let { place(player, cell, it, EDGE_TOLERANCE) }
+        Aim.heldYaw = null
+        Aim.heldPitch = null
+        Aim.isHurried = false
+        Inventory.select("sword")
+    }
+
     /** Pose une planche dans cette case, en cliquant sur le dessus du bloc d'en dessous. */
-    private suspend fun ScriptScope.place(player: EntityPlayer, cell: BlockPos): Boolean {
-        val top = Vec3(cell.x + 0.5, cell.y.toDouble(), cell.z + 0.5)
+    private suspend fun ScriptScope.place(
+        player: EntityPlayer, cell: BlockPos, top: Vec3 = Vec3(cell.x + 0.5, cell.y.toDouble(), cell.z + 0.5), tolerance: Float = TOLERANCE
+    ): Boolean {
         var since = 0L
         val isAimed = waitUntil(MAX_AIM_MS) {
-            val isOn = lookAt(player, top) <= TOLERANCE
+            val isOn = lookAt(player, top) <= tolerance
             if (!isOn) since = 0L else if (since == 0L) since = Clock.now()
             isOn && Clock.now() - since >= SERVER_TICK_MS
         }
@@ -183,7 +259,7 @@ class Cover(private val watch: OpponentWatch) {
         return (player.posX - opponent.posX) * toWall.zCoord - (player.posZ - opponent.posZ) * toWall.xCoord
     }
 
-    private fun hide(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos): Boolean {
+    private fun hide(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos) {
         Aim.heldYaw = null
         // Un pas en arrière, un pas en avant : immobile trop longtemps, le serveur le croirait parti
         val step = (Clock.now() - builtAt) % SWAY_MS
@@ -193,7 +269,6 @@ class Cover(private val watch: OpponentWatch) {
         val offset = offset(player, opponent, wall)
         // Face à l'adversaire, sa gauche est à la droite du bot : il faut aller de l'autre côté
         if (abs(offset) > CENTERED) Strafe.towards(Side.left(offset > 0)) else Strafe.stop()
-        return true
     }
 
     private fun leave(now: Long) {
@@ -208,9 +283,11 @@ class Cover(private val watch: OpponentWatch) {
     private fun run(player: EntityPlayer, opponent: EntityPlayer): Boolean {
         isRunning = true
         val towards = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
-        fun way(side: Side) = towards.rotateLeft(if (side == Side.LEFT) RUN_ANGLE else -RUN_ANGLE)
-        if (!WorldUtils.hasRoom(player, way(side), 2) && WorldUtils.hasRoom(player, way(side.opposite), 2)) side = side.opposite
-        val way = way(side)
+        fun way(side: Side, angle: Double) = towards.rotateLeft(if (side == Side.LEFT) angle else -angle)
+        // Derrière un mur élargi, il faut partir plus de côté
+        val angle = RUN_ANGLES.firstOrNull { WorldUtils.hasRoom(player, way(side, it), 2) || WorldUtils.hasRoom(player, way(side.opposite, it), 2) } ?: RUN_ANGLES.first()
+        if (!WorldUtils.hasRoom(player, way(side, angle), 2) && WorldUtils.hasRoom(player, way(side.opposite, angle), 2)) side = side.opposite
+        val way = way(side, angle)
         Aim.heldYaw = way.yaw
         Strafe.stop()
         Movement.stopBackward()
@@ -243,8 +320,25 @@ class Cover(private val watch: OpponentWatch) {
             }
         }
 
-        /** Deux planches cachent tout le corps. */
+        /** Deux planches cachent tout le corps à un tireur au sol. */
         private const val HEIGHT = 2
+
+        /** Au début du tir suivant, une fois la flèche d'avant tombée, il reste le temps de sauter et de redescendre. */
+        private const val RAISE_BEFORE_MS = 350L
+        private const val FLIGHT_MS = 600L
+        private const val RAISE_PAUSE_MS = 1000L
+        private const val JUMP_MS = 100
+        private const val MAX_JUMP_MS = 500
+
+        /** Une planche à la fois sur les côtés : entre deux, il se replace au milieu. */
+        private const val WIDEN_PAUSE_MS = 400L
+        private val POINTS = listOf(0.5, 0.3, 0.7, 0.15, 0.85)
+        private const val ABOVE_GROUND = 0.02
+        private const val EDGE_TOLERANCE = 2f
+        private const val REACH = 4.3
+
+        /** De plus bas, les yeux ne voient pas le dessus de la deuxième planche. */
+        private const val ABOVE_TOP = 0.3
 
         /** Celui qui reprend l'arc si peu de temps après une flèche les enchaîne. */
         private const val VOLLEY_MS = 4000L
@@ -291,7 +385,7 @@ class Cover(private val watch: OpponentWatch) {
         /** Une course assez longue pour gagner du terrain, assez courte pour s'abriter avant la flèche suivante. */
         private const val RUN_MS = 900L
         private const val SHORT_RUN_MS = 400L
-        private const val RUN_ANGLE = 35.0
+        private val RUN_ANGLES = listOf(35.0, 60.0, 90.0)
         private const val JUMP_ANGLE = 25f
     }
 }

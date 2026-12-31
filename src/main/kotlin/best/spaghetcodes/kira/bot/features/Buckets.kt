@@ -105,6 +105,59 @@ class Buckets {
         release()
     }
 
+    /**
+     * Enferme l'adversaire dans son coin : une planche du côté le plus loin, la lave sur sa tête, qui le ralentit, la
+     * dernière planche, puis l'eau par-dessus, qui change la lave en obsidienne, et une planche à la place de l'eau.
+     * S'il en sort avant la fin, la lave est reprise.
+     */
+    fun trap(player: EntityPlayer, opponent: EntityPlayer, corner: Corner) = gesture.run {
+        takeInHand(Inventory.find { Cover.isPlank(it) })
+        Strafe.stop()
+        Movement.stopForward()
+        Movement.stopJumping()
+        lavaAt = Clock.now()
+        val isReady = corner.gaps.size <= 1 || plug(player, opponent, corner)
+        if (isReady && corner.holds(opponent) && pourOnHead(player, corner)) {
+            if (plug(player, opponent, corner)) pourAbove(player, corner) else poured?.let { scoop(player, it) }
+        }
+        release()
+    }
+
+    /** Pose une planche dans le côté ouvert le plus loin. Vrai si c'est fait, et que l'adversaire n'est pas sorti. */
+    private suspend fun ScriptScope.plug(player: EntityPlayer, opponent: EntityPlayer, corner: Corner): Boolean {
+        Inventory.selectSlot(Inventory.find { Cover.isPlank(it) })
+        val gaps = corner.gaps
+        val gap = gaps.maxByOrNull { player.getDistanceSq(it) } ?: return true
+        if (!corner.holds(opponent) || !holdAim(MAX_AIM_MS) { corner.gapSpot(gap, eyesOf(player), opponent) }) return false
+        Mouse.rightClick(MAX_CLICK_MS)
+        val isPlaced = waitUntil(MAX_CLICK_MS) { corner.gaps.size < gaps.size }
+        Mouse.releaseRight()
+        return isPlaced && corner.holds(opponent)
+    }
+
+    private suspend fun ScriptScope.pourOnHead(player: EntityPlayer, corner: Corner): Boolean {
+        val slot = Inventory.find { it.item === Items.lava_bucket }
+        Inventory.selectSlot(slot)
+        if (!holdAim(MAX_AIM_MS) { corner.headSpot(eyesOf(player)) }) return false
+        val spot = corner.headSpot(eyesOf(player)) ?: return false
+        if (!click(slot)) return false
+        remember(LAVAS, spot, TRAP_STAY_MS)
+        return true
+    }
+
+    private suspend fun ScriptScope.pourAbove(player: EntityPlayer, corner: Corner) {
+        val slot = Inventory.find { it.item === Items.water_bucket }
+        Inventory.selectSlot(slot)
+        if (!holdAim(MAX_AIM_MS) { corner.aboveSpot(eyesOf(player)) } || !click(slot)) return
+        // Le seau de lave est perdu, mais l'adversaire aussi
+        poured = null
+        // À la place de l'eau, au même endroit : à la nage, il sortirait par le haut
+        Inventory.selectSlot(Inventory.find { Cover.isPlank(it) })
+        yield(SERVER_TICK_MS)
+        Mouse.rightClick(MAX_CLICK_MS)
+        waitUntil(MAX_CLICK_MS) { corner.isCapped }
+    }
+
     // --- Reprendre ce qui est versé
 
     private class Poured(val liquid: Set<Block>, val near: BlockPos, var takeBackAt: Long, val expiresAt: Long) {
@@ -304,6 +357,8 @@ class Buckets {
         return hypot(turn, pitch - player.rotationPitch)
     }
 
+    private fun eyesOf(player: EntityPlayer) = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+
     private fun isInReach(player: EntityPlayer, point: Vec3): Boolean =
         player.getDistance(point.xCoord, point.yCoord - player.eyeHeight, point.zCoord) <= REACH
 
@@ -328,6 +383,9 @@ class Buckets {
 
         /** Temps que la lave reste au sol : l'adversaire prend feu dès qu'il la touche. */
         const val LAVA_STAY_MS = 100L
+
+        /** Le piège pas fini, la lave se reprend après ce temps. */
+        const val TRAP_STAY_MS = 1500
 
         /** Hauteur visée pour reprendre un liquide. */
         const val SURFACE = 0.5

@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.features.BowTrust
 import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Buckets
 import best.spaghetcodes.kira.bot.features.Chase
+import best.spaghetcodes.kira.bot.features.Corner
 import best.spaghetcodes.kira.bot.features.Cover
 import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
@@ -110,7 +111,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         if ((bridge.isRunning || isFree) && crossWater(player, opponent, distance)) return
         if (isFree && !isPerched) {
             if (strikeLegs(player, opponent)) return
-            if (!cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
+            // Pris dans l'obsidienne, il ne peut plus sortir : casser ses planches le libérerait
+            if (!Corner.isTrapped(opponent) && !cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
         }
         super.onTick(player, opponent, distance)
     }
@@ -148,6 +150,11 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
+            isTrapWorthIt(player, opponent, distance) -> {
+                // Une lave versée de plus loin le ferait seulement sortir
+                if (distance !in TRAP_DISTANCE) return false
+                begin { Corner.around(opponent)?.let { buckets.trap(player, opponent, it) } }
+            }
             canPourLava(player, opponent, distance) -> begin { buckets.pourLava(player, opponent) }
             canUseLava(opponent) && distance in LAVA_DISTANCE && buckets.wallBehind(player, opponent) != null ->
                 begin { buckets.pourLavaOnWall(player, opponent) }
@@ -209,6 +216,11 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     /** Celui qui mange ne bouge presque plus : la lave ne peut pas le manquer, et l'oblige à s'occuper du feu. */
     private fun canPourLava(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
         canUseLava(opponent) && distance in LAVA_DISTANCE && opponent.isUsingItem && opponent.heldItem?.item is ItemAppleGold && buckets.canReach(player, opponent)
+
+    /** L'adversaire est immobile dans un coin, et le bot a de quoi l'y enfermer. */
+    private fun isTrapWorthIt(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        canUseLava(opponent) && distance <= LAVA_DISTANCE.endInclusive && buckets.hasWater && Inventory.find { Cover.isPlank(it) && it.stackSize >= TRAP_PLANKS } >= 0 &&
+            Corner.around(opponent) != null && opponent.posY - player.posY in -LEVEL..LEVEL
 
     private fun canUseLava(opponent: EntityPlayer): Boolean =
         buckets.hasLava && buckets.sinceLavaMs >= LAVA_PAUSE_MS && !opponent.isBurning
@@ -324,6 +336,11 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         const val ROD_TIMEOUT_MS = 500
 
         val LAVA_DISTANCE = 2f..4.2f
+
+        /** Assez près pour atteindre le fond du coin, assez loin pour poser les planches devant soi. */
+        val TRAP_DISTANCE = 1.8f..3.8f
+        const val TRAP_PLANKS = 3
+        const val LEVEL = 0.6
         const val LAVA_PAUSE_MS = 3000L
         const val TAKE_BACK_DISTANCE = 5f
 

@@ -153,6 +153,15 @@ class Duel(
     @Volatile var longestStill = 0
         private set
     private var stillTicks = 0
+
+    /** Dans [Scene.CORNERED] : moment où la tête de l'adversaire est prise dans l'obsidienne, coups reçus depuis, et sorties. */
+    @Volatile var trappedAt = 0
+        private set
+    @Volatile var trappedHits = 0
+        private set
+    @Volatile var trapEscapes = 0
+        private set
+    private var isTrapped = false
     private var lastX = 0.0
     private var lastZ = 0.0
 
@@ -457,7 +466,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
@@ -527,6 +536,7 @@ class Duel(
             Scene.STAIRS -> rules.setStairs(world, isChanged)
             Scene.SHELTER, Scene.SHELTER_LAVA -> rules.setShelter(world, isChanged)
             Scene.PINNED -> rules.setBackWall(world, isChanged)
+            Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
@@ -587,6 +597,10 @@ class Duel(
             stillTicks = if (hypot(player.posX - lastX, player.posZ - lastZ) < 0.01) stillTicks + 1 else 0
             longestStill = maxOf(longestStill, stillTicks)
         }
+        val hasObsidian = world.getBlockState(BlockPos(rival.posX, rival.posY + 1.01, rival.posZ)).block === Blocks.obsidian
+        if (hasObsidian && trappedAt == 0) trappedAt = fightTicks
+        if (isTrapped && !hasObsidian) trapEscapes++
+        isTrapped = hasObsidian
         lastX = player.posX
         lastZ = player.posZ
         if (player.isInWater) waterTicks++
@@ -711,6 +725,7 @@ class Duel(
             event.isCanceled = true
             return
         }
+        if (isTrapped && victim === rival && event.source.entity === player) trappedHits++
         if (event.source.isExplosion && victim === player) blasts++
         if (event.source.entity is EntityPlayer) count(victim, event.source.sourceOfDamage)
         val arrow = event.source.sourceOfDamage

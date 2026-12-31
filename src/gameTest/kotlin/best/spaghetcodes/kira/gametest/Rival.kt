@@ -65,6 +65,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private var spleefJumps = 3
     private var hasRushed = false
     private var towerTicks = 0
+    private var fleeTicks = 0
 
     /** Encore sur sa tour, dans [Scene.TOWER_ARCHER]. */
     val isOnTower: Boolean
@@ -125,9 +126,30 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         rest()
         if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp()
         if (scene == Scene.SHELTER || scene == Scene.SHELTER_LAVA) return stayAt(rules.shelterInside)
+        if (scene == Scene.CORNERED) return leaveCorner(rules.cornerSpot)
         if (scene == Scene.PINNED) return stayAt(rules.againstWall)
         val top = if (scene == Scene.PERCHED) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
         if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
+
+    /** Dans son coin, il attend. En feu, il court dehors, d'un côté puis de l'autre, et y revient deux secondes plus tard. */
+    private fun leaveCorner(corner: Vec3) {
+        if (target == null) return
+        if (isBurning && fleeTicks == 0) fleeTicks = FLEE_TICKS
+        if (fleeTicks == 0 || --fleeTicks == 0) {
+            if (hypot(posX - corner.xCoord, posZ - corner.zCoord) > 0.5) {
+                extinguish()
+                setPosition(corner.xCoord, corner.yCoord, corner.zCoord)
+            }
+            return
+        }
+        if (fleeTicks > FLEE_TICKS - REACTION_TICKS) return
+        // Vers la droite, tout droit, ou entre les deux
+        rotationYaw = floatArrayOf(-90f, -135f, 180f, -135f)[fleeTicks / 8 % 4]
+        rotationYawHead = rotationYaw
+        moveForward = 1f
+        isSprinting = true
+        setJumping(fleeTicks % 20 < 4)
     }
 
     private fun stayAt(inside: Vec3) {
@@ -228,12 +250,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
-        val isShooting = scene in SHOOTING || isOnTower
         if (scene == Scene.TOWER_ARCHER && ++towerTicks == TOWER_TICKS) rules.towerFoot.let { foot ->
             hold(Items.iron_sword)
             setPosition(foot.xCoord, foot.yCoord, foot.zCoord)
         }
-        if (isShooting && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
+        if ((scene in SHOOTING || isOnTower) && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
         val hasBow = heldItem?.item is ItemBow
         val me = Point(posX, posY, posZ)
         fighter.tick(me, Point(target.posX, target.posY, target.posZ), keepsAway = hasBow, isSlowed = isUsingItem)
@@ -246,7 +267,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         moveForward = fighter.forward * pace
         moveStrafing = fighter.strafe * pace
         isSprinting = fighter.isSprinting
-        setJumping(isCollidedHorizontally || hasBow && random.nextInt(12) == 0)
+        // Un tir en plein saut passe au-dessus de deux planches
+        val isJumpShot = isTargetHidden && isUsingItem && itemInUseDuration in FULL_DRAW_TICKS - JUMP_SHOT_TICKS until FULL_DRAW_TICKS
+        setJumping(isCollidedHorizontally || isJumpShot || hasBow && random.nextInt(12) == 0)
         if (scene == Scene.RUSHER && !hasRushed && ticksExisted > RUSH_AFTER && fighter.distance > RUSH_DISTANCE) {
             hasRushed = true
             val gap = RUSH_DISTANCE / fighter.distance
@@ -301,6 +324,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         setJumping(way.input.jumps)
     }
 
+    /** Dans [Scene.SIEGE] : le joueur est derrière ses planches. */
+    private val isTargetHidden: Boolean
+        get() = scene == Scene.SIEGE && target?.let { !canEntityBeSeen(it) } == true
+
     private fun shoot(me: Point) {
         if (!isUsingItem) {
             if (--drawIn <= 0) setItemInUse(heldItem, heldItem.maxItemUseDuration)
@@ -308,7 +335,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         }
         if (itemInUseDuration < FULL_DRAW_TICKS) return
         val flight = fighter.distance / ARROW_SPEED
-        fighter.aimArrow(me, flight, ARROW_DROP * flight * flight)
+        // Une cible derrière deux planches : raser le haut de sa tête
+        val above = if (isTargetHidden) HEAD_AIM else 0.0
+        fighter.aimArrow(me, flight, ARROW_DROP * flight * flight + above)
         rotationYaw = fighter.yaw
         rotationPitch = fighter.pitch
         stopUsingItem()
@@ -322,13 +351,21 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val STRIKE_REACH = 3.0
         private const val STRIKE_PERIOD = 10
 
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+
+        /** Contre une cible cachée : hauteur visée au-dessus de la poitrine, et temps de sauter avant de lâcher la flèche. */
+        private const val HEAD_AIM = 0.55
+        private const val JUMP_SHOT_TICKS = 5
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
 
         /** Temps passé en haut de sa tour avant de redescendre. */
         private const val TOWER_TICKS = 500
+
+        /** Pour [Scene.CORNERED] : temps passé à essayer de sortir, et celui de réagir. */
+        private const val FLEE_TICKS = 100
+        private const val REACTION_TICKS = 5
 
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f

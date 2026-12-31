@@ -197,6 +197,16 @@ enum class Rules(
     fun setBackWall(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, -2..2, 0..3, SHELTER_OFFSET + 1..SHELTER_OFFSET + 1)
 
+    /** Un coin de deux murs, ouvert du côté du joueur et sur la droite. */
+    fun setCorner(world: WorldServer, isRaised: Boolean) {
+        fill(world, isRaised, -1..3, 0..3, SHELTER_OFFSET + 1..SHELTER_OFFSET + 1)
+        fill(world, isRaised, -1..-1, 0..3, SHELTER_OFFSET - 3..SHELTER_OFFSET)
+    }
+
+    /** Au fond de ce coin. */
+    val cornerSpot: Vec3
+        get() = Vec3(center.x + 0.31, center.y.toDouble(), center.z + SHELTER_OFFSET + 0.69)
+
     /** Contre le mur de [setBackWall] : un joueur fait 0,6 bloc de large. */
     val againstWall: Vec3
         get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + SHELTER_OFFSET + 0.69)

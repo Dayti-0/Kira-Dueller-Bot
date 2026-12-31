@@ -70,6 +70,7 @@ object Scenario {
             Chapter("Petit mur et escalier") { uhcBuilds() },
             Chapter("Abri fermé") { uhcShelter() },
             Chapter("Dos au mur") { uhcPinned() },
+            Chapter("Dans un coin") { uhcCorner() },
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
@@ -103,10 +104,13 @@ object Scenario {
         "limites" to listOf(Chapter("Limites de défaites et de temps") { limits() })
     )
 
+    /** Un bout du titre d'un chapitre, pour ne jouer que celui-là pendant la mise au point. */
+    private val chosen = System.getProperty("kira.chapitre").orEmpty()
+
     /** La partie demandée au lancement, ou toutes à la suite. */
     private val chapters = ArrayDeque(
         listOf(Chapter("Chargement du jeu") { loading() }) +
-            (parts[System.getProperty("kira.essai")] ?: parts.values.flatten()) +
+            (parts[System.getProperty("kira.essai")] ?: parts.values.flatten()).filter { chosen in it.title } +
             Chapter("Bilan") { summary() }
     )
 

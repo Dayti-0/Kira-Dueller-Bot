@@ -65,6 +65,9 @@ enum class Scene {
     /** L'adversaire attend le dos collé à un mur de pierre, et rend les coups. */
     PINNED,
 
+    /** L'adversaire est dans un coin de deux murs. Dès qu'il brûle, il essaie d'en sortir. */
+    CORNERED,
+
     /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
     TUNNEL,
 

@@ -432,6 +432,16 @@ suspend fun Steps.uhcPinned() {
     )
 }
 
+/** Un adversaire dans un coin s'enferme : lave sur sa tête, planches de chaque côté, eau par-dessus. */
+suspend fun Steps.uhcCorner() {
+    val duel = scene(BotMode.UHC, Scene.CORNERED, seconds = 45) { it.trappedAt > 0 && it.fightTicks > it.trappedAt + 200 } ?: return
+    explain(
+        Report.check("UHC : il enferme l'adversaire dans l'obsidienne", duel.trappedAt > 0, "après ${duel.trappedAt} ticks, ${duel.planksUsed} planches, ${duel.lavaPoured} laves, ${duel.bucketUses}"),
+        Report.check("UHC : l'adversaire ne peut plus en sortir", duel.trappedAt > 0 && duel.trapEscapes == 0, "${duel.trapEscapes} fois"),
+        Report.check("UHC : il continue à le frapper", duel.trappedHits >= 5, "${duel.trappedHits} coups")
+    )
+}
+
 /** Un mur de planches ou une tour ne protègent pas l'adversaire. */
 suspend fun Steps.uhcBlocks() {
     // De loin, il tire d'abord ses flèches sur un adversaire qui ne bouge pas
