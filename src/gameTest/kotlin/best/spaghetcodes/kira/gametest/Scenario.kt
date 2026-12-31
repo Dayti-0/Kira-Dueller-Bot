@@ -86,6 +86,8 @@ object Scenario {
             Chapter("Salle d'attente") { waitingRoom() },
             Chapter("Kits du Blitz") { blitzKits() },
             Chapter("Planches du Blitz") { blitzPlanks() },
+            Chapter("Démoniste plein de force") { blitzFury() },
+            Chapter("Monstres du Blitz") { blitzMonsters() },
             Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },

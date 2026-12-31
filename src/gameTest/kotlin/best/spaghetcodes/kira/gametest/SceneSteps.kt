@@ -469,6 +469,28 @@ suspend fun Steps.blitzPlanks() {
     stopBot()
 }
 
+/** Un Démoniste plein de force frappe deux fois plus fort : le bot court jusqu'à ce que sa potion passe, puis revient. */
+suspend fun Steps.blitzFury() {
+    val duel = scene(BotMode.BLITZ, Scene.FURY, seconds = 45) { it.hitsAfterFury >= 3 } ?: return
+    val detail = "%.1f blocs en moyenne pendant ${duel.furyTicks} ticks, ${duel.furyHits} coups reçus".format(duel.furyDistance / duel.furyTicks.coerceAtLeast(1))
+    explain(
+        Report.check("Blitz : il fuit un adversaire plein de force", duel.furyTicks > 0 && duel.furyDistance >= duel.furyTicks * 5.0, detail),
+        Report.check("Blitz : cette force ne lui coûte presque aucun coup", duel.furyTicks > 0 && duel.furyHits <= 2, detail),
+        Report.check("Blitz : il revient se battre ensuite", duel.hitsAfterFury >= 3, "${duel.hitsAfterFury} coups en ${duel.seconds} s")
+    )
+}
+
+/** Les creepers de l'adversaire s'évitent, et le bot se sert de ses propres œufs et de ses boules de neige. */
+suspend fun Steps.blitzMonsters() {
+    val duel = scene(BotMode.BLITZ, Scene.MONSTERS, seconds = 25) { false } ?: return
+    explain(
+        Report.check("Blitz : il pose tous les monstres de son kit", duel.eggsLeft == 0, "${duel.eggsLeft} œufs restants"),
+        Report.check("Blitz : il lance ses boules de neige", duel.snowballs > 0, "${duel.snowballs} boules"),
+        Report.check("Blitz : il évite presque toutes les explosions", duel.creepers == 3 && duel.blasts <= 1, "${duel.blasts} sur ${duel.creepers} creepers"),
+        Report.check("Blitz : il frappe quand même l'adversaire", duel.swordHits >= 3, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
 suspend fun Steps.uhcLava() {
     for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {

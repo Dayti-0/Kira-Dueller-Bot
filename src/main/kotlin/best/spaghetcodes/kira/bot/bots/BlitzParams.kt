@@ -9,13 +9,11 @@ class BlitzParams(v: ParamValues) {
 
     /** Points de vie en dessous desquels se soigner. */
     val healHealth = v["potionHpThreshold"].toFloat()
-    val dangerHealth by v.float
 
     companion object {
 
         val BLITZ = paramSpace("blitz_tuner.json") {
             param("potionHpThreshold", 8, 18, 0.5, 14)
-            param("dangerHealth", 4, 10, 1, 7)
 
             param("openShotMinDist", 7, 11, 0.1, 9)
             param("bowCancelCloseDist", 6, 10, 0.1, 8)

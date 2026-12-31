@@ -22,8 +22,14 @@ object EntityUtils {
     }
 
     private fun isTarget(player: EntityPlayer, other: EntityPlayer): Boolean =
-        player.isEntityAlive && other.isEntityAlive && !other.isInvisible &&
+        player.isEntityAlive && other.isEntityAlive && !isOutOfPlay(other) &&
             player.getDistanceToEntity(other) <= MAX_TARGET_DISTANCE
+
+    /**
+     * Invisible et sans armure : mort, ou spectateur. Celui qui a bu une potion d'invisibilité garde la sienne, que tout le
+     * monde voit : il se bat toujours.
+     */
+    fun isOutOfPlay(player: EntityPlayer): Boolean = player.isInvisible && player.inventory.armorInventory.all { it == null }
 
     /** Écart entre le viseur et une orientation, en degrés. */
     fun crossHairDistance(yaw: Float, pitch: Float, player: EntityPlayer): Float {

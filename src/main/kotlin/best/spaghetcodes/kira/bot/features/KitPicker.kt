@@ -186,6 +186,10 @@ class KitPicker(private val onDone: () -> Unit) {
         fun itemsOf(player: EntityPlayer): Set<String> =
             (player.inventory.mainInventory.asList() + player.inventory.armorInventory).filterNotNull().flatMapTo(HashSet(), ::itemKeys)
 
+        /** Son armure seule : c'est tout ce qu'on voit d'un adversaire, avec l'objet qu'il a en main. */
+        fun armorOf(player: EntityPlayer): Set<String> =
+            player.inventory.armorInventory.filterNotNull().flatMapTo(HashSet(), ::itemKeys)
+
         /**
          * Le nom interne d'un objet, sans « item. » ni « tile. ». Celui d'une potion est suivi de son effet, et celui d'un
          * œuf du monstre qui en sort.

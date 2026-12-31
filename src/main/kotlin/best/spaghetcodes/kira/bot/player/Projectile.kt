@@ -42,6 +42,9 @@ class Projectile private constructor(
         val FISHING_HOOK = Projectile(speed = 1.5, drag = 0.92, gravity = 0.0368)
         val ENDER_PEARL = Projectile(speed = 1.5, drag = 0.99, gravity = 0.03)
 
+        /** Une boule de neige ou un œuf vole comme une perle. */
+        val SNOWBALL = Projectile(speed = 1.5, drag = 0.99, gravity = 0.03)
+
         /** Flèche tirée après avoir bandé l'arc pendant [drawMs] : la pleine charge demande une seconde. */
         fun arrow(drawMs: Int): Projectile {
             val charge = min(1.0, drawMs / 1000.0)

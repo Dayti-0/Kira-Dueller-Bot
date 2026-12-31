@@ -96,5 +96,11 @@ enum class Scene {
     CHASM,
 
     /** Comme [CHASM], mais seule la plume permet le double saut. */
-    CHASM_FEATHER
+    CHASM_FEATHER,
+
+    /** En Blitz, l'adversaire a le kit Démoniste : il prend de la force une fois près du joueur, pendant sept secondes. */
+    FURY,
+
+    /** En Blitz, trois creepers attendent au milieu du terrain, et le joueur a des œufs d'araignée et des boules de neige. */
+    MONSTERS
 }

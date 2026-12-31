@@ -4,11 +4,14 @@ import best.spaghetcodes.kira.bot.player.ArrowFlight
 import net.minecraft.entity.Entity
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.item.EntityEnderPearl
+import net.minecraft.entity.monster.EntityCreeper
+import net.minecraft.entity.monster.EntityMob
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.entity.projectile.EntityArrow
 import net.minecraft.entity.projectile.EntityFishHook
 import net.minecraft.entity.projectile.EntityPotion
+import net.minecraft.entity.projectile.EntitySnowball
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
@@ -154,6 +157,27 @@ class Duel(
 
     /** Planches que le joueur a cassées dans le mur de [Scene.SHIELD]. */
     @Volatile var shieldBroken = 0
+        private set
+
+    /** Ticks où l'adversaire est plein de force, distance ajoutée à chacun, et coups d'épée reçus pendant ce temps. */
+    @Volatile var furyTicks = 0
+        private set
+    @Volatile var furyDistance = 0.0
+        private set
+    @Volatile var furyHits = 0
+        private set
+    @Volatile var hitsAfterFury = 0
+        private set
+    private var isFurious = false
+
+    /** Explosions qui ont touché le joueur, sur les creepers apparus, et ce qu'il a lancé ou posé. */
+    @Volatile var blasts = 0
+        private set
+    @Volatile var creepers = 0
+        private set
+    @Volatile var snowballs = 0
+        private set
+    @Volatile var eggsLeft = 0
         private set
 
     /** Ticks passés debout plus haut que l'adversaire. */
@@ -375,6 +399,7 @@ class Duel(
     private fun spawnRival() {
         if (scene == Scene.STEP) return
         rules.equip(rival)
+        if (scene == Scene.FURY) WARLOCK_ARMOR.forEachIndexed { slot, item -> rival.inventory.armorInventory[3 - slot] = ItemStack(item) }
         val center = rules.center
         rival.setPositionAndRotation(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + rules.startDistance / 2, 180f, 0f)
         player.playerNetServerHandler.sendPacket(S38PacketPlayerListItem(S38PacketPlayerListItem.Action.ADD_PLAYER, rival))
@@ -429,9 +454,36 @@ class Duel(
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
                 }
             }
+            Scene.MONSTERS -> {
+                for ((slot, item) in player.inventory.mainInventory.withIndex()) {
+                    if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
+                }
+                player.inventory.setInventorySlotContents(7, ItemStack(Items.spawn_egg, SPIDERS, SPIDER))
+                player.inventory.setInventorySlotContents(8, ItemStack(Items.snowball, 16))
+                world.gameRules.setOrCreateGameRule("mobGriefing", "false")
+                for (side in -1..1) {
+                    val creeper = EntityCreeper(world)
+                    creeper.setPosition(rules.center.x + 0.5 + side * 3, rules.center.y.toDouble(), rules.center.z + 0.5)
+                    if (world.spawnEntityInWorld(creeper)) creepers++
+                    creeper.attackTarget = player
+                }
+            }
             else -> {}
         }
     }
+
+    /** L'adversaire boit sa potion une fois près du joueur, comme un vrai Démoniste. */
+    private fun furyTick() {
+        if (furyTicks == 0 && distance < FURY_DISTANCE) rival.addPotionEffect(PotionEffect(Potion.damageBoost.id, FURY_TICKS, 0))
+        isFurious = rival.isPotionActive(Potion.damageBoost)
+        if (!isFurious) return
+        furyTicks++
+        furyDistance += distance
+    }
+
+    /** Les monstres d'une partie ne doivent pas gêner la suivante. */
+    private fun removeMonsters() =
+        world.loadedEntityList.filter { it is EntityMob || it is EntitySnowball }.forEach { it.setDead() }
 
     /** Un joueur presque mort qui n'a pas faim, face à un adversaire dont seul le tableau des scores dit la vraie vie. */
     private fun weakTick() {
@@ -603,6 +655,8 @@ class Duel(
             Scene.POTION -> player.health = HURT_HEALTH
             Scene.DRAINED -> drain()
             Scene.ABLAZE -> setAlight()
+            Scene.FURY -> furyTick()
+            Scene.MONSTERS -> eggsLeft = player.inventory.mainInventory.sumOf { if (it?.item === Items.spawn_egg) it.stackSize else 0 }
             else -> {}
         }
         spleef?.tick(fightTicks)
@@ -639,6 +693,7 @@ class Duel(
             event.isCanceled = true
             return
         }
+        if (event.source.isExplosion && victim === player) blasts++
         if (event.source.entity is EntityPlayer) count(victim, event.source.sourceOfDamage)
         val arrow = event.source.sourceOfDamage
         if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.let {
@@ -662,6 +717,7 @@ class Duel(
                 if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
                 if (weapon === rival) {
                     swordHitsTaken++
+                    if (isFurious) furyHits++
                     if (player.isBlocking) parriedHits++
                 }
             }
@@ -670,6 +726,7 @@ class Duel(
             else -> {
                 if (weapon is EntityArrow) arrowHits++ else {
                     swordHits++
+                    if (furyTicks > 0 && !isFurious) hitsAfterFury++
                     if (player.isSprinting) sprintHits++
                     struckAt = fightTicks
                 }
@@ -686,6 +743,7 @@ class Duel(
             is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
             is EntityPotion -> if (entity.thrower === player) potions++
+            is EntitySnowball -> if (entity.thrower === player) snowballs++
         }
     }
 
@@ -740,6 +798,7 @@ class Duel(
         player.health = player.maxHealth
         rival.health = rival.maxHealth
         spleef?.stop()
+        if (scene == Scene.MONSTERS) removeMonsters()
         if (rules == Rules.SUMO || spleef != null) place()
         val winner = if (isWon) player.name else Rival.NAME
         title(S45PacketTitle.Type.SUBTITLE, "$winner won the Duel!")
@@ -782,6 +841,14 @@ class Duel(
         const val TICKS_PER_SECOND = 20
         const val MAX_SECONDS = 75
         const val FALL_HEIGHT = 8
+
+        /** Le Démoniste : son armure, et sa potion de force, bue à cette distance. */
+        val WARLOCK_ARMOR = listOf(Items.leather_helmet, Items.diamond_chestplate, Items.leather_leggings, Items.iron_boots)
+        const val FURY_TICKS = 140
+        const val FURY_DISTANCE = 12.0
+
+        const val SPIDER = 52
+        const val SPIDERS = 3
 
         /** Le sol met plus longtemps à disparaître. */
         const val SPLEEF_SECONDS = 180

@@ -66,7 +66,7 @@ class HitBlock(private val match: Match, delay: HitDelay) {
     fun tick(player: EntityPlayer, opponent: EntityPlayer, areHandsFree: Boolean) {
         sight.observe(player, opponent)
         // Mort ou devenu spectateur, il ne menace plus personne
-        if (!predicts && !parries || !opponent.isEntityAlive || opponent.isInvisible) return lower()
+        if (!predicts && !parries || !opponent.isEntityAlive || EntityUtils.isOutOfPlay(opponent)) return lower()
         val parriesNow = parries && sight.isThreatened(player, opponent)
         val wantsGuard = guard.update(Clock.now(), parriesNow, sight.canStrike(player, opponent))
         if (wantsGuard && areHandsFree && isHoldingSword(player)) raise() else lower()

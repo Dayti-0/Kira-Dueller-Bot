@@ -15,11 +15,19 @@ class BlitzKitTest {
 
     @Test
     fun `a kit is recognized from what the player carries`() {
-        assertEquals(ROGUE, recognize("swordIron swordWood bow arrow helmetCloth chestplateCloth leggingsCloth bootsIron potion:18 potion:14"))
+        assertEquals(ROGUE, recognize("swordIron bow arrow helmetCloth chestplateCloth leggingsCloth bootsIron potion:18 potion:14"))
         assertEquals(ARMORER, recognize("swordStone helmetCloth chestplateCloth leggingsCloth bootsCloth"))
         assertEquals(ARCHER, recognize("swordStone bow arrow helmetDiamond chestplateCloth leggingsCloth bootsCloth"))
         assertEquals(KNIGHT, recognize("swordIron helmetGold chestplateGold leggingsGold bootsGold"))
         assertEquals(NECROMANCER, recognize("swordStone shovelDiamond bow arrow helmetChain chestplateChain leggingsChain bootsIron egg:54 egg:51"))
+    }
+
+    @Test
+    fun `the armor alone tells a Warlock apart`() {
+        val warlock = setOf("helmetCloth", "chestplateDiamond", "leggingsCloth", "bootsIron")
+        assertEquals(listOf(WARLOCK), values().filter { it.isWornBy(warlock) })
+        assertEquals(false, WARLOCK.isWornBy(warlock - "bootsIron"))
+        assertEquals(false, WARLOCK.isWornBy(emptySet()))
     }
 
     @Test
