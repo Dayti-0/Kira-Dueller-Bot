@@ -195,8 +195,8 @@ class Duel(
         get() = player.posZ > rules.center.z + 1
 
     /** Une planche a pris la place de l'eau versée en plein milieu. */
-    val isMiddleDry: Boolean
-        get() = world.getBlockState(rules.center).block === Blocks.planks
+    @Volatile var isMiddleDry = false
+        private set
 
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
@@ -574,6 +574,8 @@ class Duel(
         countBowSpins()
         if (player.isInLava) lavaTicks++
         if (player.isInWater) waterTicks++
+        // Noté pendant le combat : le terrain est nettoyé dès la fin
+        if (scene == Scene.WATER_MIDDLE && world.getBlockState(rules.center).block === Blocks.planks) isMiddleDry = true
         if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }

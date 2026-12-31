@@ -90,13 +90,14 @@ class WaterBridge {
         val dirZ = (opponent.posZ - player.posZ) / distance
         val feet = floor(player.posY + 0.01).toInt()
         val center = BlockPos(player.posX, feet.toDouble(), player.posZ)
+        fun asideOf(cell: BlockPos) = abs((cell.x + 0.5 - player.posX) * dirZ - (cell.z + 0.5 - player.posZ) * dirX)
         val found = BlockPos.getAllInBox(center.add(-AHEAD, 0, -AHEAD), center.add(AHEAD, 0, AHEAD)).filter { cell ->
             val dx = cell.x + 0.5 - player.posX
             val dz = cell.z + 0.5 - player.posZ
             val along = dx * dirX + dz * dirZ
-            along > 0 && along < distance - STOP_DISTANCE && abs(dx * dirZ - dz * dirX) <= ASIDE && isSource(cell)
+            along > 0 && along < distance - STOP_DISTANCE && asideOf(cell) <= ASIDE && isSource(cell)
         }.minByOrNull { it.distanceSq(center) } ?: return null
-        aheadAt = now
+        if (asideOf(found) <= STRAIGHT) aheadAt = now
         // Au bord de l'eau, ou déjà dedans : de plus loin, l'adversaire a le temps de la reprendre
         if ((0..EDGE).none { isWater(BlockPos(player.posX + dirX * it, feet.toDouble(), player.posZ + dirZ * it)) }) return null
         source = found
@@ -179,6 +180,9 @@ class WaterBridge {
 
         /** Écart entre la source et la ligne droite : plus loin, l'eau se contourne vite. */
         const val ASIDE = 2.5
+
+        /** Écart au-delà duquel il n'avance pas exprès vers la source : il s'enliserait à côté sans pouvoir la couvrir. */
+        const val STRAIGHT = 1.5
 
         const val SEARCH_MS = 200L
 

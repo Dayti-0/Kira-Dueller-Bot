@@ -103,6 +103,9 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         // Autre chose a pu prendre sa place : tenu sur l'épée, le clic la garderait levée au lieu de manger
         if (!select()) break
         val stack = HeldStack.read()
+        // Lu avant de manger : le serveur peut finir le repas un rien plus tôt que le jeu
+        val effects = effectTimes()
+        val food = foodLevel()
         // Une tête en or se mange d'un clic : le tenir plus longtemps en mangerait une deuxième
         val isInstant = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
         val startedAt = Clock.now()
@@ -119,7 +122,9 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
             isDone = stack.isConsumed()
             if (isDone && !isInstant) {
                 Mouse.releaseRight()
-                pause(SERVER_MARGIN_MS)
+                // Sans effet, le serveur a gardé la pomme : le bot devra recommencer
+                isDone = waitUntil(EFFECT_TIMEOUT_MS) { hadEffect(effects, food) }
+                break
             }
             if (isDone || Inventory.takenBackAt < startedAt) break
         }
@@ -128,6 +133,15 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
     Inventory.select("sword")
     return isDone
 }
+
+/** Le serveur a compté le repas : un effet s'ajoute ou repart du début, ou bien la faim remonte. */
+private fun hadEffect(effects: Map<Int, Int>, food: Int): Boolean =
+    foodLevel() > food || effectTimes().any { (id, left) -> left > (effects[id] ?: 0) }
+
+private fun foodLevel(): Int = mc.thePlayer?.foodStats?.foodLevel ?: 0
+
+/** Temps qu'il reste à chaque effet du bot, en ticks. */
+private fun effectTimes(): Map<Int, Int> = mc.thePlayer?.activePotionEffects.orEmpty().associate { it.potionID to it.duration }
 
 private fun isUsingItem(): Boolean = mc.thePlayer?.isUsingItem == true
 
@@ -155,9 +169,10 @@ private const val START_TIMEOUT_MS = 300
 
 /**
  * Le jeu compte le repas fini de lui-même, au moment où le serveur le finit aussi. Reprendre l'épée dans la foulée
- * annulait le repas une fois sur vingt : le changement d'objet arrivait un rien trop tôt, et l'effet ne venait jamais.
+ * l'annulait une fois sur vingt, et presque toujours quand la connexion ralentit : le changement d'objet arrivait un
+ * rien trop tôt. Garder l'objet en main jusqu'à l'effet coûte un aller-retour ; au-delà, l'effet ne viendra plus.
  */
-private val SERVER_MARGIN_MS = 90..130
+private const val EFFECT_TIMEOUT_MS = 700
 
 /** Bouton tenu, le jeu reprend l'objet en quatre ticks : au-delà, le repas est vraiment coupé. */
 private const val MAX_BREAK_MS = 250
