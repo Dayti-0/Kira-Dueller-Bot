@@ -117,7 +117,7 @@ Pour ajouter un mode :
 Chaque mode déclare ses réglages, un par ligne : nom, minimum, maximum, pas et valeur d'origine.
 
 ```kotlin
-param("fightDistance", 14, 34, 1, 24)
+param("fightDistance", 22, 40, 1, 32)
 ```
 
 `ParamLearner` met en concurrence la valeur d'origine et quelques autres réparties entre les bornes. Avant chaque partie, chacune tire une note plausible d'après ses résultats passés, et la meilleure est jouée (échantillonnage de Thompson). Une valeur jamais essayée part de la moyenne du mode, moins une pénalité si elle est loin de l'origine : on ne s'éloigne des réglages faits à la main que si les résultats le justifient.

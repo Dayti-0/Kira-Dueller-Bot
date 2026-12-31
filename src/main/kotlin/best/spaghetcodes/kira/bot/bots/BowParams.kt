@@ -11,7 +11,7 @@ class BowParams(v: ParamValues) {
     companion object {
 
         val BOW = paramSpace("bowduel_tuner.json") {
-            param("fightDistance", 14, 34, 1, 24)
+            param("fightDistance", 22, 40, 1, 32)
         }
     }
 }

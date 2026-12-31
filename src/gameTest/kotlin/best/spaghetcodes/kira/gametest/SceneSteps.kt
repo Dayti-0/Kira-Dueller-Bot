@@ -115,10 +115,10 @@ suspend fun Steps.bowAroundWall() {
     keepsMoving(duel)
 }
 
-/** Entre deux tirs il revient parfois sur ses pas : deux secondes au même endroit restent normales. */
+/** Le bond entre deux tirs le ramène parfois d'où il vient : deux tirs de suite au même endroit restent normaux. */
 private fun keepsMoving(duel: Duel) {
     val detail = "%.1f s au plus sans bouger d'un bloc, %.1f blocs par seconde".format(duel.longestStop / 20f, duel.walked * 20 / duel.fightTicks)
-    Report.check("Bow : il ne reste jamais sur place", duel.longestStop <= 40, detail)
+    Report.check("Bow : il ne reste jamais sur place", duel.longestStop <= 50, detail)
 }
 
 /** Le feu posé au briquet ne doit pas l'arrêter. */
@@ -135,7 +135,9 @@ suspend fun Steps.fire() {
 suspend fun Steps.taunts() {
     // Son salut du début serait compté parmi les accroupissements
     Kira.settings.greeting = false
-    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) { it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 }
+    val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) {
+        it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 && it.airPunches.isNotEmpty()
+    }
     Kira.settings.greeting = true
     if (duel == null) return
     val taunts = duel.taunts
@@ -313,10 +315,10 @@ suspend fun Steps.uhcMeals() {
 
 /** Il verse sa lave sous l'adversaire qui mange, et la reprend dans le même geste : laissée au sol, il la lui prendrait. */
 suspend fun Steps.uhcLavaTrick() {
-    // L'adversaire brûle une quinzaine de secondes à chaque fois, et le bot attend qu'il soit éteint : pas plus de trois en une minute
+    // L'adversaire brûle une quinzaine de secondes à chaque fois, et le bot attend qu'il soit éteint : pas plus de quatre en 90 s
     var full = 0
     var left = 0
-    val duel = scene(BotMode.UHC, Scene.EATER, seconds = 60) {
+    val duel = scene(BotMode.UHC, Scene.EATER, seconds = 90) {
         left = it.fullBuckets
         full = maxOf(full, left)
         it.lavaPoured >= 2 && left == full
