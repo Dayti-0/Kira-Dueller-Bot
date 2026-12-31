@@ -59,6 +59,12 @@ enum class Scene {
     /** L'adversaire attend dans un abri de planches fermé, avec des marches devant : monter dessus ne mène à rien. */
     SHELTER,
 
+    /** Le même abri, mais le joueur a gardé son seau de lave. */
+    SHELTER_LAVA,
+
+    /** L'adversaire attend le dos collé à un mur de pierre, et rend les coups. */
+    PINNED,
+
     /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
     TUNNEL,
 

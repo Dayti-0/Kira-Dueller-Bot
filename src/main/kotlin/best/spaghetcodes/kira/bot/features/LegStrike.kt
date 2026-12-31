@@ -60,6 +60,17 @@ class LegStrike {
         return true
     }
 
+    /** Le sol de sa case vu par le trou, où verser la lave, ou null s'il n'est pas en vue. */
+    fun floorBehind(player: EntityPlayer, opponent: EntityPlayer): Vec3? {
+        if (!isActive) return null
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        val x = floor(opponent.posX)
+        val z = floor(opponent.posZ)
+        // Le bord le plus proche de sa case : c'est lui que le bloc du dessus cache le moins
+        val spot = Vec3(player.posX.coerceIn(x + CELL_EDGE, x + 1 - CELL_EDGE), opponent.posY + ABOVE_FLOOR, player.posZ.coerceIn(z + CELL_EDGE, z + 1 - CELL_EDGE))
+        return spot.takeIf { isClear(eyes, it) }
+    }
+
     fun stop() {
         if (!isActive) return
         isActive = false
@@ -101,6 +112,10 @@ class LegStrike {
         const val EDGE = 0.1
 
         const val LOW = 0.3
+
+        /** Marge avec les bords de sa case, et hauteur du point visé, pour verser dedans et pas à côté. */
+        const val CELL_EDGE = 0.2
+        const val ABOVE_FLOOR = 0.02
 
         /** Hauteurs à essayer, en blocs au-dessus de ses pieds. */
         val HEIGHTS = listOf(0.9, 0.75, 0.6, 0.45, 0.3, 0.15)

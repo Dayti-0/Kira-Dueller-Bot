@@ -409,13 +409,28 @@ suspend fun Steps.uhcBuilds() {
 
 /** Un abri fermé s'ouvre à la hache, à la hauteur de l'adversaire : du toit, l'épée ne l'atteint pas. */
 suspend fun Steps.uhcShelter() {
-    scene(BotMode.UHC, Scene.SHELTER, seconds = 40) { it.swordHits >= 8 }?.let {
+    // Le même abri sans lave puis avec, jusqu'à la mort de l'adversaire : lequel va le plus vite
+    for (scene in listOf(Scene.SHELTER, Scene.SHELTER_LAVA)) {
+        val name = if (scene == Scene.SHELTER) "sans lave" else "avec sa lave"
+        val duel = scene(BotMode.UHC, scene, seconds = 45) { false } ?: continue
         explain(
-            Report.check("UHC : il ouvre l'abri de l'adversaire et le frappe", it.swordHits >= 8, "${it.swordHits} coups en ${it.seconds} s"),
-            Report.check("UHC : il le frappe sans prendre autant de coups", it.swordHitsTaken * 2 <= it.swordHits, "${it.swordHitsTaken} coups reçus pour ${it.swordHits} donnés"),
-            Report.check("UHC : il ne reste pas sur le toit de cet abri", it.aboveTicks <= 20, "${it.aboveTicks} ticks au-dessus de lui")
+            Report.check("UHC : il ouvre l'abri de l'adversaire et le frappe, $name", duel.swordHits >= 8 || duel.won == true, "${duel.swordHits} coups en ${duel.seconds} s"),
+            Report.check("UHC : il le frappe sans prendre autant de coups, $name", duel.swordHitsTaken * 2 <= duel.swordHits, "${duel.swordHitsTaken} coups reçus pour ${duel.swordHits} donnés"),
+            Report.check("UHC : il ne reste pas sur le toit de cet abri, $name", duel.aboveTicks <= 20, "${duel.aboveTicks} ticks au-dessus de lui")
         )
+        val result = if (duel.won == true) "battu en ${duel.seconds} s" else "encore %.1f points de vie".format(duel.healths.second)
+        Report.note("UHC : abri $name : adversaire $result, ${duel.lavaPoured} laves versées, ${duel.lavaTicks} ticks dans la lave, ${duel.bucketUses}")
+        if (scene == Scene.SHELTER_LAVA) explain(Report.check("UHC : il verse sa lave dans l'abri par le trou", duel.lavaPoured >= 1, "${duel.lavaPoured} fois"))
     }
+}
+
+/** Le dos au mur, l'adversaire ne peut pas reculer : la lave se pose contre ce mur, à hauteur de ses yeux. */
+suspend fun Steps.uhcPinned() {
+    val duel = scene(BotMode.UHC, Scene.PINNED, seconds = 45) { false } ?: return
+    explain(
+        Report.check("UHC : il verse sa lave sur l'adversaire collé au mur", duel.lavaPoured >= 1, "${duel.lavaPoured} fois en ${duel.seconds} s, ${duel.swordHits} coups"),
+        Report.check("UHC : il ne se brûle pas avec", duel.lavaTicks <= 5, "${duel.lavaTicks} ticks dedans, ${duel.bucketUses}")
+    )
 }
 
 /** Un mur de planches ou une tour ne protègent pas l'adversaire. */

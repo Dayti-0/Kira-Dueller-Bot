@@ -21,6 +21,7 @@ import net.minecraft.util.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
@@ -64,13 +65,37 @@ class Buckets {
     /** Verse la lave là où l'adversaire va passer, et la reprend dans le même geste : laissée là, il la volerait. */
     fun pourLava(player: EntityPlayer, opponent: EntityPlayer) = pour(player) { spotUnder(opponent) }
 
-    private fun pour(player: EntityPlayer, spot: () -> Vec3) = gesture.run {
+    /** Verse la lave en un point précis, comme par un trou dans ses planches, et la reprend dans le même geste. */
+    fun pourLava(player: EntityPlayer, point: Vec3) = pour(player) { point }
+
+    /**
+     * Le point du mur, derrière la tête de l'adversaire collé contre lui, où la lave coulera sur lui : le seau vise les
+     * blocs à travers les joueurs. Null s'il n'est pas collé, ou s'il s'éloigne.
+     */
+    fun wallBehind(player: EntityPlayer, opponent: EntityPlayer): Vec3? {
+        val speed = opponent.getVelocity()
+        if (hypot(speed.xCoord, speed.zCoord) > PINNED_SPEED) return null
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        val dx = opponent.posX - player.posX
+        val dz = opponent.posZ - player.posZ
+        val further = 1 + BEHIND / hypot(dx, dz).coerceAtLeast(BEHIND)
+        val head = floor(opponent.posY + 0.01) + HEAD_HEIGHT
+        val hit = mc.theWorld.rayTraceBlocks(eyes, Vec3(player.posX + dx * further, head, player.posZ + dz * further), false, true, false) ?: return null
+        val cell = hit.blockPos.offset(hit.sideHit)
+        val isOnHim = cell.x == floor(opponent.posX).toInt() && cell.z == floor(opponent.posZ).toInt() && cell.y == floor(head).toInt()
+        return hit.hitVec.takeIf { isOnHim && isInReach(player, it) }
+    }
+
+    /** Verse la lave sur l'adversaire collé à un mur, à hauteur de ses yeux, et la reprend dans le même geste. */
+    fun pourLavaOnWall(player: EntityPlayer, opponent: EntityPlayer) = pour(player) { wallBehind(player, opponent) }
+
+    private fun pour(player: EntityPlayer, spot: () -> Vec3?) = gesture.run {
         val slot = Inventory.find { it.item === Items.lava_bucket }
         takeInHand(slot)
         Movement.stopForward()
         lavaAt = Clock.now()
-        if (holdAim(MAX_AIM_MS) { spot() } && isInReach(player, spot())) {
-            val target = spot()
+        val target = if (holdAim(MAX_AIM_MS, spot)) spot() else null
+        if (target != null && isInReach(player, target)) {
             if (click(slot)) {
                 remember(LAVAS, target, 0)
                 yield(LAVA_STAY_MS)
@@ -165,7 +190,7 @@ class Buckets {
             Strafe.stop()
             Movement.stopForward()
         }
-        val isAimed = holdAim(MAX_AIM_MS) { source(liquid) ?: player.positionVector }
+        val isAimed = holdAim(MAX_AIM_MS) { source(liquid)?.let { visiblePart(player, it) } ?: player.positionVector }
         val isDone = isAimed && source(liquid) != null && click(slot)
         if (!isDone && ++liquid.failures >= MAX_FAILURES) poured = null
     }
@@ -179,6 +204,16 @@ class Buckets {
             .filter { block -> mc.theWorld.getBlockState(block).let { it.block in poured.liquid && it.block.getMetaFromState(it) == 0 } }
             .minByOrNull { it.distanceSq(poured.near) }
             ?.let { Vec3(it.x + 0.5, it.y + SURFACE, it.z + 0.5) }
+
+    /** Le milieu de la source, ou son bord du bas quand un bloc cache le reste : par un trou au ras du sol, lui seul se voit. */
+    private fun visiblePart(player: EntityPlayer, source: Vec3): Vec3 {
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        val low = Vec3(
+            player.posX.coerceIn(source.xCoord - LOW_EDGE, source.xCoord + LOW_EDGE), source.yCoord - LOW_EDGE,
+            player.posZ.coerceIn(source.zCoord - LOW_EDGE, source.zCoord + LOW_EDGE)
+        )
+        return if (!WorldUtils.isClear(eyes, source) && WorldUtils.isClear(eyes, low)) low else source
+    }
 
     /** Là où seront les pieds de l'adversaire quand le serveur recevra le clic. */
     private fun spotUnder(opponent: EntityPlayer): Vec3 {
@@ -240,11 +275,11 @@ class Buckets {
     private fun itemIn(slot: Int) = mc.thePlayer?.inventory?.getStackInSlot(slot)?.item
 
     /** Suit [point] des yeux jusqu'à le tenir depuis un tick : le serveur se sert du dernier regard reçu. */
-    private suspend fun ScriptScope.holdAim(maxMs: Int, point: () -> Vec3): Boolean {
+    private suspend fun ScriptScope.holdAim(maxMs: Int, point: () -> Vec3?): Boolean {
         val player = mc.thePlayer ?: return false
         var since = 0L
         return waitUntil(maxMs) {
-            val isOn = lookAt(player, point()) <= TOLERANCE
+            val isOn = point()?.let { lookAt(player, it) <= TOLERANCE } == true
             if (!isOn) since = 0L else if (since == 0L) since = Clock.now()
             isOn && Clock.now() - since >= SERVER_TICK_MS
         }
@@ -296,6 +331,18 @@ class Buckets {
 
         /** Hauteur visée pour reprendre un liquide. */
         const val SURFACE = 0.5
+
+        /** Collé au mur, il ne bouge plus, ou presque : blocs par tick. */
+        const val PINNED_SPEED = 0.1
+
+        /** Le mur touche son dos : il n'est pas plus loin que cela de son milieu. */
+        const val BEHIND = 0.8
+
+        /** Hauteur visée derrière lui, dans la case de sa tête. */
+        const val HEAD_HEIGHT = 1.5
+
+        /** Écart entre le milieu d'une source et le bord du bas à viser. */
+        const val LOW_EDGE = 0.4
 
         const val TOLERANCE = 4f
         const val SERVER_TICK_MS = 50L

@@ -193,6 +193,14 @@ enum class Rules(
         for (y in 0..1) world.setBlockToAir(center.add(0, y, SHELTER_OFFSET))
     }
 
+    /** Dresse le mur de pierre contre lequel l'adversaire a le dos, ou l'enlève. */
+    fun setBackWall(world: WorldServer, isRaised: Boolean) =
+        fill(world, isRaised, -2..2, 0..3, SHELTER_OFFSET + 1..SHELTER_OFFSET + 1)
+
+    /** Contre le mur de [setBackWall] : un joueur fait 0,6 bloc de large. */
+    val againstWall: Vec3
+        get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + SHELTER_OFFSET + 0.69)
+
     /** Le haut de la tour de [setTower]. */
     val towerTop: Vec3
         get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)

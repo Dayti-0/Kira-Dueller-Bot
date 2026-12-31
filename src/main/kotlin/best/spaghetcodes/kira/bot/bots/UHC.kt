@@ -113,7 +113,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         if (!legs.tick(player, opponent)) return false
         breach.stop()
         detour.stop()
-        Mouse.startClicking()
+        // Serré dans son abri, il ne peut pas s'écarter de la lave
+        val floor = if (canUseLava(opponent)) legs.floorBehind(player, opponent) else null
+        if (floor != null) begin { buckets.pourLava(player, floor) } else Mouse.startClicking()
         return true
     }
 
@@ -132,6 +134,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             canPourLava(player, opponent, distance) -> begin { buckets.pourLava(player, opponent) }
+            canUseLava(opponent) && distance in LAVA_DISTANCE && buckets.wallBehind(player, opponent) != null ->
+                begin { buckets.pourLavaOnWall(player, opponent) }
             else -> return false
         }
         return true
@@ -188,8 +192,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     /** Celui qui mange ne bouge presque plus : la lave ne peut pas le manquer, et l'oblige à s'occuper du feu. */
     private fun canPourLava(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        buckets.hasLava && buckets.sinceLavaMs >= LAVA_PAUSE_MS && !opponent.isBurning && distance in LAVA_DISTANCE &&
-            opponent.isUsingItem && opponent.heldItem?.item is ItemAppleGold && buckets.canReach(player, opponent)
+        canUseLava(opponent) && distance in LAVA_DISTANCE && opponent.isUsingItem && opponent.heldItem?.item is ItemAppleGold && buckets.canReach(player, opponent)
+
+    private fun canUseLava(opponent: EntityPlayer): Boolean =
+        buckets.hasLava && buckets.sinceLavaMs >= LAVA_PAUSE_MS && !opponent.isBurning
 
     // --- L'adversaire est monté sur ses blocs
 
