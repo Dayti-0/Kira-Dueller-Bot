@@ -22,6 +22,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Visée à l'arc.** Le bot regarde où passent ses flèches et corrige tout seul sa visée, selon la distance. Ce qu'il apprend dans un mode sert dans tous les autres.
 - **Accélération progressive.** En solo comme sur tous les serveurs, les clics commencent doucement puis atteignent la cadence réglée. Une courte pause garde une partie de la vitesse. La page « Combat » en montre la courbe et permet de désactiver cette accélération.
 - **Diagnostic.** Le mod vérifie ce qui empêche le plus souvent le bot de marcher, et prépare un rapport à copier.
+- **Duels enregistrés.** Chaque duel du bot est noté tick par tick dans `config/Kira/duels` : places, regards, vies, touches, coups et terrain. De quoi comprendre une défaite sans l'avoir filmée. Seuls les 100 derniers sont gardés, et l'option se coupe dans le menu.
 - **Affichage en jeu.** Il se déplace à la souris, change de taille et peut n'afficher que l'essentiel.
 - **Caméra cinématique.** Entièrement refaite. Elle garde les deux joueurs dans l'image, de plus près, tourne lentement autour d'eux et évite les murs. Quand l'adversaire est loin, elle filme par-dessus l'épaule du bot. Le viseur disparaît, et le joueur retrouve sa vue dès que le bot s'arrête. Sa distance se règle.
 - **Mouvements de tête fluides.** Dans la vue normale, l'image suit le regard du bot sans saccades. Sa visée ne change pas. Si l'adversaire se téléporte hors du champ de vision, le bot se retourne aussi moins vite.

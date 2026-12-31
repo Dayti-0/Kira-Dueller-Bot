@@ -25,6 +25,10 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     private var lastDrawnAt = 0L
     private var isMoving = false
 
+    /** Il évite ou pare une flèche en ce moment. */
+    val isActive: Boolean
+        get() = isMoving || dodge.isActive
+
     /**
      * À appeler à chaque passage, après [OpponentWatch.update]. Vrai quand la stratégie ne doit toucher ni au regard
      * ni aux déplacements.

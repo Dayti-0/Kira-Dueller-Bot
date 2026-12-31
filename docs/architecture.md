@@ -18,6 +18,7 @@ Cette page s'adresse à qui veut modifier le code. Elle explique où se trouve c
 - [Les mouvements de tête](#les-mouvements-de-tête)
 - [Ajouter un réglage](#ajouter-un-réglage)
 - [Les fichiers](#les-fichiers)
+- [Les duels enregistrés](#les-duels-enregistrés)
 - [Les tests](#les-tests)
 - [La compilation](#la-compilation)
 
@@ -48,6 +49,7 @@ flowchart LR
 | `core` | Réglages, raccourcis, journal, diagnostic, caméra cinématique, regard fluide et épée de la 1.7 |
 | `gui` | Le menu et l'affichage en jeu |
 | `stats` | Résultats et historique |
+| `monitor` | L'état du bot et ses duels, écrits dans des fichiers |
 | `utils` | Horloge, tâches différées, écriture des fichiers, textes |
 
 ## Le déroulement d'une partie
@@ -258,6 +260,14 @@ Les tests vérifient qu'aucune de ces étapes n'est oubliée.
 `SafeFiles` écrit toujours à côté, puis remplace : si le jeu se ferme au mauvais moment, l'ancienne version reste intacte. Un fichier illisible est mis de côté, jamais écrasé.
 
 `TomlFile` garde tel quel ce qu'il ne connaît pas : les commentaires, et les réglages d'une autre version. Revenir à la version 1 reste donc possible.
+
+## Les duels enregistrés
+
+`DuelRecorder` note chaque duel du bot, une ligne par tick, dans `config/Kira/duels`. Il regarde sans rien changer au combat, et une erreur chez lui n'arrête que l'enregistrement. `DuelTape` écrit toutes les deux secondes, met le résultat dans le nom du fichier et efface les plus anciens, au-delà de 100 duels ou de 50 Mo.
+
+Les coups et les places se lisent dans le jeu, mais pas les intentions : chaque stratégie donne donc le nom de ses gestes en cours dans `gestures()`. Un nouveau geste de `bot.features` doit y être ajouté, sinon la relecture ne saura pas dire pourquoi le bot regardait ailleurs.
+
+`tools/duels/relire.py` relit ces fichiers : un résumé avec les moments suspects, puis le détail avec `--de` et `--a`.
 
 ## Les tests
 

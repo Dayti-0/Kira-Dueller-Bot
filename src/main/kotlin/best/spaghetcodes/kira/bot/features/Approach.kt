@@ -18,7 +18,9 @@ class Approach(private val watch: OpponentWatch) {
 
     private var side = Side.random()
     private var turnAt = 0L
-    private var isRunning = false
+    /** Cette course tient le regard et les touches de côté. */
+    var isRunning = false
+        private set
 
     /**
      * À appeler à la place des pas de côté. Vrai quand cette course tient le regard et les touches de côté.

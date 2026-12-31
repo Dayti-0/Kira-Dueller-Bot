@@ -14,6 +14,7 @@ import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.hud.Hud
 import best.spaghetcodes.kira.gui.settings.SettingsCatalog
+import best.spaghetcodes.kira.monitor.DuelRecorder
 import best.spaghetcodes.kira.monitor.RemoteMonitor
 import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.Background
@@ -45,6 +46,7 @@ class Kira {
         tunerDir.mkdirs()
         settings = Config(File(folder, "kira.toml")).also(SettingsCatalog::fit)
         Stats.load(folder)
+        DuelRecorder.folder = File(folder, "duels")
 
         KeyBindings.register()
         ClientCommandHandler.instance.registerCommand(KiraCommand)

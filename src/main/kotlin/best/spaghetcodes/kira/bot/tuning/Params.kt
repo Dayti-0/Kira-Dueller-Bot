@@ -61,6 +61,9 @@ fun paramSpace(fileName: String, build: ParamList.() -> Unit): ParamSpace =
  */
 class ParamValues(private val values: Map<String, Double>) {
 
+    val all: Map<String, Double>
+        get() = values
+
     /** Les mêmes valeurs, sauf celles de [changes]. */
     operator fun plus(changes: Map<String, Double>) = ParamValues(values + changes)
 

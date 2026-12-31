@@ -73,6 +73,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val isUsingItems: Boolean
         get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
 
+    override fun gestures() = super.gestures() + ongoing(
+        "seau" to buckets.isActive, "casse-un-bloc" to breach.isActive, "détour" to detour.isRunning,
+        "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
+        "range-la-barre" to setup.isActive, "mange" to meal.isRunning
+    )
+
     override val areHandsFree: Boolean
         get() = super.areHandsFree && !isUsingItems && !breach.isActive
 

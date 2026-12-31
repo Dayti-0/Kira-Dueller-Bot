@@ -36,6 +36,7 @@ import best.spaghetcodes.kira.core.RequeueMode
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.events.PacketBridge
+import best.spaghetcodes.kira.monitor.DuelRecorder
 import best.spaghetcodes.kira.stats.GameRecord
 import best.spaghetcodes.kira.stats.Stats
 import best.spaghetcodes.kira.utils.Chat
@@ -68,7 +69,9 @@ object Bot {
         private val playbook = match.mode.playbook
         private val trial = if (Kira.settings.enableTuner) Learning.of(match.mode).newTrial() else null
 
-        val strategy = playbook.create(match, trial?.values ?: playbook.params.defaults())
+        private val values = trial?.values ?: playbook.params.defaults()
+
+        val strategy = playbook.create(match, values)
         val hitBlock = HitBlock(match, hitDelay)
         val hitSelect = HitSelect(hitDelay, if (match.mode == BotMode.COMBO) HitSelect.COMBO_PROTECTION_MS else HitSelect.PROTECTION_MS)
         val antiDetection = AntiDetection(match)
@@ -77,6 +80,10 @@ object Bot {
         val arrowWatch = if (Kira.settings.enableTuner) ArrowWatch(Learning.bow::record) else null
         var opponentFound = false
         var errors = 0
+
+        init {
+            DuelRecorder.start(match, values.all)
+        }
 
         fun learn() {
             val won = match.won ?: return
@@ -204,6 +211,7 @@ object Bot {
         fight?.let { ending ->
             guarded(ending) { ending.strategy.onEnd(null) }
             Learning.bow.save()
+            DuelRecorder.finish(null)
         }
         fight = null
         Tasks.session.clear()
@@ -270,6 +278,7 @@ object Bot {
             LowCeiling.tick(player)
             Movement.keepCourse(player)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
+            if (isEndOfTick) DuelRecorder.tick(player, opponent, fight.strategy::gestures)
         } else if (isEndOfTick) {
             waitTick()
         }
@@ -296,6 +305,7 @@ object Bot {
         val opponent = fight.match.opponent ?: return
         if (event.target !== opponent) return
         hitDelay.onClick(attackedAt)
+        DuelRecorder.note("frappe")
         val losesSprint = fight.hitSelect.onClick(attackedAt, HitSelect.powerOf(mc.thePlayer))
         fight.hitBlock.onAttack(mc.thePlayer, opponent, fight.strategy.areHandsFree)
         if (losesSprint && !fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onSprintLost() }
@@ -497,6 +507,7 @@ object Bot {
             Controls.stopAll()
             fight.learn()
             Learning.bow.save()
+            DuelRecorder.finish(match.won)
         }
         match.won?.let { won -> record(match, won, byBot = fight != null, durationMs = durationMs) }
         return match

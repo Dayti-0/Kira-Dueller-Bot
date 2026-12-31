@@ -53,6 +53,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val isUsingItems: Boolean
         get() = action.isRunning || healing.isActive || boosting.isActive
 
+    override fun gestures() = super.gestures() + ongoing(
+        "soin" to healing.isActive, "renfort" to boosting.isActive, "objet" to action.isRunning,
+        "détour" to detour.isRunning, "saut-de-lave" to detour.isLeaping, "casse-un-bloc" to breach.isActive
+    )
+
     override val areHandsFree: Boolean
         get() = super.areHandsFree && !isUsingItems && !breach.isActive
 

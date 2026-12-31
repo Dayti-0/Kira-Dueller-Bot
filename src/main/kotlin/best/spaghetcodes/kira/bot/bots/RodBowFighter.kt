@@ -150,6 +150,12 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
     protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy
 
+    override fun gestures() = ongoing(
+        "canne" to rod.isBusy, "arc" to bow.isBusy, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
+        "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway,
+        "approche-en-biais" to approach.isRunning, "recul-pour-la-vie" to defence.isHolding
+    )
+
     override val areHandsFree: Boolean
         get() = !bow.isBusy && !rod.holdsHands && !parry.isActive
 

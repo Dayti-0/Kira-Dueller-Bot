@@ -44,6 +44,10 @@ class Boxing(match: Match, values: ParamValues) : Strategy(match) {
         if (settings.boxingFish) after(RandomUtils.randomIntInRange(50_000, 80_000)) { Inventory.select("fish") }
     }
 
+    override fun gestures() = ongoing(
+        "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway
+    )
+
     override fun onHitLanded() {
         isRushing = false
         if (isPushUseful()) zTap()

@@ -42,6 +42,11 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         Inventory.select("bow")
     }
 
+    override fun gestures() = ongoing(
+        "arc" to bow.isBusy, "esquive-flèche" to arrowDodge.isActive, "élan-de-côté" to dash.isActive,
+        "perle" to pearl.isActive
+    )
+
     /** À l'arc, un coup donné de près sert à s'éloigner : pas de Z-tap. */
     override fun onHitLanded() {}
 

@@ -68,6 +68,10 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
     }
 
+    override fun gestures() = ongoing(
+        "objet" to action.isRunning, "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway
+    )
+
     override val areHandsFree: Boolean
         get() = !action.isRunning
 

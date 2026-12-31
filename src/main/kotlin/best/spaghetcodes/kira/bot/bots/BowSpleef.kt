@@ -72,6 +72,8 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         Inventory.select("bow")
     }
 
+    override fun gestures() = ongoing("double-saut" to doubleJump.isActive)
+
     /** L'arc, la plume, le clic gauche et la touche pour s'accroupir servent tous : aucun autre geste ne doit s'y mêler. */
     override val areHandsFree: Boolean
         get() = false

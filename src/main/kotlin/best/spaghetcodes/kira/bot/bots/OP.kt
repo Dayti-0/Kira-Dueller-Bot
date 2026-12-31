@@ -145,6 +145,13 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private fun areHandsTaken(): Boolean =
         bow.isBusy || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
 
+    override fun gestures() = ongoing(
+        "canne" to rod.isBusy, "arc" to bow.isBusy, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
+        "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway,
+        "approche-en-biais" to approach.isRunning, "recul-pour-la-vie" to defence.isHolding,
+        "potion" to potion.isRunning, "mange" to meal.isRunning
+    )
+
     override val areHandsFree: Boolean
         get() = !potion.isRunning && !meal.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
 

@@ -99,7 +99,10 @@ Tout est dans `.minecraft/config/Kira`. La page « Diagnostic » a un bouton qui
 | `kira.toml` | Les réglages |
 | `stats.json` | Les totaux par mode |
 | `history.csv` | Une ligne par partie, à ouvrir avec Excel ou LibreOffice |
+| `duels/` | Les 100 derniers duels du bot, notés tick par tick, pour les relire sans vidéo |
 | `Tuner/` | Ce que le bot a appris : un fichier par mode, et `bow_aim.json` pour la visée à l'arc |
+
+Pour relire un duel, il faut Python : `python3 tools/duels/relire.py <fichier>` dit quand le bot est resté immobile, a regardé ailleurs, a pris plusieurs coups d'affilée, et bien d'autres choses. L'enregistrement se coupe dans la page « Affichage », avec « Enregistrer les duels ».
 
 Un fichier devenu illisible n'est jamais effacé : il est mis de côté sous un nom qui contient `_corrupt_`, et le mod repart sur un fichier neuf.
 

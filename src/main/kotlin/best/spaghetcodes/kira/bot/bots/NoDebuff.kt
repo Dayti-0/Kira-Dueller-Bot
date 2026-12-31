@@ -59,6 +59,11 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
 
     override fun onSprintLost() {}
 
+    override fun gestures() = ongoing(
+        "potion" to action.isRunning, "soin" to healing.isActive, "remplit-la-barre" to refill.isActive,
+        "perle" to escape.isActive, "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway
+    )
+
     override val areHandsFree: Boolean
         get() = !isBusy
 

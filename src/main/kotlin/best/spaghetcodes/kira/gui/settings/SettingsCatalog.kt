@@ -150,6 +150,7 @@ object SettingsCatalog {
         SettingsSection(
             "tracking", Icon.PULSE,
             Switch(Settings::trackOwnGames),
+            Switch(Settings::recordDuels),
             Switch(Settings::remoteMonitoringEnabled)
         )
     )

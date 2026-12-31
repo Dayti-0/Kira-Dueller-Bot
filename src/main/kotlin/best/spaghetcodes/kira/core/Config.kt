@@ -112,6 +112,7 @@ class Config(private val file: File) : Settings {
 
     // --- Suivi et outils externes
     override var trackOwnGames by saved(GENERAL, "track_own_games", defaults.trackOwnGames)
+    override var recordDuels by saved(GENERAL, "record_duels", defaults.recordDuels)
     override var remoteMonitoringEnabled by saved(GENERAL, "remote_monitoring", defaults.remoteMonitoringEnabled)
 
     init {

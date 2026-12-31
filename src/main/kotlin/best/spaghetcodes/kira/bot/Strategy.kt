@@ -53,6 +53,12 @@ abstract class Strategy(protected val match: Match) {
     open val maySneak: Boolean
         get() = true
 
+    /** Ce que le bot est en train de faire, en quelques mots : pour relire le duel, sans effet sur lui. */
+    open fun gestures(): List<String> = emptyList()
+
+    /** Garde le nom des gestes en cours. */
+    protected fun ongoing(vararg gestures: Pair<String, Boolean>): List<String> = gestures.filter { it.second }.map { it.first }
+
     /** Le duel est terminé. [won] vaut null si le résultat est inconnu, par exemple après un départ. */
     open fun onEnd(won: Boolean?) {}
 

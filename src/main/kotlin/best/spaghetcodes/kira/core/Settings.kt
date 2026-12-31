@@ -94,6 +94,7 @@ interface Settings {
 
     // --- Suivi et outils externes
     var trackOwnGames: Boolean
+    var recordDuels: Boolean
     var remoteMonitoringEnabled: Boolean
 
     /** À appeler après un changement. */
@@ -243,5 +244,6 @@ open class DefaultSettings : Settings {
     override var interfaceAnimations = true
 
     override var trackOwnGames = true
+    override var recordDuels = true
     override var remoteMonitoringEnabled = false
 }

@@ -328,6 +328,8 @@ kira.setting.interfaceAnimations.info=Smooth transitions in the menu.
 kira.section.tracking=Tracking
 kira.setting.trackOwnGames=Count my games
 kira.setting.trackOwnGames.info=Also records the duels played without the bot, in a separate category.
+kira.setting.recordDuels=Record duels
+kira.setting.recordDuels.info=Writes each duel of the bot to config/Kira/duels, to go over it without a video. Only the last 100 are kept.
 kira.setting.remoteMonitoringEnabled=External tracking
 kira.setting.remoteMonitoringEnabled.info=Writes the state of the bot to kira/kira_status.json, for a script or another screen.
 
