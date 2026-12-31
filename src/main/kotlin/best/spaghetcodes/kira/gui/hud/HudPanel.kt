@@ -10,6 +10,7 @@ import best.spaghetcodes.kira.gui.render.FontFace
 import best.spaghetcodes.kira.gui.render.Icon
 import best.spaghetcodes.kira.gui.render.ScreenScale
 import best.spaghetcodes.kira.gui.render.TextStyle
+import best.spaghetcodes.kira.gui.render.fade
 import best.spaghetcodes.kira.gui.ui.Theme
 import best.spaghetcodes.kira.stats.WinLoss
 import best.spaghetcodes.kira.utils.Format
@@ -22,7 +23,9 @@ data class HudCell(val value: String, val label: String)
 data class HudContent(
     val isRunning: Boolean, val mode: BotMode, val time: String, val cells: List<HudCell>,
     /** Pourquoi le bot s'est arrêté, quand ce n'est pas le joueur qui l'a fait. */
-    val stopReason: String?
+    val stopReason: String?,
+    /** Temps de réponse du serveur, ou null tant que le bot ne l'a pas mesuré. */
+    val ping: String? = null
 ) {
 
     companion object {
@@ -33,7 +36,7 @@ data class HudContent(
 
         fun of(
             isRunning: Boolean, mode: BotMode, record: WinLoss, runningMs: Long, clicksPerSecond: Int, hasDetails: Boolean,
-            stopReason: String? = null
+            stopReason: String? = null, pingMs: Long? = null
         ): HudContent {
             val cells = arrayListOf(
                 HudCell(record.wins.toString(), tr("kira.stats.wins")),
@@ -46,7 +49,8 @@ data class HudContent(
                 cells += HudCell(pace, tr("kira.hud.winsPerHour"))
                 cells += HudCell(clicksPerSecond.toString(), tr("kira.hud.clicks"))
             }
-            return HudContent(isRunning, mode, Format.duration(runningMs), cells, stopReason)
+            val ping = pingMs?.takeIf { isRunning }?.let { tr("kira.hud.ping", it) }
+            return HudContent(isRunning, mode, Format.duration(runningMs), cells, stopReason, ping)
         }
     }
 }
@@ -54,7 +58,7 @@ data class HudContent(
 /** Le panneau affiché en jeu : l'état du bot et la session, trois chiffres par ligne. */
 object HudPanel {
 
-    private const val WIDTH = 186f
+    private const val WIDTH = 198f
     private const val HEADER_HEIGHT = 27f
     private const val REASON_HEIGHT = 18f
     private const val ROW_HEIGHT = 35f
@@ -63,6 +67,10 @@ object HudPanel {
     private const val SCREEN_MARGIN = 6f
     private const val BACKGROUND = 0xC20A0D16.toInt()
     private const val BORDER = 0x22FFFFFF
+    private const val PING_GAP = 6f
+
+    /** Plus discret que la durée, à côté. */
+    private val PING = Theme.TEXT_FAINT.fade(0.8f)
 
     /** Échelle du panneau quand « Taille de l'affichage » est à 100 %. À 1, il était trop petit. */
     const val NORMAL_SCALE = 1.2f
@@ -111,6 +119,10 @@ object HudPanel {
         canvas.text(content.mode.displayName, box.x + 29f, headerY, Theme.SMALL, Theme.TEXT)
         val time = if (content.isRunning) content.time else tr("kira.status.stopped")
         canvas.text(time, box.right - 11f, headerY, Theme.SMALL, Theme.TEXT_SOFT, Align.RIGHT)
+        if (content.ping != null) {
+            val pingX = box.right - 11f - canvas.textWidth(time, Theme.SMALL) - PING_GAP
+            canvas.text(content.ping, pingX, headerY, LABEL, PING, Align.RIGHT)
+        }
 
         var cellsY = box.y + HEADER_HEIGHT
         if (content.stopReason != null) {

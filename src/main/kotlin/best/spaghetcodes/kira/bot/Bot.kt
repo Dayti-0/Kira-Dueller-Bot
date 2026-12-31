@@ -140,6 +140,10 @@ object Bot {
     val serverDelayMs: Long
         get() = hitDelay.ms
 
+    /** Le même temps, ou null tant qu'il n'est pas mesuré. Le ping annoncé par le serveur, lui, peut être faux. */
+    val measuredDelayMs: Long?
+        get() = hitDelay.measuredMs
+
     fun onHookSeen(delay: Long) = hitDelay.onHookSeen(delay)
     private val packets = PacketBridge(::onEntityHurt, ::onTitle)
 

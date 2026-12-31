@@ -63,6 +63,6 @@ object Hud {
 
     private fun currentContent() = HudContent.of(
         Bot.isRunning, Bot.mode, Stats.session(), Bot.runningMs, Mouse.clicksPerSecond, Kira.settings.hudDetails,
-        Bot.stopReason?.let { tr(it) }
+        Bot.stopReason?.let { tr(it) }, Bot.measuredDelayMs
     )
 }

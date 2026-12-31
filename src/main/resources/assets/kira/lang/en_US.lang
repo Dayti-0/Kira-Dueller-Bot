@@ -166,6 +166,7 @@ kira.hud.winRate=Win rate
 kira.hud.ratio=W/L ratio
 kira.hud.winsPerHour=Per hour
 kira.hud.clicks=Clicks/s
+kira.hud.ping=%s ms
 kira.hudEditor.help=Drag to move, scroll to resize
 kira.hudEditor.reset=Reset
 kira.hudEditor.done=Done

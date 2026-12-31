@@ -10,6 +10,8 @@ import best.spaghetcodes.kira.gui.render.Box
 import best.spaghetcodes.kira.gui.render.ScreenScale
 import best.spaghetcodes.kira.gui.ui.Ui
 import best.spaghetcodes.kira.stats.WinLoss
+import best.spaghetcodes.kira.utils.Format
+import best.spaghetcodes.kira.utils.tr
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,6 +93,25 @@ class HudTest {
                 assertTrue(canvas.texts.all { it.area.x >= box.x && it.area.right <= box.right && it.area.bottom <= box.bottom }, language)
             }
         }
+    }
+
+    @Test
+    fun `the ping is written between the mode and the time, once it is measured`() {
+        val canvas = ReadableCanvas(Atlas())
+        val time = Format.duration(45_240_000)
+        fun header(mode: BotMode, isRunning: Boolean, pingMs: Long?): List<Pair<String, Box>> {
+            canvas.begin(width, height, HudPanel.scale(width, height, settings))
+            val content = HudContent.of(isRunning, mode, WinLoss(12, 8), 45_240_000, 16, hasDetails = false, pingMs = pingMs)
+            HudPanel.draw(canvas, HudPanel.place(canvas.width, canvas.height, settings), content)
+            return canvas.texts.sortedBy { it.area.centerY }.take(if (pingMs != null && isRunning) 3 else 2).sortedBy { it.area.x }.map { it.text to it.area }
+        }
+        for (mode in BotMode.values()) {
+            val texts = header(mode, isRunning = true, pingMs = 488)
+            assertEquals(listOf(mode.displayName, tr("kira.hud.ping", 488), time), texts.map { it.first })
+            texts.zipWithNext { a, b -> assertTrue(b.second.x - a.second.right >= 5f, "${a.first} touche ${b.first}") }
+        }
+        assertEquals(listOf("Classic", time), header(BotMode.CLASSIC, isRunning = true, pingMs = null).map { it.first })
+        assertEquals(listOf("Classic", "À l'arrêt"), header(BotMode.CLASSIC, isRunning = false, pingMs = 160).map { it.first })
     }
 
     @Test
