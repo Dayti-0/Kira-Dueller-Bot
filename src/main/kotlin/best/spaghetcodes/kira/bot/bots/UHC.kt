@@ -245,7 +245,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             detour.stop()
             return true
         }
-        return detour.tick(player, opponent, distance, bridge.isDrying)
+        return detour.tick(player, opponent, distance, bridge.isDrying || bridge.isAhead)
     }
 
     /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */

@@ -35,6 +35,7 @@ class WaterBridge {
     private var retryAt = 0L
     private var clickedAt = 0L
     private var driedAt = 0L
+    private var aheadAt = 0L
 
     /** La stratégie ne doit toucher ni au regard, ni à la main, ni aux déplacements. */
     val isRunning: Boolean
@@ -43,6 +44,10 @@ class WaterBridge {
     /** L'eau met un moment à se retirer : inutile de la contourner. */
     val isDrying: Boolean
         get() = driedAt != 0L && Clock.now() - driedAt < DRYING_MS
+
+    /** Une source à couvrir l'attend plus loin sur son chemin : avancer tout droit jusqu'à l'eau au lieu d'en faire le tour. */
+    val isAhead: Boolean
+        get() = aheadAt != 0L && Clock.now() - aheadAt < AHEAD_MS
 
     /** À appeler à chaque passage. Vrai tant que le bot s'en occupe. */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, canStart: Boolean): Boolean {
@@ -83,16 +88,17 @@ class WaterBridge {
         if (planks(MIN_PLANKS) < 0) return null
         val dirX = (opponent.posX - player.posX) / distance
         val dirZ = (opponent.posZ - player.posZ) / distance
-        // Au bord de l'eau, ou déjà dedans : de plus loin, l'adversaire a le temps de la reprendre
         val feet = floor(player.posY + 0.01).toInt()
-        if ((0..EDGE).none { isWater(BlockPos(player.posX + dirX * it, feet.toDouble(), player.posZ + dirZ * it)) }) return null
         val center = BlockPos(player.posX, feet.toDouble(), player.posZ)
-        val found = BlockPos.getAllInBox(center.add(-SPREAD, 0, -SPREAD), center.add(SPREAD, 0, SPREAD)).filter { cell ->
+        val found = BlockPos.getAllInBox(center.add(-AHEAD, 0, -AHEAD), center.add(AHEAD, 0, AHEAD)).filter { cell ->
             val dx = cell.x + 0.5 - player.posX
             val dz = cell.z + 0.5 - player.posZ
             val along = dx * dirX + dz * dirZ
-            isSource(cell) && along > 0 && along < distance - STOP_DISTANCE && abs(dx * dirZ - dz * dirX) <= ASIDE
+            along > 0 && along < distance - STOP_DISTANCE && abs(dx * dirZ - dz * dirX) <= ASIDE && isSource(cell)
         }.minByOrNull { it.distanceSq(center) } ?: return null
+        aheadAt = now
+        // Au bord de l'eau, ou déjà dedans : de plus loin, l'adversaire a le temps de la reprendre
+        if ((0..EDGE).none { isWater(BlockPos(player.posX + dirX * it, feet.toDouble(), player.posZ + dirZ * it)) }) return null
         source = found
         startedAt = now
         Strafe.stop()
@@ -167,14 +173,17 @@ class WaterBridge {
         const val STOP_DISTANCE = 5f
         const val MIN_PLANKS = 12
 
-        /** L'eau s'étale de sept blocs. */
-        const val SPREAD = 8
+        /** Jusqu'où il cherche une source devant lui. */
+        const val AHEAD = 16
         const val EDGE = 2
 
         /** Écart entre la source et la ligne droite : plus loin, l'eau se contourne vite. */
         const val ASIDE = 2.5
 
         const val SEARCH_MS = 200L
+
+        /** Un saut entier peut passer entre deux recherches. */
+        const val AHEAD_MS = 1000L
         const val MAX_MS = 4000L
         const val RETRY_MS = 5000L
         const val DRYING_MS = 2500L
