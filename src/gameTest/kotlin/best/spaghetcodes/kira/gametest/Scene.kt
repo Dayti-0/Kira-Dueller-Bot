@@ -108,5 +108,8 @@ enum class Scene {
     FURY,
 
     /** En Blitz, trois creepers attendent au milieu du terrain, et le joueur a des œufs d'araignée et des boules de neige. */
-    MONSTERS
+    MONSTERS,
+
+    /** Comme [DRAINED], mais en Blitz et avec le kit Laitier : quatre petites potions de soin à jeter. */
+    MILKMAN
 }

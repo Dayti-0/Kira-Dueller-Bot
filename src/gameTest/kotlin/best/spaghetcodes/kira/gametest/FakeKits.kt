@@ -10,7 +10,7 @@ import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 
-/** Deux des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Trois des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
     ARMORER(
         "Armurier",
@@ -28,6 +28,14 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Items.bow).apply { addEnchantment(Enchantment.power, 3) }, ItemStack(Item.getItemFromBlock(Blocks.planks), 64),
             ItemStack(Items.potionitem, 3, SPLASH_WEAKNESS), ItemStack(Items.potionitem, 3, SPLASH_INVISIBILITY),
             ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5), ItemStack(Items.arrow, 5)
+        ),
+        listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.iron_boots)
+    ),
+    MILKMAN(
+        "Laitier",
+        listOf(
+            ItemStack(Items.iron_axe).apply { addEnchantment(Enchantment.sharpness, 1) }, ItemStack(Items.potionitem, 4, SPLASH_HEALING),
+            ItemStack(Items.milk_bucket), ItemStack(Items.stone_sword), ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.iron_boots)
     );
@@ -152,3 +160,4 @@ class KitMenu(private val player: EntityPlayerMP) {
 
 private const val SPLASH_WEAKNESS = 16424
 private const val SPLASH_INVISIBILITY = 16430
+private const val SPLASH_HEALING = 16453

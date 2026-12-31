@@ -511,6 +511,22 @@ suspend fun Steps.blitzMonsters() {
     )
 }
 
+/** Le Laitier n'a que quatre petites potions : il les jette toutes, et elles éclatent sur lui. */
+suspend fun Steps.blitzMilkman() {
+    var ticksSinceLast = 0
+    val duel = scene(BotMode.BLITZ, Scene.MILKMAN, seconds = 45) {
+        // Le temps que la dernière éclate
+        if (it.potions == 4) ticksSinceLast++
+        ticksSinceLast > 30
+    } ?: return
+    val average = duel.healed / duel.potions.coerceAtLeast(1)
+    val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 4".format(average)
+    explain(
+        Report.check("Blitz : le Laitier se sert de ses quatre potions", duel.potions == 4, detail),
+        Report.check("Blitz : ses potions éclatent sur lui", average >= 2.5, detail)
+    )
+}
+
 /** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
 suspend fun Steps.uhcLava() {
     for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {

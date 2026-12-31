@@ -153,9 +153,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private fun useItems(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
         val health = player.health + player.absorptionAmount
         val isHurt = health <= params.healHealth && !player.isPotionActive(Potion.regeneration)
+        // Ces potions rendent quatre points et se jettent en une seconde : autant s'en servir avant d'être en danger
+        val isScratched = health <= player.maxHealth - FLASK_HEALTH && !player.isPotionActive(Potion.regeneration)
         val isCalm = distance >= DRINK_DISTANCE
         when {
-            isHurt && healing.has() && !healing.isHealing && canThrow(distance) -> begin { healing.start(player, opponent, 1) }
+            isScratched && healing.has() && !healing.isHealing && canThrow(distance) -> begin { healing.start(player, opponent, 1) }
             isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink(HEALING) }
             isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
             wantsBoost(player, distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
@@ -367,8 +369,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val STILL_SHOT_DISTANCE = 9f..33f
 
         /** Distance où l'adversaire ne touchera pas avant que la potion éclate, et ticks rouges restants d'un coup tout juste reçu. */
-        const val SAFE_DISTANCE = 5.5f
+        const val SAFE_DISTANCE = 4.3f
         const val JUST_HIT = 8
+
+        /** Ce que rend une potion de soin I. */
+        const val FLASK_HEALTH = 4f
         const val DRINK_DISTANCE = 8f
 
         /** Plus près, la potion éclaterait aussi sur l'adversaire ; plus loin, elle serait finie avant le contact. */

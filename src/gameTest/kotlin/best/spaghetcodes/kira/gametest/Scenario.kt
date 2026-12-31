@@ -89,6 +89,7 @@ object Scenario {
             Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Démoniste plein de force") { blitzFury() },
             Chapter("Monstres du Blitz") { blitzMonsters() },
+            Chapter("Potions du Laitier") { blitzMilkman() },
             Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
             Chapter("Recherche d'une partie") { askAgain() },

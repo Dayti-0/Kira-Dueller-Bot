@@ -472,6 +472,7 @@ class Duel(
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
                 }
             }
+            Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
             Scene.MONSTERS -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
@@ -685,7 +686,7 @@ class Duel(
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
             Scene.POTION -> player.health = HURT_HEALTH
-            Scene.DRAINED -> drain()
+            Scene.DRAINED, Scene.MILKMAN -> drain()
             Scene.ABLAZE -> setAlight()
             Scene.FURY -> furyTick()
             Scene.MONSTERS -> eggsLeft = player.inventory.mainInventory.sumOf { if (it?.item === Items.spawn_egg) it.stackSize else 0 }
