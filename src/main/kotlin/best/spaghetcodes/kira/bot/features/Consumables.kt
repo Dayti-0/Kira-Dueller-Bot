@@ -117,6 +117,10 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
             }
             // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
             isDone = stack.isConsumed()
+            if (isDone && !isInstant) {
+                Mouse.releaseRight()
+                pause(SERVER_MARGIN_MS)
+            }
             if (isDone || Inventory.takenBackAt < startedAt) break
         }
     }
@@ -148,6 +152,12 @@ private class HeldStack(private val slot: Int, private val item: Item?, private 
 /** Manger ou boire prend 1,6 s : la marge couvre la latence. */
 private const val HOLD_MS = 2600
 private const val START_TIMEOUT_MS = 300
+
+/**
+ * Le jeu compte le repas fini de lui-même, au moment où le serveur le finit aussi. Reprendre l'épée dans la foulée
+ * annulait le repas une fois sur vingt : le changement d'objet arrivait un rien trop tôt, et l'effet ne venait jamais.
+ */
+private val SERVER_MARGIN_MS = 90..130
 
 /** Bouton tenu, le jeu reprend l'objet en quatre ticks : au-delà, le repas est vraiment coupé. */
 private const val MAX_BREAK_MS = 250
