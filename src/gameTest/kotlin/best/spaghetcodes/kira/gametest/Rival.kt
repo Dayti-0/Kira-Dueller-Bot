@@ -64,6 +64,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private var spleefWhim = 0.0
     private var spleefJumps = 3
     private var hasRushed = false
+    private var towerTicks = 0
+
+    /** Encore sur sa tour, dans [Scene.TOWER_ARCHER]. */
+    val isOnTower: Boolean
+        get() = scene == Scene.TOWER_ARCHER && towerTicks < TOWER_TICKS
 
     private var motion = Vec3(0.0, 0.0, 0.0)
     private var knockback: Vec3? = null
@@ -223,7 +228,12 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
-        if (scene in SHOOTING && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
+        val isShooting = scene in SHOOTING || isOnTower
+        if (scene == Scene.TOWER_ARCHER && ++towerTicks == TOWER_TICKS) rules.towerFoot.let { foot ->
+            hold(Items.iron_sword)
+            setPosition(foot.xCoord, foot.yCoord, foot.zCoord)
+        }
+        if (isShooting && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
         val hasBow = heldItem?.item is ItemBow
         val me = Point(posX, posY, posZ)
         fighter.tick(me, Point(target.posX, target.posY, target.posZ), keepsAway = hasBow, isSlowed = isUsingItem)
@@ -242,7 +252,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             val gap = RUSH_DISTANCE / fighter.distance
             setPosition(target.posX + (posX - target.posX) * gap, target.posY, target.posZ + (posZ - target.posZ) * gap)
         }
-        if (scene in SHOOTING) {
+        if (isOnTower) {
+            stand()
+            val top = rules.towerTop
+            if (hypot(posX - top.xCoord, posZ - top.zCoord) > 0.4 || posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
+        } else if (scene in SHOOTING) {
             moveForward = 0f
             if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
@@ -312,6 +326,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
+
+        /** Temps passé en haut de sa tour avant de redescendre. */
+        private const val TOWER_TICKS = 500
 
         /** Assez pour que le jeu compte un coup, trop peu pour enlever de la vie. */
         const val HARMLESS_DAMAGE = 0.0001f

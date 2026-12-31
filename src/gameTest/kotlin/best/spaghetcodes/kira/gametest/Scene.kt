@@ -92,6 +92,9 @@ enum class Scene {
     /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
     SIEGE,
 
+    /** L'adversaire tire du haut de sa tour, et le joueur n'a plus de flèches. Au bout de vingt-cinq secondes, il redescend. */
+    TOWER_ARCHER,
+
     /** En Bow Spleef, l'adversaire attend et le sol disparaît sous le joueur toutes les cinq secondes. */
     CHASM,
 

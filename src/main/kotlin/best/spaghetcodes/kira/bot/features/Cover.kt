@@ -185,7 +185,10 @@ class Cover(private val watch: OpponentWatch) {
 
     private fun hide(player: EntityPlayer, opponent: EntityPlayer, wall: BlockPos): Boolean {
         Aim.heldYaw = null
-        Movement.stopForward()
+        // Un pas en arrière, un pas en avant : immobile trop longtemps, le serveur le croirait parti
+        val step = (Clock.now() - builtAt) % SWAY_MS
+        if (step in SWAY_MS / 2 until SWAY_MS / 2 + STEP_MS) Movement.startBackward() else Movement.stopBackward()
+        if (step >= SWAY_MS - STEP_MS) Movement.startForward() else Movement.stopForward()
         Movement.releaseJump()
         val offset = offset(player, opponent, wall)
         // Face à l'adversaire, sa gauche est à la droite du bot : il faut aller de l'autre côté
@@ -195,6 +198,7 @@ class Cover(private val watch: OpponentWatch) {
 
     private fun leave(now: Long) {
         val hasShot = shotAt > builtAt
+        Movement.stopBackward()
         wall = null
         side = side.opposite
         runUntil = now + if (hasShot) RUN_MS else SHORT_RUN_MS
@@ -231,6 +235,14 @@ class Cover(private val watch: OpponentWatch) {
 
         fun isPlank(stack: ItemStack): Boolean = stack.item === PLANKS
 
+        /** Ce joueur se tient sur des planches, même tout au bord. */
+        fun isUnder(player: EntityPlayer): Boolean {
+            val box = player.entityBoundingBox
+            return listOf(box.minX, box.maxX).any { x ->
+                listOf(box.minZ, box.maxZ).any { z -> mc.theWorld.getBlockState(BlockPos(x, player.posY - 0.5, z)).block === Blocks.planks }
+            }
+        }
+
         /** Deux planches cachent tout le corps. */
         private const val HEIGHT = 2
 
@@ -266,6 +278,8 @@ class Cover(private val watch: OpponentWatch) {
         private const val MAX_GAP = 3.0
         private const val MAX_OFFSET = 1.2
         private const val CENTERED = 0.12
+        private const val SWAY_MS = 3000L
+        private const val STEP_MS = 200L
 
         /** Il garde la corde tendue en attendant que le bot sorte : inutile d'attendre plus que lui. */
         private const val MAX_WAIT_MS = 4000L

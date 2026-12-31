@@ -86,6 +86,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
     /** Un danger du terrain ou une pluie de flèches passe avant le combat. Vrai si le bot s'en occupe. */
     protected open fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean = false
 
+    /** Un adversaire hors d'atteinte ne se poursuit pas. Vrai si le bot attend qu'il revienne. */
+    protected open fun waitsForOpponent(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean = false
+
     /** Faux si tirer ne servirait à rien, par exemple dans un mur. */
     protected open fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
 
@@ -139,6 +142,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         }
         if (avoidHazards(player, opponent, distance)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
+        if (waitsForOpponent(player, opponent, distance)) return
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         val canShoot = canShoot(player, opponent)

@@ -444,6 +444,16 @@ suspend fun Steps.uhcBlocks() {
     scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
         explain(Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s"))
     }
+    scene(BotMode.UHC, Scene.TOWER_ARCHER, seconds = 60) { it.swordHits >= 3 }?.let {
+        val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
+        val hits = arrows.count { arrow -> arrow.isHit }
+        Report.note("UHC : sous le tir d'un adversaire perché, sans flèches, touché $hits fois sur ${arrows.size}, ${it.planksUsed} planches")
+        explain(
+            Report.check("UHC : sans flèches, il ne reste pas au pied d'un adversaire perché", it.underTowerTicks <= 40, "${it.underTowerTicks} ticks"),
+            Report.check("UHC : il ne reste jamais immobile en l'attendant", it.longestStill <= 100, "${it.longestStill} ticks de suite"),
+            Report.check("UHC : il revient se battre une fois l'adversaire redescendu", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
 }
 
 /** En Blitz, tout le monde a des planches : un petit abri se contourne, et un mur sans passage se casse à la hache. */

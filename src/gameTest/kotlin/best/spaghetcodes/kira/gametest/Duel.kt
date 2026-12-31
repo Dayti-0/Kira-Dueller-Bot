@@ -147,6 +147,15 @@ class Duel(
     @Volatile var nearLavaTicks = 0
         private set
 
+    /** Ticks passés au pied de la tour de [Scene.TOWER_ARCHER], et plus longue suite de ticks sans bouger pendant qu'il y est. */
+    @Volatile var underTowerTicks = 0
+        private set
+    @Volatile var longestStill = 0
+        private set
+    private var stillTicks = 0
+    private var lastX = 0.0
+    private var lastZ = 0.0
+
     /** Ticks passés dans l'eau. */
     @Volatile var waterTicks = 0
         private set
@@ -448,7 +457,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
@@ -519,7 +528,7 @@ class Duel(
             Scene.SHELTER, Scene.SHELTER_LAVA -> rules.setShelter(world, isChanged)
             Scene.PINNED -> rules.setBackWall(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
-            Scene.PERCHED -> rules.setTower(world, isChanged)
+            Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
             Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
@@ -573,6 +582,13 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
+        if (rival.isOnTower) {
+            if (hypot(player.posX - rival.posX, player.posZ - rival.posZ) < 5) underTowerTicks++
+            stillTicks = if (hypot(player.posX - lastX, player.posZ - lastZ) < 0.01) stillTicks + 1 else 0
+            longestStill = maxOf(longestStill, stillTicks)
+        }
+        lastX = player.posX
+        lastZ = player.posZ
         if (player.isInWater) waterTicks++
         // Noté pendant le combat : le terrain est nettoyé dès la fin
         if (scene == Scene.WATER_MIDDLE && world.getBlockState(rules.center).block === Blocks.planks) isMiddleDry = true

@@ -205,6 +205,10 @@ enum class Rules(
     val towerTop: Vec3
         get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
 
+    /** À côté de cette tour, au sol, du côté opposé au joueur. */
+    val towerFoot: Vec3
+        get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + TOWER_OFFSET + 2.5)
+
     /** Dresse la tour où l'adversaire se réfugie, ou l'enlève. */
     fun setTower(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, 0..0, 0 until TOWER_HEIGHT, TOWER_OFFSET..TOWER_OFFSET, Blocks.planks)
