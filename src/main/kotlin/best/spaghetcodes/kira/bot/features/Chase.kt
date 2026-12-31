@@ -25,8 +25,10 @@ import kotlin.math.sqrt
  *
  * Tant que l'adversaire peut frapper, le bot le garde dans son viseur et se dirige avec les touches. Il ne regarde
  * où il court que derrière un adversaire qui fuit, ou qui recule sans arrêt : c'est là que courir compte le plus.
+ *
+ * @param rodPatienceMs temps sans contact ni progrès avant de poursuivre celui qui se sert de sa canne
  */
-class Chase {
+class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS) {
 
     private val hooks = HookWatch()
     private val flight = FleeWatch()
@@ -80,7 +82,7 @@ class Chase {
 
         val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning)
         if (hasCast) turnAt = hooks.nextCastAt - weave().turnBeforeMs + RandomUtils.randomIntInRange(-25, 25)
-        val patience = if (hooks.isActive) PATIENCE_ROD_MS else PATIENCE_MS
+        val patience = if (hooks.isActive) rodPatienceMs else PATIENCE_MS
         if (now - closestAt > patience && now - contactAt > patience) isKeptAway = true
     }
 

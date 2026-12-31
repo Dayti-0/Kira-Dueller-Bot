@@ -15,8 +15,12 @@ class LowGround {
     private var refusedSince = 0L
     private var refusedAt = 0L
 
-    /** Vrai s'il peut monter à la hauteur [top]. */
-    fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean {
+    /**
+     * Vrai s'il peut monter à la hauteur [top].
+     *
+     * @param canDig il peut casser ce qui le sépare de l'adversaire
+     */
+    fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double, canDig: Boolean): Boolean {
         val distance = EntityUtils.getDistanceNoY(player, opponent)
         val isAbove = top > WorldUtils.groundBelow(opponent) + SAME_LEVEL
         if (distance > if (isAbove) FAR else NEAR) return true
@@ -28,7 +32,7 @@ class LowGround {
             refusedSince = now
             return false
         }
-        return now - refusedSince >= if (isAbove) ABOVE_MS else LEVEL_MS
+        return now - refusedSince >= if (isAbove && canDig) DIG_MS else if (isAbove) ABOVE_MS else LEVEL_MS
     }
 
     private companion object {
@@ -41,6 +45,9 @@ class LowGround {
         /** Temps passé bloqué au pied d'une marche avant d'y monter quand même. */
         const val LEVEL_MS = 700L
         const val ABOVE_MS = 1500L
+
+        /** Le temps d'ouvrir un passage à sa hauteur : sur l'abri de l'adversaire, il ne pourrait plus le frapper. */
+        const val DIG_MS = 6000L
         const val FORGET_MS = 500L
     }
 }

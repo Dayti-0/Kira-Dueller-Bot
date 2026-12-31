@@ -12,7 +12,9 @@ import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
 import net.minecraft.util.BlockPos
 import net.minecraft.util.Vec3
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
@@ -46,23 +48,27 @@ class Breach {
         block?.let { chosen ->
             val current = firstOnTheWay(player, chosen)
             if (current != chosen) aimAt(current, now)
-            val pause = if (!isSolid(current)) 0L else watch.pauseAfter(now, player.isSwingInProgress, ticksToBreak(player, current))
-            pausedUntil = maxOf(pausedUntil, now + pause)
-            if (pause > 0L || !isSolid(current) || !isInReach(player, current)) stop() else return dig(player, current)
+            val isLeft = !isSolid(current) || !isInReach(player, current) || watch.isRefused(now, current) ||
+                watch.givesUp(now, player.isSwingInProgress, ticksToBreak(player, current))
+            if (isLeft) stop() else return dig(player, current)
         }
-        val obstacle = if (now >= pausedUntil) obstacle(player, opponent) else null
+        val obstacle = if (now >= pausedUntil) obstacle(player, opponent)?.takeIf { !watch.isRefused(now, it) } else null
         // Tant que le mur tombe bloc après bloc, inutile d'attendre d'être de nouveau arrêté
-        val isStuck = player.isCollidedHorizontally || now - startedAt < MAX_DIG_MS
+        val isStuck = player.isCollidedHorizontally || now - startedAt < MAX_DIG_MS || isAbove(player, opponent)
         if (obstacle == null) blockedSince = 0L else if (blockedSince == 0L) blockedSince = now
         if (obstacle == null || now - blockedSince < if (isStuck) STUCK_MS else BLOCKED_MS) return false
         aimAt(obstacle, now)
         return dig(player, obstacle)
     }
 
+    /** Vrai si un bloc à casser sépare les deux joueurs, même si le bot n'a pas encore pris sa hache. */
+    fun canDig(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        obstacle(player, opponent)?.let { !watch.isRefused(Clock.now(), it) } == true
+
     private fun aimAt(chosen: BlockPos, now: Long) {
         block = chosen
         startedAt = now
-        watch.start(now)
+        watch.start(now, chosen)
     }
 
     fun stop() {
@@ -77,16 +83,28 @@ class Breach {
     private fun dig(player: EntityPlayer, block: BlockPos): Boolean {
         Strafe.stop()
         Movement.stopJumping()
-        Movement.startForward()
         val isWood = isPlanks(block)
         if (!Inventory.select(if (isWood) "hatchet" else "pickaxe")) Inventory.select(if (isWood) "pickaxe" else "hatchet")
         val dx = block.x + 0.5 - player.posX
         val dz = block.z + 0.5 - player.posZ
-        Aim.heldYaw = Vec3(dx, 0.0, dz).yaw
-        Aim.heldPitch = -Math.toDegrees(atan2(block.y + 0.5 - player.posY - player.eyeHeight, hypot(dx, dz))).toFloat()
+        val isUnderfoot = block.y < floor(player.posY + 0.01)
+        // Un bloc du toit où il se tient : avancer l'en éloignerait
+        if (isUnderfoot && hypot(dx, dz) < 1) Movement.stopForward() else Movement.startForward()
+        if (isUnderfoot && abs(dx) < SAME_CELL && abs(dz) < SAME_CELL) {
+            // La direction n'a plus de sens : la suivre le ferait tourner comme une toupie
+            Aim.heldYaw = null
+            Aim.heldPitch = STRAIGHT_DOWN
+        } else {
+            Aim.heldYaw = Vec3(dx, 0.0, dz).yaw
+            Aim.heldPitch = -Math.toDegrees(atan2(block.y + 0.5 - player.posY - player.eyeHeight, hypot(dx, dz))).toFloat()
+        }
         Mouse.dig()
         return true
     }
+
+    /** Il est sur l'abri de l'adversaire : aucun chemin ne mène en bas, il faut passer par le toit. */
+    private fun isAbove(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        player.posY - opponent.posY >= ROOF_HEIGHT && EntityUtils.getDistanceNoY(player, opponent) <= REACH
 
     /** Le premier bloc qui cache l'adversaire ou qui barre le passage, s'il est à portée de main. */
     private fun obstacle(player: EntityPlayer, opponent: EntityPlayer): BlockPos? {
@@ -131,6 +149,13 @@ class Breach {
         const val FIGHT_DISTANCE = 4f
         const val FIGHT_MS = 500L
         const val LOW_REACH = 1.5
+
+        /** Un joueur debout sous un toit. */
+        const val ROOF_HEIGHT = 1.9
+
+        /** Le bloc est sous ses pieds : il n'a qu'à regarder en bas. */
+        const val SAME_CELL = 0.45
+        const val STRAIGHT_DOWN = 90f
 
         /** Le temps de voir qu'il ne s'agit pas d'un simple frôlement, puis d'un pilier qu'il contourne en marchant. */
         const val STUCK_MS = 250L

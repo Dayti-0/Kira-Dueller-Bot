@@ -407,6 +407,16 @@ suspend fun Steps.uhcBuilds() {
     }
 }
 
+/** Un abri fermé s'ouvre à la hache, à la hauteur de l'adversaire : du toit, l'épée ne l'atteint pas. */
+suspend fun Steps.uhcShelter() {
+    scene(BotMode.UHC, Scene.SHELTER, seconds = 40) { it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : il ouvre l'abri de l'adversaire et le frappe", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s"),
+            Report.check("UHC : il ne reste pas sur le toit de cet abri", it.aboveTicks <= 20, "${it.aboveTicks} ticks au-dessus de lui")
+        )
+    }
+}
+
 /** Un mur de planches ou une tour ne protègent pas l'adversaire. */
 suspend fun Steps.uhcBlocks() {
     // De loin, il tire d'abord ses flèches sur un adversaire qui ne bouge pas

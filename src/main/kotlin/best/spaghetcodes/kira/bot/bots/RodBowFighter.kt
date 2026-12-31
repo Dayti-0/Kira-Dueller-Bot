@@ -29,8 +29,10 @@ import net.minecraft.entity.player.EntityPlayer
  *
  * [Classic] et [ClassicV2] partagent tout le combat et ne diffèrent que par leurs réglages, leur
  * début de partie et leurs sauts.
+ *
+ * @param chase la poursuite d'un adversaire qui refuse le contact
  */
-abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match) {
+abstract class RodBowFighter(match: Match, values: ParamValues, private val chase: Chase = Chase()) : Strategy(match) {
 
     private val params = ClassicParams(values)
     private val rodParams = RodParams(values)
@@ -39,7 +41,6 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected val parry = SwordParry()
     private val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
-    private val chase = Chase()
     private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
 
@@ -87,6 +88,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
 
     /** Faux si tirer ne servirait à rien, par exemple dans un mur. */
     protected open fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
+
+    /** Faux si l'hameçon n'arriverait pas jusqu'à l'adversaire. */
+    protected open fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
 
     /** Distances où tirer même sur un adversaire qui fait face et n'a pas sorti son arc. */
     protected open val freeShotDistance: ClosedFloatingPointRange<Float>
@@ -148,7 +152,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
         // La canne repousserait un peu plus celui qui refuse déjà le contact
-        if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, isBowThreat)) return
+        if (!chase.isKeptAway && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)) return
         if (canShoot && tryBow(player, distance, turnsAway)) return
         if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, distance, turnsAway)
     }

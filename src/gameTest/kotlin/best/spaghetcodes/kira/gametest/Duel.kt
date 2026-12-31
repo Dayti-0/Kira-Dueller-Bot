@@ -419,7 +419,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                 }
@@ -459,6 +459,7 @@ class Duel(
             Scene.PLANKS -> rules.setPlanks(world, isChanged)
             Scene.SHIELD -> rules.setShield(world, isChanged)
             Scene.STAIRS -> rules.setStairs(world, isChanged)
+            Scene.SHELTER -> rules.setShelter(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)

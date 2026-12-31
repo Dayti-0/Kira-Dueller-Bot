@@ -68,6 +68,7 @@ object Scenario {
             Chapter("En feu") { uhcFire() },
             Chapter("Mur de planches et tour") { uhcBlocks() },
             Chapter("Petit mur et escalier") { uhcBuilds() },
+            Chapter("Abri fermé") { uhcShelter() },
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },

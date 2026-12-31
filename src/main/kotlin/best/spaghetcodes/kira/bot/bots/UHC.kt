@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.features.BowTrust
 import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Buckets
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.Cover
 import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
@@ -33,7 +34,7 @@ import net.minecraft.potion.Potion
  * plein combat, et une pomme après un coup de canne. Le bot verse sa lave sous l'adversaire qui mange, éteint avec
  * son eau le feu qu'il a sur lui, et reprend aussitôt ses seaux.
  */
-class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
+class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chase(DODGE_ROD_AFTER_MS)) {
 
     private val params = UhcParams(values)
     private val buckets = Buckets()
@@ -54,6 +55,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     /** Les flèches sont comptées : aucune ne part dans un mur, ni quand il faut d'abord sortir de la lave. */
     override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean =
         player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player)
+
+    /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. */
+    override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
 
     /** Deux flèches ratées de suite : il les esquive, et bander l'arc le laisse prendre de l'écart. */
     override val isBowWorthIt: Boolean
@@ -223,7 +227,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     // --- Déplacements
 
-    override fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean = lowGround.mayClimb(player, opponent, top)
+    override fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean =
+        lowGround.mayClimb(player, opponent, top, canDig = breach.isActive || breach.canDig(player, opponent))
 
     override fun updateJump(player: EntityPlayer, distance: Float) {
         if (distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
@@ -232,6 +237,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
 
     private companion object {
+        /**
+         * Un joueur à la canne la relance deux fois par seconde. Courir droit sur lui offre une cible facile, et chaque
+         * hameçon qui touche lui laisse le coup suivant : autant zigzaguer dès le premier lancer.
+         */
+        private const val DODGE_ROD_AFTER_MS = 50L
+
         /** Ce qu'il faut avoir sous la main : le kit range le reste dans l'inventaire. */
         val NEEDED = listOf<(net.minecraft.item.ItemStack) -> Boolean>(
             { it.item is ItemSword },

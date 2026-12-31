@@ -119,8 +119,14 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun waitThere() {
         rest()
         if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp()
+        if (scene == Scene.SHELTER) return stayInside()
         val top = if (scene == Scene.PERCHED) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
         if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
+
+    private fun stayInside() {
+        val inside = rules.shelterInside
+        if (target != null && hypot(posX - inside.xCoord, posZ - inside.zCoord) > 0.5) setPosition(inside.xCoord, inside.yCoord, inside.zCoord)
     }
 
     /** Sa propre chute finirait la situation avant celles du joueur. */
@@ -289,7 +295,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)

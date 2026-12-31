@@ -182,6 +182,17 @@ enum class Rules(
         for (step in 0..2) fill(world, isRaised, -1..1, 0..step, STAIRS_OFFSET + step - 1..STAIRS_OFFSET + step - 1, Blocks.planks)
     }
 
+    /** La place de l'adversaire dans l'abri de [setShelter]. */
+    val shelterInside: Vec3
+        get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + SHELTER_OFFSET + 0.5)
+
+    /** Dresse l'abri fermé où l'adversaire se cache, avec deux marches devant qui mènent sur le toit, ou l'enlève. */
+    fun setShelter(world: WorldServer, isRaised: Boolean) {
+        for (step in 0..1) fill(world, isRaised, -1..1, 0..step, SHELTER_OFFSET + step - 3..SHELTER_OFFSET + step - 3, Blocks.planks)
+        fill(world, isRaised, -1..1, 0..2, SHELTER_OFFSET - 1..SHELTER_OFFSET + 1, Blocks.planks)
+        for (y in 0..1) world.setBlockToAir(center.add(0, y, SHELTER_OFFSET))
+    }
+
     /** Le haut de la tour de [setTower]. */
     val towerTop: Vec3
         get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
@@ -260,6 +271,7 @@ enum class Rules(
         private const val SHIELD_OFFSET = 17
         const val SHIELD_PLANKS = (2 * SHIELD_HALF_WIDTH + 1) * 3
         private const val STAIRS_OFFSET = 8
+        private const val SHELTER_OFFSET = 8
         private const val TOWER_HEIGHT = 4
         private const val TOWER_OFFSET = 8
 

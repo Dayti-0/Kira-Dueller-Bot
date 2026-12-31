@@ -56,6 +56,9 @@ enum class Scene {
     /** L'adversaire attend en haut d'un escalier de planches, deux blocs au-dessus du sol. */
     STAIRS,
 
+    /** L'adversaire attend dans un abri de planches fermé, avec des marches devant : monter dessus ne mène à rien. */
+    SHELTER,
+
     /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
     TUNNEL,
 
