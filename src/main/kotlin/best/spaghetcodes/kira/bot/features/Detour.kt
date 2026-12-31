@@ -22,8 +22,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Rejoint l'adversaire quand il y a de la lave ou un mur entre les deux : en fait le tour, ou saute la lave là où elle
- * est mince.
+ * Rejoint l'adversaire quand il y a de la lave, de l'eau ou un mur entre les deux : en fait le tour, ou saute la lave là
+ * où elle est mince.
  *
  * [best.spaghetcodes.kira.bot.player.FireAvoidance] ne voit qu'à une demi-seconde de marche : devant une barrière, il
  * ne saurait que s'arrêter.
@@ -91,7 +91,10 @@ class Detour {
         if (searchAroundWall(player, opponent, distance, ground)) return
         val map = mapAround(player, ground, CLIMB)
         this.map = map
-        if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return hold()
+        if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) {
+            searchAroundWater(player, opponent, distance, map)
+            return hold()
+        }
         // De près, l'adversaire viendra tout seul : lui tourner autour offrirait des coups gratuits
         if (blockedSince == 0L) blockedSince = searchedAt
         if (!isRunning && distance < FAR && searchedAt - blockedSince < PATIENCE_MS) return
@@ -117,6 +120,19 @@ class Detour {
         return true
     }
 
+    /**
+     * L'eau versée par l'adversaire : contre le courant, le bot n'avance presque plus. Il en sort au plus court, ou la
+     * contourne si c'est plus rapide que de la traverser.
+     */
+    private fun searchAroundWater(player: EntityPlayer, opponent: EntityPlayer, distance: Float, map: LavaMap) {
+        if (distance <= FIGHT_DISTANCE && player.canEntityBeSeen(opponent)) return
+        val share = (WATER_AHEAD / distance).coerceAtMost(1.0)
+        val aheadX = player.posX + (opponent.posX - player.posX) * share
+        val aheadZ = player.posZ + (opponent.posZ - player.posZ) * share
+        if (!map.isWaterOnWay(player.posX, player.posZ, aheadX, aheadZ)) return
+        path = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
+    }
+
     /** @param climb hauteur que le bot accepte de monter */
     private fun mapAround(player: EntityPlayer, ground: Double, climb: Double): LavaMap {
         val reaches = HashMap<BlockPos, Int>()
@@ -133,8 +149,7 @@ class Detour {
         val feet = floor(ground + 0.01).toInt()
         return when {
             willBeLava(x, z) { cellX, cellZ -> reaches.getOrPut(BlockPos(cellX, 0, cellZ)) { reachAt(cellX, feet, cellZ) } } -> Ground.LAVA
-            // L'eau ralentit, mais se traverse
-            (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } -> Ground.FREE
+            (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } -> Ground.WATER
             WorldUtils.floorAt(player, x, z, ground, climb, MAX_DROP) == null -> Ground.WALL
             else -> Ground.FREE
         }
@@ -167,10 +182,11 @@ class Detour {
         val leap = path.indexOfFirst { it.leap > 0 }
         val walked = if (leap < 0) path else path.subList(0, leap)
         val map = map ?: return
-        // Couper au plus court tant que la ligne droite reste loin de la lave, et ne frotte aucun mur
+        // Couper au plus court tant que la ligne droite reste loin de la lave, au sec, et ne frotte aucun mur
         val corner = walked.lastOrNull {
             !map.isLavaOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, CLEARANCE) &&
-                !map.isWallOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, WALL_CLEARANCE)
+                !map.isWallOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, WALL_CLEARANCE) &&
+                !map.isWaterOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ)
         }
         if (leap < 0) isBackingUp = false
         else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
@@ -320,6 +336,9 @@ class Detour {
         /** Tour le plus long qu'il accepte de faire pour éviter un mur : au-delà, mieux vaut le casser ou monter dessus. */
         const val MAX_STRETCH = 1.4f
         const val MAX_EXTRA = 8f
+
+        /** Plus loin, l'eau aura le temps d'être reprise, et l'arc sert encore. */
+        const val WATER_AHEAD = 7.0
 
         const val SEARCH_MS = 200L
         const val MAX_DISTANCE = 40f

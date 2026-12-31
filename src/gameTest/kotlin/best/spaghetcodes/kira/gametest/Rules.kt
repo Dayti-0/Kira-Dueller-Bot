@@ -195,6 +195,11 @@ enum class Rules(
         for ((x, z) in places) world.setBlockState(center.add(x, 0, z), Blocks.flowing_lava.defaultState)
     }
 
+    /** De même pour l'eau, qui s'étale de sept blocs. */
+    fun pourWater(world: WorldServer, vararg places: Pair<Int, Int>) {
+        for ((x, z) in places) world.setBlockState(center.add(x, 0, z), Blocks.flowing_water.defaultState)
+    }
+
     /** Enferme le joueur, là où il commence : un mur dans son dos, des planches devant et à gauche, une lave à ses pieds. */
     fun setLavaTrap(world: WorldServer) {
         val feet = BlockPos(start)

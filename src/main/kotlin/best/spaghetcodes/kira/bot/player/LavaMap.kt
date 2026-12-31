@@ -6,7 +6,14 @@ import kotlin.math.floor
 import kotlin.math.hypot
 
 /** Ce qu'il y a dans une colonne de blocs, à hauteur du sol. */
-enum class Ground { FREE, LAVA, WALL }
+enum class Ground {
+    FREE, LAVA, WALL,
+
+    /** Se traverse, mais très lentement. */
+    WATER;
+
+    val isWalkable: Boolean get() = this == FREE || this == WATER
+}
 
 /**
  * Le terrain vu de dessus, pour trouver un chemin qui contourne la lave ou la franchit d'un saut là où elle est mince.
@@ -28,7 +35,7 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
 
     /** Un passage d'un seul bloc entre deux laves est trop étroit pour y marcher : autant le compter comme de la lave. */
     fun at(x: Int, z: Int): Ground = known.getOrPut(Cell(x, z)) {
-        val isNarrow = see(x, z) == Ground.FREE && SIDES.any { (dx, dz) -> isLava(x + dx, z + dz) && isLava(x - dx, z - dz) }
+        val isNarrow = see(x, z).isWalkable && SIDES.any { (dx, dz) -> isLava(x + dx, z + dz) && isLava(x - dx, z - dz) }
         if (isNarrow) Ground.LAVA else see(x, z)
     }
 
@@ -44,6 +51,10 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
     /** Vrai si un mur barre la ligne droite, ou passe à moins de [margin] blocs d'elle. */
     fun isWallOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double): Boolean =
         isOnWay(fromX, fromZ, toX, toZ, margin) { it == Ground.WALL }
+
+    /** Vrai s'il faut marcher dans l'eau pour aller tout droit. */
+    fun isWaterOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double): Boolean =
+        isOnWay(fromX, fromZ, toX, toZ, 0.0) { it == Ground.WATER }
 
     private inline fun isOnWay(
         fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double, matches: (Ground) -> Boolean
@@ -84,7 +95,8 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
                 val next = step.to
                 if (next in closed || next.x !in columns || next.z !in rows) continue
                 val length = hypot((next.x - cell.x).toDouble(), (next.z - cell.z).toDouble())
-                val cost = costs.getValue(cell) + length + dangerAt(next) + if (step.leap > 0) leapCost(next) else 0.0
+                val water = if (at(next.x, next.z) == Ground.WATER) WATER_COST else 0.0
+                val cost = costs.getValue(cell) + length + water + dangerAt(next) + if (step.leap > 0) leapCost(next) else 0.0
                 if (cost >= costs[next] ?: Double.MAX_VALUE) continue
                 costs[next] = cost
                 steps[next] = step
@@ -100,11 +112,13 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
     private fun stepsFrom(cell: Cell): Sequence<Step> = sequence {
         for ((dx, dz) in SIDES + CORNERS) {
             val next = Cell(cell.x + dx, cell.z + dz)
-            if (at(next.x, next.z) != Ground.FREE) continue
+            if (!at(next.x, next.z).isWalkable) continue
             // En coin, le corps déborde sur les deux cases voisines
-            if (dx != 0 && dz != 0 && (at(cell.x + dx, cell.z) != Ground.FREE || at(cell.x, cell.z + dz) != Ground.FREE)) continue
+            if (dx != 0 && dz != 0 && (!at(cell.x + dx, cell.z).isWalkable || !at(cell.x, cell.z + dz).isWalkable)) continue
             yield(Step(cell, next, 0))
         }
+        // L'eau casse l'élan
+        if (at(cell.x, cell.z) == Ground.WATER) return@sequence
         for ((dx, dz) in SIDES) {
             // Il faut un peu d'élan
             if (at(cell.x - dx, cell.z - dz) != Ground.FREE) continue
@@ -137,6 +151,8 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
 
         /** Largeur, en blocs, du terrain regardé autour des deux joueurs. */
         private const val DETOUR = 12
+        /** Sprinter dans l'eau va trois fois moins vite, et bien moins encore contre le courant. */
+        private const val WATER_COST = 3.0
         private const val EDGE_COST = 1.5
         private const val NEAR_COST = 0.4
 

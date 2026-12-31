@@ -144,6 +144,10 @@ class Duel(
     @Volatile var nearLavaTicks = 0
         private set
 
+    /** Ticks passés dans l'eau. */
+    @Volatile var waterTicks = 0
+        private set
+
     /** Ticks avant que la lave de [Scene.LAVA_TRAP] soit reprise, ou 0. */
     @Volatile var trapEmptiedAt = 0
         private set
@@ -415,7 +419,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                 }
@@ -458,6 +462,7 @@ class Duel(
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
+            Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.LAVA_TRAP -> if (isChanged) rules.setLavaTrap(world)
@@ -508,6 +513,7 @@ class Duel(
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
+        if (player.isInWater) waterTicks++
         if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }

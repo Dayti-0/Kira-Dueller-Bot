@@ -65,6 +65,9 @@ enum class Scene {
     /** Deux laves posées à six blocs l'une de l'autre barrent le milieu du terrain, et l'adversaire attend derrière. */
     LAVA_BARRIER,
 
+    /** De l'eau coule sur presque toute la largeur du terrain, et l'adversaire attend derrière. */
+    WATER,
+
     /** Des laves barrent tout le terrain, d'un mur à l'autre : il faut sauter là où elles se touchent à peine. */
     LAVA_WALL,
 

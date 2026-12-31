@@ -70,6 +70,7 @@ object Scenario {
             Chapter("Petit mur et escalier") { uhcBuilds() },
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
+            Chapter("Eau au sol") { uhcWater() },
             Chapter("Enfermé dans la lave") { uhcLavaTrap() },
             Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
         ),

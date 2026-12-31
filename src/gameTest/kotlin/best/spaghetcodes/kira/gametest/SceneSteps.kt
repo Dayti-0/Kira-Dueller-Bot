@@ -463,6 +463,16 @@ suspend fun Steps.uhcLava() {
     }
 }
 
+/** L'eau de l'adversaire se contourne : à contre-courant, il n'avancerait presque plus. */
+suspend fun Steps.uhcWater() {
+    scene(BotMode.UHC, Scene.WATER, seconds = 40) { it.isAcross && it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : il rejoint l'adversaire derrière l'eau", it.isAcross && it.swordHits >= 3, "en ${it.seconds} s, ${it.swordHits} coups"),
+            Report.check("UHC : il contourne cette eau", it.waterTicks <= 10, "${it.waterTicks} ticks dedans")
+        )
+    }
+}
+
 /** Enfermé dans une lave et sans eau, il la reprend avec un seau vide au lieu d'y rester jusqu'à en mourir. */
 suspend fun Steps.uhcLavaTrap() {
     val duel = scene(BotMode.UHC, Scene.LAVA_TRAP, seconds = 40) { it.swordHits >= 1 } ?: return

@@ -54,6 +54,32 @@ class LavaMapTest {
         assertTrue(path!!.none { it.to.z == 0 && abs(it.to.x) <= 3 })
     }
 
+    /** Une source d'eau sur du plat s'étale de sept blocs. */
+    private fun water(halfWidth: Int) = LavaMap { x, z ->
+        if (abs(x) > halfWidth) Ground.WALL else if (abs(x) + abs(z) <= 7) Ground.WATER else Ground.FREE
+    }
+
+    @Test
+    fun `goes around water`() {
+        val map = water(halfWidth = 100)
+        assertTrue(map.isWaterOnWay(0.5, -9.5, 0.5, 10.5))
+        val path = map.cross()
+        assertNotNull(path)
+        assertTrue(path!!.all { map.at(it.to.x, it.to.z) == Ground.FREE })
+    }
+
+    @Test
+    fun `crosses water when nothing else is possible`() {
+        assertNotNull(water(halfWidth = 3).cross())
+    }
+
+    @Test
+    fun `leaves water by the shortest way`() {
+        val path = water(halfWidth = 100).path(4.5, 0.5, -15.5, 0.5) { 3.0 }
+        assertNotNull(path)
+        assertTrue(path!!.count { abs(it.to.x) + abs(it.to.z) <= 7 } <= 6)
+    }
+
     @Test
     fun `between two walls, leaps where the two lavas barely touch`() {
         val path = lava(-3 to 0, 3 to 0, halfWidth = 5).cross()
