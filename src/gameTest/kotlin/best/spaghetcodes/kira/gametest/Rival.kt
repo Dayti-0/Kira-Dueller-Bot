@@ -308,7 +308,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val STRIKE_REACH = 3.0
         private const val STRIKE_PERIOD = 10
 
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
 
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)

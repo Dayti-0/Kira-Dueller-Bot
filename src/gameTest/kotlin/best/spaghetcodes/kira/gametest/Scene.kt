@@ -77,6 +77,9 @@ enum class Scene {
     /** De l'eau coule sur presque toute la largeur du terrain, et l'adversaire attend derrière. */
     WATER,
 
+    /** L'adversaire attend derrière une eau versée en plein milieu. */
+    WATER_MIDDLE,
+
     /** Des laves barrent tout le terrain, d'un mur à l'autre : il faut sauter là où elles se touchent à peine. */
     LAVA_WALL,
 

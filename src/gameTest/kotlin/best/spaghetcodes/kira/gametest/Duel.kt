@@ -170,6 +170,10 @@ class Duel(
     val isAcross: Boolean
         get() = player.posZ > rules.center.z + 1
 
+    /** Une planche a pris la place de l'eau versée en plein milieu. */
+    val isMiddleDry: Boolean
+        get() = world.getBlockState(rules.center).block === Blocks.planks
+
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
         private set
@@ -419,7 +423,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.SIEGE -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
@@ -466,6 +470,7 @@ class Duel(
             Scene.PERCHED -> rules.setTower(world, isChanged)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
+            Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.LAVA_TRAP -> if (isChanged) rules.setLavaTrap(world)

@@ -48,14 +48,14 @@ class Detour {
     var isLeaping = false
         private set
 
-    /** À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+    /** À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer. [isDrying] : l'eau se retire, autant aller tout droit. */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isDrying: Boolean = false): Boolean {
         jumping?.let { if (Clock.now() < jumpUntil && !isAcross(player, it)) return true }
         jumping = null
         isLeaping = false
         // En l'air, il ne peut plus que finir son saut : changer d'avis le ferait retomber dans la lave
         if (isRunning && !player.onGround) return true
-        if (Clock.now() - searchedAt >= SEARCH_MS && player.onGround) search(player, opponent, distance)
+        if (Clock.now() - searchedAt >= SEARCH_MS && player.onGround) search(player, opponent, distance, isDrying)
         if (path.isEmpty()) {
             stop()
             return false
@@ -83,7 +83,7 @@ class Detour {
 
     // --- Le chemin
 
-    private fun search(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+    private fun search(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isDrying: Boolean) {
         searchedAt = Clock.now()
         path = emptyList()
         if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
@@ -92,7 +92,7 @@ class Detour {
         val map = mapAround(player, ground, CLIMB)
         this.map = map
         if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) {
-            searchAroundWater(player, opponent, distance, map)
+            if (!isDrying) searchAroundWater(player, opponent, distance, map)
             return hold()
         }
         // De près, l'adversaire viendra tout seul : lui tourner autour offrirait des coups gratuits

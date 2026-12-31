@@ -496,6 +496,11 @@ suspend fun Steps.uhcWater() {
             Report.check("UHC : il contourne cette eau", it.waterTicks <= 10, "${it.waterTicks} ticks dedans")
         )
     }
+    val duel = scene(BotMode.UHC, Scene.WATER_MIDDLE, seconds = 40) { it.isAcross && it.swordHits >= 3 } ?: return
+    explain(
+        Report.check("UHC : il rejoint l'adversaire derrière l'eau du milieu", duel.isAcross && duel.swordHits >= 3, "en ${duel.seconds} s, ${duel.swordHits} coups"),
+        Report.check("UHC : il assèche cette eau avec ses planches", duel.isMiddleDry, "${duel.planksUsed} planches, ${duel.waterTicks} ticks dans l'eau")
+    )
 }
 
 /** Enfermé dans une lave et sans eau, il la reprend avec un seau vide au lieu d'y rester jusqu'à en mourir. */

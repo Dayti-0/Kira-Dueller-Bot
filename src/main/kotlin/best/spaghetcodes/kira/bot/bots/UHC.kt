@@ -13,6 +13,7 @@ import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
+import best.spaghetcodes.kira.bot.features.WaterBridge
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -42,6 +43,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val breach = Breach()
     private val legs = LegStrike()
     private val detour = Detour()
+    private val bridge = WaterBridge()
     private val cover = Cover(opponentWatch)
     private val lowGround = LowGround()
     private val trust = BowTrust()
@@ -89,24 +91,35 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     override fun gestures() = super.gestures() + ongoing(
         "seau" to buckets.isActive, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
-        "détour" to detour.isRunning,
+        "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
         "range-la-barre" to setup.isActive, "mange" to meal.isRunning
     )
 
     override val areHandsFree: Boolean
-        get() = super.areHandsFree && !isUsingItems && !breach.isActive
+        get() = super.areHandsFree && !isUsingItems && !breach.isActive && !bridge.isRunning
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         trust.update(opponent.hurtTime)
         if (isUsingItems) return
-        if (!isBusy() && !parry.isActive) {
-            if (useItems(player, opponent, distance)) return
+        val isFree = !isBusy() && !parry.isActive
+        if (isFree && useItems(player, opponent, distance)) return
+        if ((bridge.isRunning || isFree) && crossWater(player, opponent, distance)) return
+        if (isFree) {
             if (strikeLegs(player, opponent)) return
             if (!cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
         }
         if (isPerched(player, opponent) && shootUp(distance)) return
         super.onTick(player, opponent, distance)
+    }
+
+    /** L'eau versée en plein milieu : la couvrir d'une planche. Sous ses flèches, il vaut mieux l'esquiver. */
+    private fun crossWater(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        val canStart = !cover.isHiding && !opponentWatch.isDrawingBow && !detour.isLeaping
+        if (!bridge.tick(player, opponent, distance, canStart)) return false
+        breach.stop()
+        detour.stop()
+        return true
     }
 
     private fun strikeLegs(player: EntityPlayer, opponent: EntityPlayer): Boolean {
@@ -148,6 +161,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()
         legs.stop()
+        bridge.stop()
         // Avant le geste : il reprend l'épée
         breach.stop()
         standDown()
@@ -231,7 +245,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             detour.stop()
             return true
         }
-        return detour.tick(player, opponent, distance)
+        return detour.tick(player, opponent, distance, bridge.isDrying)
     }
 
     /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */
