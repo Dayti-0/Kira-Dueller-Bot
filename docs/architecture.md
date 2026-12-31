@@ -213,7 +213,7 @@ Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passa
 
 ## Les blocs de l'adversaire
 
-En UHC et en Blitz, `Detour` fait aussi le tour d'un mur ou d'un escalier, avec la même carte : tout ce qui oblige à sauter y compte comme un mur. `Breach` ne casse un bloc que si aucun tour assez court n'existe, et s'arrête dès que l'adversaire peut frapper. `LowGround` décide si `StepJump` peut monter sur un bloc près de l'adversaire : d'ordinaire non, car l'avantage est à celui qui est dessous. Resté bloqué au pied, le bot finit par monter.
+En UHC et en Blitz, `Detour` fait aussi le tour d'un mur ou d'un escalier, avec la même carte : tout ce qui oblige à sauter y compte comme un mur. `Breach` ne casse un bloc que si aucun tour assez court n'existe, et s'arrête dès que l'adversaire peut frapper. `DigWatch` lui fait laisser un bloc qui ne cède pas dans le temps voulu pour l'objet en main, ou un bras qui ne bouge pas : le jeu ne casse alors rien. `LowGround` décide si `StepJump` peut monter sur un bloc près de l'adversaire : d'ordinaire non, car l'avantage est à celui qui est dessous. Resté bloqué au pied, le bot finit par monter.
 
 ## L'interface
 

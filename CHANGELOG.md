@@ -74,7 +74,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Corrigé
 
-- Quand la fenêtre du jeu n'était pas au premier plan, le bot restait la hache en main devant les planches de l'adversaire sans les casser.
+- Le bot restait parfois la hache en main devant les planches de l'adversaire sans les casser. Si rien ne bouge en moins d'une seconde, il passe à côté. Il les casse aussi quand la fenêtre du jeu n'est pas au premier plan.
 - Avec un ping élevé, il mangeait parfois deux pommes de suite en UHC et en Blitz, faute d'avoir vu l'effet de la première.
 - Une victoire sous un pseudo d'emprunt (`/nick`) était comptée comme une défaite.
 - Le bot pouvait rester bloqué en « combat » après la fin d'une partie.

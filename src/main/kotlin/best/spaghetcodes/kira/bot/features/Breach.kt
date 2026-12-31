@@ -18,8 +18,8 @@ import kotlin.math.hypot
 /**
  * Casse le mur que l'adversaire a posé entre les deux joueurs.
  *
- * Seulement quand un bloc à portée de main lui cache l'adversaire assez longtemps. Un bloc qui ne cède pas fait partie de l'arène : il
- * renonce pour un moment.
+ * Seulement quand un bloc à portée de main lui cache l'adversaire assez longtemps. Un bloc qui ne cède pas dans le temps voulu,
+ * ou que le jeu ne frappe même pas, est laissé pour un moment : le bot passe à côté au lieu d'attendre devant.
  */
 class Breach {
 
@@ -27,6 +27,7 @@ class Breach {
     private var block: BlockPos? = null
     private var startedAt = 0L
     private var pausedUntil = 0L
+    private val watch = DigWatch()
 
     val isActive: Boolean
         get() = block != null
@@ -42,19 +43,26 @@ class Breach {
             pausedUntil = maxOf(pausedUntil, now + FIGHT_MS)
             return false
         }
-        val current = block
-        if (current != null) {
-            if (now - startedAt > if (isPlanks(current)) MAX_PLANKS_MS else MAX_DIG_MS) pausedUntil = now + PAUSE_MS
-            if (now < pausedUntil || !isSolid(current) || !isInReach(player, current)) stop() else return dig(player, current)
+        block?.let { chosen ->
+            val current = firstOnTheWay(player, chosen)
+            if (current != chosen) aimAt(current, now)
+            val pause = if (!isSolid(current)) 0L else watch.pauseAfter(now, player.isSwingInProgress, ticksToBreak(player, current))
+            pausedUntil = maxOf(pausedUntil, now + pause)
+            if (pause > 0L || !isSolid(current) || !isInReach(player, current)) stop() else return dig(player, current)
         }
         val obstacle = if (now >= pausedUntil) obstacle(player, opponent) else null
         // Tant que le mur tombe bloc après bloc, inutile d'attendre d'être de nouveau arrêté
         val isStuck = player.isCollidedHorizontally || now - startedAt < MAX_DIG_MS
         if (obstacle == null) blockedSince = 0L else if (blockedSince == 0L) blockedSince = now
         if (obstacle == null || now - blockedSince < if (isStuck) STUCK_MS else BLOCKED_MS) return false
-        block = obstacle
-        startedAt = now
+        aimAt(obstacle, now)
         return dig(player, obstacle)
+    }
+
+    private fun aimAt(chosen: BlockPos, now: Long) {
+        block = chosen
+        startedAt = now
+        watch.start(now)
     }
 
     fun stop() {
@@ -88,6 +96,17 @@ class Breach {
         return block?.takeIf { isInReach(player, it) }
     }
 
+    /** Le bloc que le viseur rencontre en visant [block] : tout contre un mur, c'est souvent son voisin du dessous. */
+    private fun firstOnTheWay(player: EntityPlayer, block: BlockPos): BlockPos {
+        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        val center = Vec3(block.x + 0.5, block.y + 0.5, block.z + 0.5)
+        return mc.theWorld.rayTraceBlocks(eyes, center, false, true, false)?.blockPos ?: block
+    }
+
+    /** Avec l'objet en main. Sans fin pour un bloc incassable. */
+    private fun ticksToBreak(player: EntityPlayer, block: BlockPos): Float =
+        1f / mc.theWorld.getBlockState(block).block.getPlayerRelativeBlockHardness(player, mc.theWorld, block).coerceAtLeast(0f)
+
     /** Une fois le trou fait à hauteur des yeux, il reste le bloc du bas : à casser aussi, si l'on ne peut pas sauter dessus. */
     private fun lowBlock(player: EntityPlayer, opponent: EntityPlayer): BlockPos? {
         val dx = opponent.posX - player.posX
@@ -117,9 +136,7 @@ class Breach {
         const val STUCK_MS = 250L
         const val BLOCKED_MS = 1000L
 
-        /** Une planche cède en une demi-seconde à la hache de diamant, une et demie à celle en bois, l'obsidienne en deux à la pioche. */
+        /** Le mur tombe encore bloc après bloc. */
         const val MAX_DIG_MS = 2500L
-        const val MAX_PLANKS_MS = 1800L
-        const val PAUSE_MS = 15_000L
     }
 }

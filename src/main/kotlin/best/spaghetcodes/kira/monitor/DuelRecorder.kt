@@ -21,6 +21,7 @@ import net.minecraft.entity.projectile.EntityArrow
 import net.minecraft.init.Blocks
 import net.minecraft.item.ItemStack
 import net.minecraft.util.BlockPos
+import net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK
 import java.io.File
 import java.util.Locale
 import kotlin.math.floor
@@ -110,8 +111,9 @@ object DuelRecorder {
         text.append(';').append((gestures + reflexes()).joinToString(" "))
         text.append(';').append(Mouse.clicksPerSecond).append(';').append(Bot.serverDelayMs)
         if (opponent == null) repeat(OPPONENT_CELLS) { text.append(';') } else text.body(opponent).cell(opponent.getAbsorptionAmount())
-        // Un clic donné maintenant toucherait-il l'adversaire ?
-        text.append(';').append(if (opponent != null && mc.objectMouseOver?.entityHit === opponent) "X" else "")
+        // Ce qu'un clic toucherait maintenant : l'adversaire, un bloc à portée de main, ou rien
+        val aimed = mc.objectMouseOver
+        text.append(';').append(if (opponent != null && aimed?.entityHit === opponent) "X" else if (aimed?.typeOfHit == BLOCK) "b" else "")
         text.append(';').append(place(player.fishEntity)).append(';').append(place(opponent?.fishEntity))
         val arrows = mc.theWorld.loadedEntityList.filterIsInstance<EntityArrow>().filter(IncomingArrow::isFlying)
         text.append(';').append(arrows.joinToString(" ") { (if (it.shootingEntity === player) "moi:" else "") + place(it) })
@@ -128,7 +130,8 @@ object DuelRecorder {
         "tour-complet".takeIf { Aim.courseWhileTurning != null },
         "élan".takeIf { Movement.isDashing },
         "réflexe-touches".takeIf { Keys.hasReflex },
-        "fenêtre-inactive".takeIf { !mc.inGameHasFocus }
+        "fenêtre-inactive".takeIf { !mc.inGameHasFocus },
+        "écran-ouvert".takeIf { mc.currentScreen != null }
     )
 
     /** Place, regard, vie, recul, état et objet en main. */
