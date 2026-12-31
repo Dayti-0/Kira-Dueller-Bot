@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Detour
+import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
 import best.spaghetcodes.kira.bot.features.Potions
 import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.consume
@@ -110,7 +111,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         BOOSTS.firstOrNull { !player.isPotionActive(it) && Potions.find(it, splash = false) >= 0 }
 
     private fun drink(effects: Array<Potion>) = action.run {
-        if (!consume { Inventory.selectSlot(Potions.find(*effects, splash = false)) }) retryAt = now() + RETRY_MS
+        val isDrunk = consume { Inventory.selectSlot(Potions.find(*effects, splash = false)) }
+        retryAt = now() + if (isDrunk) EFFECT_DELAY_MS else RETRY_MS
     }
 
     /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter à la canne. */
@@ -124,7 +126,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         }
         Movement.stopForward()
         Movement.startBackward()
-        if (!consume { Inventory.select("appleGold") }) retryAt = now() + RETRY_MS
+        val isEaten = consume { Inventory.select("appleGold") }
+        retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
     }

@@ -429,9 +429,15 @@ suspend fun Steps.blitzPlanks() {
             Report.check("Blitz : il frappe l'adversaire caché derrière", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
         )
     }
-    scene(BotMode.BLITZ, Scene.PLANKS, seconds = 50) { it.isAcross && it.swordHits >= 3 }?.let {
+    val breach = scene(BotMode.BLITZ, Scene.PLANKS, seconds = 50) {
+        // Comme quand le joueur est passé sur une autre fenêtre : le jeu ne casse alors plus rien tout seul
+        if (it.fightTicks <= 20) mc.inGameHasFocus = false
+        it.isAcross && it.swordHits >= 3
+    }
+    mc.setIngameFocus()
+    breach?.let {
         explain(
-            Report.check("Blitz : il casse le mur qui barre tout le terrain", it.isAcross, "en ${it.seconds} s"),
+            Report.check("Blitz : il casse le mur qui barre tout le terrain, fenêtre inactive", it.isAcross, "en ${it.seconds} s"),
             Report.check("Blitz : il reprend ensuite l'épée", it.swordHits >= 3, "${it.swordHits} coups")
         )
     }

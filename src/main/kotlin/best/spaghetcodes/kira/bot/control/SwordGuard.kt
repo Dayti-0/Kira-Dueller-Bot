@@ -6,8 +6,10 @@ package best.spaghetcodes.kira.bot.control
  * Un joueur touché ne craint plus rien pendant une demi-seconde : avant la fin de ce temps, frapper ne sert à rien,
  * et parer non plus. Un coup donné lève donc l'épée si l'adversaire peut blesser le bot, jusqu'à ce que ce soit de
  * nouveau à lui de frapper.
+ *
+ * @param expectsChain l'adversaire enchaîne les coups : après en avoir reçu un, l'épée se lève plus tôt et plus longtemps
  */
-class SwordGuard(private val delay: HitDelay) {
+class SwordGuard(private val delay: HitDelay, private val expectsChain: Boolean = true) {
 
     /** Mon dernier clic qui doit toucher, tant que le serveur ne l'a pas confirmé. */
     private var clickAt = 0L
@@ -59,7 +61,7 @@ class SwordGuard(private val delay: HitDelay) {
             followedAt = 0L
         }
         val isMyTurn = canStrike && now + RELEASE_MS >= myTurnAt
-        val hasJustHit = followedAt != 0L && now - followedAt < HOLD_MS
+        val hasJustHit = followedAt != 0L && now - followedAt < if (expectsChain && hurtAt > followedAt) CHAIN_MS else HOLD_MS
         if (isMyTurn || !isExposed(now) || !hasJustHit && !parriesNow) {
             raisedAt = 0L
             return false
@@ -73,8 +75,8 @@ class SwordGuard(private val delay: HitDelay) {
         return true
     }
 
-    /** Le bot n'est plus protégé par le dernier coup reçu. */
-    private fun isExposed(now: Long) = now >= after(hurtAt, PROTECTION_MS - delay.ms)
+    /** Le bot n'est plus protégé par le dernier coup reçu, ou ne le sera plus quand le serveur verra l'épée levée. */
+    private fun isExposed(now: Long) = now >= after(hurtAt, PROTECTION_MS - delay.ms - if (expectsChain) EARLY_MS else 0L)
 
     private fun after(time: Long, ms: Long) = if (time == 0L) 0L else time + ms
 
@@ -84,11 +86,20 @@ class SwordGuard(private val delay: HitDelay) {
         /** L'heure exacte où la protection finit n'est connue qu'à un tick près : un clic plus tôt n'est pas sûr. */
         const val SURE_MS = 50L
 
+        /**
+         * Celui qui enchaîne frappe dès que la protection finit, et le jeu montre parfois son coup un tick plus tôt.
+         * Dans de vrais duels, sans cette avance, l'épée se levait un ou deux ticks trop tard pour un coup sur trois.
+         */
+        const val EARLY_MS = 100L
+
         /** Le jeu ignore les clics tant que l'épée est levée, et encore pendant le tick où elle se baisse. */
         const val RELEASE_MS = 50L
 
         /** Au-delà, l'adversaire est repoussé trop loin pour rendre le coup. */
         const val HOLD_MS = 250L
+
+        /** S'il a rendu le coup, il n'est pas trop loin : son coup suivant part dès que la protection finit. */
+        const val CHAIN_MS = 600L
         const val LATE_MS = 150L
         const val MAX_MS = 400L
     }

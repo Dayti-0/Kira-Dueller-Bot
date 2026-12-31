@@ -29,7 +29,7 @@ import kotlin.math.floor
  * Note chaque duel du bot dans un fichier, de quoi le revoir sans vidéo : ce que font les deux joueurs à chaque tick,
  * ce que le bot est en train de faire, et le terrain autour de lui.
  *
- * Trois sortes de lignes : `#` pour les informations, `=` pour ce qui change peu (terrain, barre d'objets), écrit une
+ * Trois sortes de lignes : `#` pour les informations, `=` pour ce qui change peu (terrain, barre d'objets, ping), écrit une
  * fois par seconde, et une ligne de [COLUMNS] par tick. `tools/duels/relire.py` en tire un résumé.
  *
  * Il regarde seulement : rien ici ne change ce que fait le bot.
@@ -86,6 +86,7 @@ object DuelRecorder {
             if (current.ticks++ % TICKS_PER_SCENE == 0) {
                 current.tape.add("=terrain;$time;" + terrain(player))
                 current.tape.add("=barre;$time;" + hotbar(player))
+                current.tape.add("=ping;$time;${ping(player)};${ping(opponent)}")
             }
             current.tape.add(line(current, time, player, opponent, gestures()))
         } catch (e: RuntimeException) {
@@ -108,7 +109,9 @@ object DuelRecorder {
         for ((key, letter) in KEYS) if (Keys.isDown(key)) text.append(letter)
         text.append(';').append((gestures + reflexes()).joinToString(" "))
         text.append(';').append(Mouse.clicksPerSecond).append(';').append(Bot.serverDelayMs)
-        if (opponent == null) repeat(OPPONENT_CELLS) { text.append(';') } else text.body(opponent)
+        if (opponent == null) repeat(OPPONENT_CELLS) { text.append(';') } else text.body(opponent).cell(opponent.getAbsorptionAmount())
+        // Un clic donné maintenant toucherait-il l'adversaire ?
+        text.append(';').append(if (opponent != null && mc.objectMouseOver?.entityHit === opponent) "X" else "")
         text.append(';').append(place(player.fishEntity)).append(';').append(place(opponent?.fishEntity))
         val arrows = mc.theWorld.loadedEntityList.filterIsInstance<EntityArrow>().filter(IncomingArrow::isFlying)
         text.append(';').append(arrows.joinToString(" ") { (if (it.shootingEntity === player) "moi:" else "") + place(it) })
@@ -124,10 +127,11 @@ object DuelRecorder {
         "cap-imposé".takeIf { Aim.heldYaw != null },
         "tour-complet".takeIf { Aim.courseWhileTurning != null },
         "élan".takeIf { Movement.isDashing },
-        "réflexe-touches".takeIf { Keys.hasReflex }
+        "réflexe-touches".takeIf { Keys.hasReflex },
+        "fenêtre-inactive".takeIf { !mc.inGameHasFocus }
     )
 
-    /** Place, regard, vie, recul, état et objet en main : [OPPONENT_CELLS] cases. */
+    /** Place, regard, vie, recul, état et objet en main. */
     private fun StringBuilder.body(player: EntityPlayer): StringBuilder {
         cell(player.posX).cell(player.posY).cell(player.posZ).cell(player.rotationYaw).cell(player.rotationPitch)
         cell(player.health).append(';').append(player.hurtTime).append(';')
@@ -153,6 +157,10 @@ object DuelRecorder {
 
     private fun place(entity: Entity?): String =
         if (entity == null) "" else "${short(entity.posX)},${short(entity.posY)},${short(entity.posZ)}"
+
+    /** Ce que montre la liste des joueurs, en millisecondes. Vide si le serveur ne le dit pas. */
+    private fun ping(player: EntityPlayer?): String =
+        player?.let { mc.netHandler?.getPlayerInfo(it.uniqueID)?.responseTime }?.toString().orEmpty()
 
     /** « item.swordDiamond » devient « swordDiamond ». */
     private fun nameOf(item: ItemStack?): String = item?.unlocalizedName?.substringAfter('.').orEmpty()
@@ -194,11 +202,11 @@ object DuelRecorder {
     private const val RADIUS = 7
     private const val DEPTH = 4
     private const val TICKS_PER_SCENE = 20
-    private const val OPPONENT_CELLS = 9
+    private const val OPPONENT_CELLS = 10
     private const val LINE_LENGTH = 256
 
     private const val COLUMNS = "ms;x;y;z;regard;hauteur;vie;recul;etat;objet;absorption;touches;gestes;cps;delai;" +
-        "ax;ay;az;aregard;ahauteur;avie;arecul;aetat;aobjet;hamecon;ahamecon;fleches;faits"
+        "ax;ay;az;aregard;ahauteur;avie;arecul;aetat;aobjet;aabsorption;vise;hamecon;ahamecon;fleches;faits"
 
     /** Ce que le joueur écrit ou le serveur où il va n'aide pas à comprendre un combat. */
     private val PRIVATE = setOf("startMessage", "ggMessage")

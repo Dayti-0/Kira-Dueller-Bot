@@ -7,6 +7,7 @@ import best.spaghetcodes.kira.bot.features.Breach
 import best.spaghetcodes.kira.bot.features.Buckets
 import best.spaghetcodes.kira.bot.features.Cover
 import best.spaghetcodes.kira.bot.features.Detour
+import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
 import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LowGround
@@ -59,6 +60,13 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         get() = trust.isWorthIt
 
     override fun onArrowShot() = trust.arrowShot()
+
+    /**
+     * Se cacher ou zigzaguer le laisse tirer sans rien risquer. Le bot bande son arc en même temps que lui : plus tard,
+     * il serait touché avant d'avoir tiré, et mieux vaut esquiver.
+     */
+    override fun answersArcher(distance: Float): Boolean =
+        distance in ANSWER_DISTANCE && opponentWatch.usedBowWithin(ARCHER_MS) && opponentWatch.drawnMs <= ANSWER_WITHIN_MS && !cover.isHiding
 
     override fun onStart() {
         super.onStart()
@@ -135,7 +143,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     /** Une tête se mange d'un clic : pas besoin de s'écarter. */
     private fun eatHead() = meal.run {
-        if (!consume { Inventory.selectSlot(GoldenHeads.find()) }) retryAt = now() + RETRY_MS
+        val isEaten = consume { Inventory.selectSlot(GoldenHeads.find()) }
+        retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
     }
 
     /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter. */
@@ -152,7 +161,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         }
         Movement.stopForward()
         Movement.startBackward()
-        if (!consume { Inventory.select("apple") }) retryAt = now() + RETRY_MS
+        val isEaten = consume { Inventory.select("apple") }
+        retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
     }
@@ -243,6 +253,11 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         const val SETUP_CLOSE_DISTANCE = 3.5f
 
         const val JUMP_DISTANCE = 9f
+
+        /** Distances où répondre à un archer, temps depuis lequel il a sorti son arc, et retard permis sur son tir. */
+        val ANSWER_DISTANCE = 9f..32f
+        const val ARCHER_MS = 1000L
+        const val ANSWER_WITHIN_MS = 300L
 
         /** Pris dans la lave, mieux vaut l'assécher que d'y patauger. De plus près, le coup reçu les yeux baissés coûterait plus cher. */
         const val LAVA_TAKE_DISTANCE = 6f

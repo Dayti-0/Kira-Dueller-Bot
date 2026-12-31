@@ -86,6 +86,9 @@ fun lookDown(pitch: IntRange) {
     mc.thePlayer?.rotationPitch = angle
 }
 
+/** Le serveur annonce l'effet un aller-retour après le repas : d'ici là, le bot croirait devoir recommencer. */
+const val EFFECT_DELAY_MS = 600L
+
 /**
  * Mange ou boit jusqu'au bout ce que [select] met en main, puis reprend l'épée.
  * Recommence une fois si le serveur n'a pas pris le clic, ou si un autre objet est passé en main. Renvoie faux si rien n'a été consommé.

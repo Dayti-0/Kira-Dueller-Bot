@@ -75,6 +75,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
     protected open val isBowWorthIt: Boolean
         get() = true
 
+    /** Vrai s'il faut rendre ses flèches à un archer qui refuse le contact, avant même de s'abriter ou de les esquiver. */
+    protected open fun answersArcher(distance: Float): Boolean = false
+
     /** Vrai si la vie remonte assez pour qu'il vaille la peine de se tenir à l'écart. */
     protected open val canWaitForHealth: Boolean
         get() = true
@@ -127,6 +130,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues) : Strategy(match
         if (player.hurtTime > 0) hurtAt = now
         chase.observe(player, opponent, distance)
         parry.update()
+        if (chase.isKeptAway && answersArcher(distance) && !isBusy() && !Mouse.isRightDown && Inventory.count("arrow") > 0 && canShoot(player, opponent)) {
+            return shoot {}
+        }
         if (avoidHazards(player, opponent, distance)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()

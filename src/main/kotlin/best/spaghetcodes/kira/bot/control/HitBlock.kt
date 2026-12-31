@@ -23,7 +23,8 @@ import net.minecraft.item.ItemSword
  */
 class HitBlock(private val match: Match, delay: HitDelay) {
 
-    private val guard = SwordGuard(delay)
+    /** En NoDebuff, on s'écarte sans cesse pour se soigner : lever l'épée plus longtemps y fait perdre. */
+    private val guard = SwordGuard(delay, expectsChain = match.mode != BotMode.NODEBUFF)
     private val sight = GuardSight()
 
     /** Le clic droit qui tient l'épée levée : le bot ne relâche que celui-là, jamais celui d'une stratégie. */

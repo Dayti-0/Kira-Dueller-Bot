@@ -44,7 +44,7 @@ class Breach {
         }
         val current = block
         if (current != null) {
-            if (now - startedAt > MAX_DIG_MS) pausedUntil = now + PAUSE_MS
+            if (now - startedAt > if (isPlanks(current)) MAX_PLANKS_MS else MAX_DIG_MS) pausedUntil = now + PAUSE_MS
             if (now < pausedUntil || !isSolid(current) || !isInReach(player, current)) stop() else return dig(player, current)
         }
         val obstacle = if (now >= pausedUntil) obstacle(player, opponent) else null
@@ -70,7 +70,7 @@ class Breach {
         Strafe.stop()
         Movement.stopJumping()
         Movement.startForward()
-        val isWood = mc.theWorld.getBlockState(block).block === Blocks.planks
+        val isWood = isPlanks(block)
         if (!Inventory.select(if (isWood) "hatchet" else "pickaxe")) Inventory.select(if (isWood) "pickaxe" else "hatchet")
         val dx = block.x + 0.5 - player.posX
         val dz = block.z + 0.5 - player.posZ
@@ -98,6 +98,8 @@ class Breach {
         return mc.theWorld.rayTraceBlocks(knees, ahead, false, true, false)?.blockPos?.takeIf { isSolid(it.add(0, 2, 0)) }
     }
 
+    private fun isPlanks(block: BlockPos): Boolean = mc.theWorld.getBlockState(block).block === Blocks.planks
+
     private fun isSolid(block: BlockPos): Boolean = !mc.theWorld.isAirBlock(block)
 
     private fun isInReach(player: EntityPlayer, block: BlockPos): Boolean =
@@ -115,8 +117,9 @@ class Breach {
         const val STUCK_MS = 250L
         const val BLOCKED_MS = 1000L
 
-        /** Une planche cède en une demi-seconde à la hache, l'obsidienne en deux à la pioche. */
+        /** Une planche cède en une demi-seconde à la hache de diamant, une et demie à celle en bois, l'obsidienne en deux à la pioche. */
         const val MAX_DIG_MS = 2500L
+        const val MAX_PLANKS_MS = 1800L
         const val PAUSE_MS = 15_000L
     }
 }

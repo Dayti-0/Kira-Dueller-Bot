@@ -43,8 +43,8 @@ class SwordGuardTest {
         hit()
         guard.onHurt(time)
         assertFalse(isUp(parriesNow = true))
-        // Protégé 500 ms, moins l'aller-retour
-        pass(350)
+        // Protégé 500 ms, moins l'aller-retour et deux ticks d'avance
+        pass(250)
         assertFalse(isUp(parriesNow = true))
         pass(50)
         assertTrue(isUp(parriesNow = true))
@@ -101,6 +101,18 @@ class SwordGuardTest {
         pass(100)
         assertTrue(isUp())
         pass(50)
+        assertFalse(isUp())
+    }
+
+    @Test
+    fun `hit back, it goes up again for the next hit of the chain`() {
+        hit()
+        guard.onHurt(time)
+        pass(250)
+        assertFalse(isUp())
+        pass(50)
+        assertTrue(isUp())
+        pass(200)
         assertFalse(isUp())
     }
 

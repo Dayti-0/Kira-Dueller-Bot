@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.Strategy
 import best.spaghetcodes.kira.bot.features.Chase
+import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
 import best.spaghetcodes.kira.bot.features.HotbarRefill
 import best.spaghetcodes.kira.bot.features.PearlEscape
 import best.spaghetcodes.kira.bot.features.Potions
@@ -41,6 +42,10 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
     /** Boire, manger ou lancer une perle : une seule chose à la fois. */
     private val action = Script()
     private var retryAt = 0L
+
+    /** Dernier effet bu, que le jeu ne montre pas encore. */
+    private var drunk: Potion? = null
+    private var drunkAt = 0L
     private var pearlAt = 0L
 
     override fun onStart() {
@@ -133,7 +138,8 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         return true
     }
 
-    private fun isMissing(player: EntityPlayer, effect: Potion) = !player.isPotionActive(effect)
+    private fun isMissing(player: EntityPlayer, effect: Potion) =
+        !player.isPotionActive(effect) && !(effect === drunk && now() - drunkAt < EFFECT_DELAY_MS)
 
     private suspend fun ScriptScope.drink(effect: Potion) {
         val slot = Potions.find(effect)
@@ -141,7 +147,12 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         Strafe.stop()
         Movement.stopJumping()
         Movement.stopForward()
-        if (!consume { Inventory.selectSlot(slot) }) retryLater()
+        if (consume { Inventory.selectSlot(slot) }) {
+            drunk = effect
+            drunkAt = now()
+        } else {
+            retryLater()
+        }
     }
 
     private fun foodSlot(): Int = Inventory.find { it.item is ItemFood }

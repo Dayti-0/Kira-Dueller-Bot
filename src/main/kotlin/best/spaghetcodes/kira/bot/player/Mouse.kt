@@ -25,6 +25,9 @@ object Mouse {
     private var leftHoldTicks = 0
     var isDigging = false
         private set
+
+    /** Le jeu croit pour ce tick que sa fenêtre est au premier plan, voir [dig]. */
+    private var fakesFocus = false
     private var nextClickAt = 0L
     private var rightRelease: Task? = null
 
@@ -54,7 +57,12 @@ object Mouse {
         clicksPerSecond = 0
     }
 
-    /** Tient le clic gauche enfoncé, pour casser le bloc visé. */
+    /**
+     * Tient le clic gauche enfoncé, pour casser le bloc visé.
+     *
+     * Quand sa fenêtre n'est pas au premier plan, le jeu marche, frappe et mange, mais ne casse plus rien : [tick] lui
+     * fait croire le contraire, un tick à la fois.
+     */
     fun dig() {
         stopClicking()
         isDigging = true
@@ -124,6 +132,9 @@ object Mouse {
     fun tick(player: EntityPlayer, target: EntityPlayer?, isEndOfTick: Boolean, isWorthClicking: Boolean) {
         this.isWorthClicking = isWorthClicking
         if (isEndOfTick) letGo(player)
+        if (fakesFocus) mc.inGameHasFocus = false
+        fakesFocus = !isEndOfTick && isDigging && !mc.inGameHasFocus && mc.currentScreen == null
+        if (fakesFocus) mc.inGameHasFocus = true
         val canClick = clicking && target != null && canReach(player, target)
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend

@@ -28,6 +28,9 @@ class Tick:
         self.cps = int(cells['cps'])
         self.delay = int(cells['delai'])
         self.absorption = float(cells['absorption'])
+        # Absents des duels enregistrés avant le 31/12/2026
+        self.his_absorption = float(cells.get('aabsorption') or 0)
+        self.on_target = cells['vise'] == 'X' if 'vise' in cells else None
         self.hook, self.his_hook = cells['hamecon'], cells['ahamecon']
         self.arrows = cells['fleches'].split()
         self.events = cells['faits'].split()
@@ -48,6 +51,10 @@ class Tick:
     def life(self):
         return self.me.health + self.absorption
 
+    @property
+    def his_life(self):
+        return self.him.health + self.his_absorption
+
 
 class Body:
     def __init__(self, c, p):
@@ -60,7 +67,7 @@ class Body:
 class Duel:
     def __init__(self, path):
         self.name = path.replace('\\', '/').rsplit('/', 1)[-1].removesuffix('.csv')
-        self.ticks, self.info, self.terrain, self.bar = [], [], [], []
+        self.ticks, self.info, self.terrain, self.bar, self.pings = [], [], [], [], []
         columns = None
         with open(path, encoding='utf-8') as file:
             for line in file:
@@ -72,6 +79,8 @@ class Duel:
                     self.terrain.append((int(cells[1]), *map(int, cells[2:5]), cells[5].split('/')))
                 elif line.startswith('=barre'):
                     self.bar.append((int(cells[1]), cells[2]))
+                elif line.startswith('=ping'):
+                    self.pings.append(cells[2:4])
                 elif line.startswith('ms;'):
                     columns = cells
                 elif columns and len(cells) == len(columns):  # la dernière ligne d'un duel en cours peut être coupée
@@ -182,7 +191,10 @@ class Duel:
         lines += [f'   {x}' for x in self.info if x.startswith('kit')]
         # Le dernier tick peut déjà montrer les vies remises à plein
         end = t[-3] if len(t) > 3 else last
-        lines.append(f'   fin : vie {end.life:.1f}' + (f' contre {end.him.health:.1f}' if end.him else ''))
+        lines.append(f'   fin : vie {end.life:.1f}' + (f' contre {end.his_life:.1f}' if end.him else ''))
+        pings = [[int(p[i]) for p in self.pings if p[i]] for i in (0, 1)]
+        if any(pings):
+            lines.append('   ping : ' + ' contre '.join(f'{statistics.median(p):.0f} ms' if p else 'inconnu' for p in pings))
         lost = self.losses()
         if lost:
             lines.append('   vie perdue : ' + ', '.join(f'{k} {v:.0f}' for k, v in lost.most_common()))
@@ -191,6 +203,9 @@ class Duel:
             lines.append(f'   distance médiane {statistics.median(x.distance for x in seen):.1f} blocs, '
                          f'{100 * len(near) / len(seen):.0f} % du temps à moins de {NEAR:.0f}'
                          + (f' ; de près, regard à {statistics.median(x.off_target for x in near):.0f}° de lui' if near else ''))
+            close = [x for x in near if x.distance < CLOSE and x.on_target is not None]
+            if close:
+                lines.append(f'   à portée, viseur sur lui {100 * sum(x.on_target for x in close) / len(close):.0f} % du temps')
         gestures = Counter(g for x in t for g in x.gestures)
         if gestures:
             lines.append('   gestes : ' + ', '.join(f'{g} {n * TICK / 1000:.1f} s' for g, n in gestures.most_common(8)))
@@ -210,8 +225,8 @@ class Duel:
                 scene = next(maps, None)
             if not start <= t.ms / 1000 <= end or i % every and not t.events:
                 continue
-            him = f'{t.him.health:4.1f}/{t.him.hurt:<2} {t.him.item[:12]}' if t.him else 'pas vu'
-            lines.append(f'{t.ms / 1000:6.2f} {t.distance or 0:5.1f} {t.off_target or 0:5.0f}°  {t.life:4.1f}/{t.me.hurt:<2} {him:20} '
+            him = f'{t.his_life:4.1f}/{t.him.hurt:<2} {t.him.item[:12]}' if t.him else 'pas vu'
+            lines.append(f'{t.ms / 1000:6.2f} {t.distance or 0:5.1f} {t.off_target or 0:5.0f}°{"x" if t.on_target else " "} {t.life:4.1f}/{t.me.hurt:<2} {him:20} '
                          f'{t.keys:8} {t.me.item[:12]:12} {t.me.state:6} y{t.me.y:.1f} {" ".join(t.gestures)}'
                          + (f'  << {" ".join(t.events)}' if t.events else ''))
         return '\n'.join(lines)
