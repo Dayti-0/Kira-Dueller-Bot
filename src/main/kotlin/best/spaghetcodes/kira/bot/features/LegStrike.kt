@@ -53,7 +53,7 @@ class LegStrike {
         when {
             pitchToLegs(eyes, opponent) != null -> { Movement.stopForward(); Movement.stopBackward() }
             // De trop loin, l'épée n'y arrive pas ; collé au mur, le bloc du dessus cache les jambes
-            eyes.distanceTo(lowest(eyes, opponent)) > REACH -> { Movement.stopBackward(); Movement.startForward() }
+            eyes.distanceTo(lowest(eyes, opponent)) > REACH || !isAccepted(eyes, opponent) -> { Movement.stopBackward(); Movement.startForward() }
             else -> { Movement.stopForward(); Movement.startBackward() }
         }
         Aim.heldYaw = null
@@ -89,11 +89,16 @@ class LegStrike {
 
     /** Hauteur du regard qui, depuis [eyes], mène à ses jambes, le plus haut possible, ou null si rien n'en est à portée. */
     private fun pitchToLegs(eyes: Vec3, opponent: EntityPlayer): Float? {
+        if (!isAccepted(eyes, opponent)) return null
         val near = lowest(eyes, opponent)
         return HEIGHTS.map { Vec3(near.xCoord, opponent.posY + it, near.zCoord) }.firstOrNull { eyes.distanceTo(it) <= REACH && isClear(eyes, it) }?.let {
             -Math.toDegrees(atan2(it.yCoord - eyes.yCoord, hypot(it.xCoord - eyes.xCoord, it.zCoord - eyes.zCoord))).toFloat()
         }
     }
+
+    /** Le serveur refuse un coup donné à un joueur caché à plus de trois blocs, mesurés de pieds à pieds, même si l'épée l'atteint. */
+    private fun isAccepted(eyes: Vec3, opponent: EntityPlayer): Boolean =
+        hypot(eyes.xCoord - opponent.posX, eyes.zCoord - opponent.posZ) <= HIDDEN_REACH
 
     /** Le point le plus proche au bas de ses jambes. Le jeu touche un joueur jusqu'à un dixième de bloc autour de lui. */
     private fun lowest(eyes: Vec3, opponent: EntityPlayer): Vec3 {
@@ -110,6 +115,9 @@ class LegStrike {
         const val MAX_DISTANCE = 3.6f
 
         const val REACH = 2.95
+
+        /** Trois blocs, moins ce que l'adversaire peut bouger dans son abri le temps que le coup arrive. */
+        const val HIDDEN_REACH = 2.95
 
         /** Le temps de faire un pas en arrière. */
         const val PATIENCE_MS = 1200L
