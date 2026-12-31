@@ -14,8 +14,9 @@ class UhcParams(v: ParamValues) {
     companion object {
 
         val UHC = paramSpace("uhc_tuner.json") {
-            param("headHealth", 8, 14, 1, 11)
-            param("appleHealth", 7, 14, 1, 10)
+            // Tôt : chaque repas ne soigne qu'en plusieurs secondes, et rien ne sert de mourir avec des pommes en réserve
+            param("headHealth", 11, 17, 1, 14)
+            param("appleHealth", 10, 16, 1, 13)
             param("dangerHealth", 4, 10, 1, 7)
             param("appleDistance", 4, 9, 0.5, 5.5)
 
