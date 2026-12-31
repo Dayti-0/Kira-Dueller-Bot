@@ -40,7 +40,7 @@ Entre deux combats, il peut aussi :
 
 Que vous jouiez ou que ce soit le bot, l'épée s'anime comme en 1.7, avec son « block hit » : elle finit son coup même en parant. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
-La même page propose une caméra cinématique, qui filme le bot comme le ferait un spectateur : les deux joueurs restent dans l'image, et le viseur disparaît.
+La même page propose une caméra cinématique, qui filme le bot comme le ferait un spectateur : les deux joueurs restent dans l'image, le viseur et la barre d'objets disparaissent, et il ne reste que les cœurs.
 
 ## Installation
 

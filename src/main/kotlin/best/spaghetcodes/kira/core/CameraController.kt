@@ -12,6 +12,9 @@ import net.minecraft.util.Vec3
 import net.minecraftforge.client.GuiIngameForge
 import net.minecraftforge.client.event.DrawBlockHighlightEvent
 import net.minecraftforge.client.event.EntityViewRenderEvent
+import net.minecraftforge.client.event.RenderGameOverlayEvent
+import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
+import net.minecraftforge.fml.common.eventhandler.EventPriority
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 import net.minecraftforge.fml.common.gameevent.TickEvent
 
@@ -19,12 +22,19 @@ import net.minecraftforge.fml.common.gameevent.TickEvent
  * Caméra cinématique : filme le bot pendant qu'il joue, comme un spectateur le ferait.
  *
  * [CameraDirector] décide d'où elle filme, et cet objet l'applique au jeu. Seule l'image change : le joueur garde
- * son regard, sa visée et ce qu'il envoie au serveur. Il retrouve sa vue et son viseur dès que le bot s'arrête.
+ * son regard, sa visée et ce qu'il envoie au serveur. De ses barres, il ne reste que les cœurs. Il retrouve le tout dès
+ * que le bot s'arrête.
  */
 object CameraController {
 
     private const val BEHIND_PLAYER = 1
     private const val TICKS_PER_SECOND = 20
+
+    /** Ce qui entoure les cœurs, et qu'elle cache. */
+    private val HIDDEN = setOf(
+        ElementType.HOTBAR, ElementType.EXPERIENCE, ElementType.JUMPBAR,
+        ElementType.ARMOR, ElementType.FOOD, ElementType.HEALTHMOUNT, ElementType.AIR
+    )
 
     /** Ce que la caméra remplace, à remettre ensuite. */
     private class OwnView(val perspective: Int, val hasCrosshair: Boolean)
@@ -35,6 +45,9 @@ object CameraController {
     /** L'heure du jeu, en ticks. C'est d'après elle qu'il place les joueurs : avec une autre horloge, l'image tremblerait. */
     private var ticks = 0
     private var filmedAt = 0.0
+
+    /** Vrai le temps d'une image, quand le nom de l'objet pris en main est caché. */
+    private var isItemNameHidden = false
 
     /** La dernière image filmée, ou null si le joueur a sa propre vue. */
     @JvmStatic
@@ -108,6 +121,27 @@ object CameraController {
     @SubscribeEvent
     fun onBlockOutline(event: DrawBlockHighlightEvent) {
         if (isFilming) event.isCanceled = true
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    fun onOverlay(event: RenderGameOverlayEvent.Pre) {
+        if (isFilming && event.type in HIDDEN) event.isCanceled = true
+    }
+
+    /**
+     * Le nom de l'objet pris en main s'écrit au-dessus de la barre d'objets, sans événement pour le retirer. L'option du
+     * jeu qui l'affiche est donc coupée, mais seulement pendant le dessin : elle est enregistrée avec les autres.
+     */
+    @SubscribeEvent
+    fun onRenderTick(event: TickEvent.RenderTickEvent) {
+        if (event.phase == TickEvent.Phase.START) {
+            if (!isFilming || !mc.gameSettings.heldItemTooltips) return
+            mc.gameSettings.heldItemTooltips = false
+            isItemNameHidden = true
+        } else if (isItemNameHidden) {
+            mc.gameSettings.heldItemTooltips = true
+            isItemNameHidden = false
+        }
     }
 
     private fun Entity.asActor(moment: Double) = Actor(placeAt(moment), height.toDouble())
