@@ -222,6 +222,31 @@ class MenuTest {
     }
 
     @Test
+    fun `several messages can be added, then removed`() {
+        settings.sendAutoGG = true
+        menu.open("automation")
+        val add = tr("kira.messages.add")
+        menu.click(add)
+        menu.type("bien joué")
+        assertEquals(listOf("gg", "bien joué"), settings.ggMessages)
+        assertEquals("gg", settings.ggMessage)
+
+        // Tant qu'une ligne est vide, le bouton y ramène
+        repeat(2) { menu.click(add) }
+        assertEquals(listOf("gg", "bien joué", ""), settings.ggMessages)
+        menu.type("gf")
+        assertEquals(listOf("gg", "bien joué", "gf"), settings.ggMessages)
+
+        fun remove(message: String) = menu.find(message).let { menu.click(menu.canvas.width - 24f - 24f - 30f - 13f, it.centerY) }
+        remove("gg")
+        assertEquals(listOf("bien joué", "gf"), settings.ggMessages)
+        remove("gf")
+        assertEquals(listOf("bien joué"), settings.ggMessages)
+        remove("bien joué")
+        assertEquals(listOf("bien joué"), settings.ggMessages)
+    }
+
+    @Test
     fun `a list closes on a click beside it, which does nothing else`() {
         menu.open("stats")
         menu.click("Tous les modes")

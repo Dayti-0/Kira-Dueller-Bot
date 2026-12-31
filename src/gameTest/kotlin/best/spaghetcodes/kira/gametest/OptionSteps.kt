@@ -19,7 +19,7 @@ suspend fun Steps.duelOptions() {
     val settings = Kira.settings
     settings.remoteMonitoringEnabled = true
     settings.sendStartMessage = true
-    settings.startMessage = "bonne chance"
+    settings.startMessages = listOf("bonne chance", "bon duel")
     settings.winSneak = true
     settings.hitBlock = true
     settings.hitBlockChance = 100
@@ -52,7 +52,8 @@ suspend fun Steps.duelOptions() {
     settings.hitBlock = false
     pause(2000)
     Report.check("Il bouge dans la salle d'attente", duels.all { it.wandered > 3 }, duels.map { "%.1f blocs".format(it.wandered) })
-    Report.check("Il envoie son message de début", FakeHypixel.commands.count { it == "/ac bonne chance" } == duels.size)
+    val starts = FakeHypixel.commands.filter { it == "/ac bonne chance" || it == "/ac bon duel" }
+    Report.check("Il envoie un message de début par duel, jamais deux fois le même de suite", starts.size == duels.size && starts.zipWithNext().none { (a, b) -> a == b }, starts)
     val victories = duels.filter { it.won == true }
     Report.check("Il fête ses victoires accroupi", victories.isNotEmpty() && victories.all { it.sneaks >= 3 }, victories.map { "${it.sneaks} fois" })
     settings.sendStartMessage = false

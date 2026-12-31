@@ -11,9 +11,9 @@ import best.spaghetcodes.kira.gui.settings.Setting.ClickPreview
 import best.spaghetcodes.kira.gui.settings.Setting.Companion.decimalSlider
 import best.spaghetcodes.kira.gui.settings.Setting.Companion.slider
 import best.spaghetcodes.kira.gui.settings.Setting.HudPosition
+import best.spaghetcodes.kira.gui.settings.Setting.Messages
 import best.spaghetcodes.kira.gui.settings.Setting.Range
 import best.spaghetcodes.kira.gui.settings.Setting.Switch
-import best.spaghetcodes.kira.gui.settings.Setting.Text
 
 /** Réglages réunis dans un même encadré. Le titre est le texte `kira.section.<id>`. */
 class SettingsSection(val id: String, val icon: Icon, vararg settings: Setting) {
@@ -111,10 +111,10 @@ object SettingsCatalog {
         SettingsSection(
             "messages", Icon.CHAT,
             Switch(Settings::sendStartMessage),
-            Text(Settings::startMessage) { it.sendStartMessage },
+            Messages("startMessage", Settings::startMessages) { it.sendStartMessage },
             slider(Settings::startMessageDelay, ValueScale.steps(50..3000, 50), ValueUnit.MILLISECONDS) { it.sendStartMessage },
             Switch(Settings::sendAutoGG),
-            Text(Settings::ggMessage) { it.sendAutoGG },
+            Messages("ggMessage", Settings::ggMessages) { it.sendAutoGG },
             slider(Settings::ggDelay, ValueScale.steps(50..3000, 50), ValueUnit.MILLISECONDS) { it.sendAutoGG }
         ),
         SettingsSection(

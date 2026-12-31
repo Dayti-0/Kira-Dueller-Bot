@@ -84,9 +84,11 @@ class Config(private val file: File) : Settings {
     // --- Messages
     override var sendStartMessage by saved(AUTO_GG, "game_start_message", defaults.sendStartMessage)
     override var startMessage by saved(AUTO_GG, "start_message", defaults.startMessage)
+    override var moreStartMessages by saved(AUTO_GG, "more_start_messages", defaults.moreStartMessages)
     override var startMessageDelay by saved(AUTO_GG, "start_message_delay", defaults.startMessageDelay)
     override var sendAutoGG by saved(AUTO_GG, "enable_autogg", defaults.sendAutoGG)
     override var ggMessage by saved(AUTO_GG, "autogg_message", defaults.ggMessage)
+    override var moreGgMessages by saved(AUTO_GG, "more_autogg_messages", defaults.moreGgMessages)
     override var ggDelay by saved(AUTO_GG, "autogg_delay", defaults.ggDelay)
     override var disableChatMessages by saved(GENERAL, "disable_chat_messages", defaults.disableChatMessages)
 

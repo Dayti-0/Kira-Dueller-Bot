@@ -76,7 +76,11 @@ object SettingRows {
     private fun rowHeight(menu: MenuContext, column: Box, setting: Setting): Float {
         val lines = menu.canvas.wrap(info(setting), Theme.BODY, textWidth(column, setting)).size
         val text = 38f + lines * INFO_LINE
-        return if (setting is Setting.ClickPreview) text + ClickCurve.HEIGHT + 8f else text
+        return when (setting) {
+            is Setting.ClickPreview -> text + ClickCurve.HEIGHT + 8f
+            is Setting.Messages -> maxOf(text, messagesHeight(setting.property.get(menu.settings).size))
+            else -> text
+        }
     }
 
     private fun row(menu: MenuContext, row: Box, setting: Setting) {
@@ -95,7 +99,7 @@ object SettingRows {
             is Setting.Slider -> slider(menu, control, setting)
             is Setting.Range -> range(menu, control, setting)
             is Setting.Choice -> choice(menu, control, setting)
-            is Setting.Text -> text(menu, control, setting)
+            is Setting.Messages -> messages(menu, control, setting)
             is Setting.ClickPreview -> {
                 ClickCurve.draw(menu, Box(row.x + PADDING, row.y + 38f + lines.size * INFO_LINE, row.width - 2 * PADDING, ClickCurve.HEIGHT))
                 control.x
@@ -192,17 +196,48 @@ object SettingRows {
         return box.x
     }
 
-    private fun text(menu: MenuContext, control: Box, setting: Setting.Text): Float {
-        val value = setting.property.get(menu.settings)
-        val box = control.rightCenter(minOf(220f, control.width), 30f)
-        val result = menu.ui.textField("setting.${setting.id}", box, value, MAX_CHAT_LENGTH)
-        if (result != value) {
-            setting.property.set(menu.settings, result)
+    private fun messagesHeight(count: Int): Float =
+        2 * MESSAGES_MARGIN + count * MESSAGE_LINE + if (count < MAX_MESSAGES) ADD_HEIGHT else MESSAGE_HEIGHT - MESSAGE_LINE
+
+    /** Un champ par message, une croix pour l'enlever, et un bouton « + » en dessous pour en ajouter. */
+    private fun messages(menu: MenuContext, control: Box, setting: Setting.Messages): Float {
+        val ui = menu.ui
+        val id = "setting.${setting.id}"
+        val before = setting.property.get(menu.settings)
+        val after = before.toMutableList()
+        var removed = -1
+        before.forEachIndexed { i, message ->
+            val y = control.y + MESSAGES_MARGIN + i * MESSAGE_LINE
+            val field = Box(control.x, y, control.width - REMOVE_ROOM, MESSAGE_HEIGHT)
+            after[i] = ui.textField("$id.$i", field, message, MAX_CHAT_LENGTH, hint = tr("kira.messages.empty"))
+            val cross = Box(control.right - 26f, y + 2f, 26f, 26f)
+            if (before.size > 1 && ui.iconButton("$id.$i.remove", cross, Icon.CLOSE, tr("kira.messages.remove"), Theme.TEXT_FAINT)) removed = i
+        }
+        if (removed >= 0) after.removeAt(removed)
+        if (before.size < MAX_MESSAGES) {
+            val label = tr("kira.messages.add")
+            val button = Box(control.x, control.y + MESSAGES_MARGIN + before.size * MESSAGE_LINE, ui.buttonWidth(label, Icon.PLUS), ADD_HEIGHT)
+            if (ui.button("$id.add", button, label, Icon.PLUS)) {
+                // Une ligne encore vide sert d'abord
+                if (after.none { it.isBlank() }) after += ""
+                val line = after.indexOfFirst { it.isBlank() }
+                ui.startEditing("$id.$line", after[line], MAX_CHAT_LENGTH)
+            }
+        }
+        if (after != before) {
+            setting.property.set(menu.settings, after)
             menu.settingChanged()
         }
-        return box.x
+        return control.x
     }
 
     /** Longueur maximale d'un message du chat, avec un peu de marge pour la commande qui l'envoie. */
     private const val MAX_CHAT_LENGTH = 90
+
+    private const val MAX_MESSAGES = 10
+    private const val MESSAGES_MARGIN = 14f
+    private const val MESSAGE_HEIGHT = 30f
+    private const val MESSAGE_LINE = 36f
+    private const val REMOVE_ROOM = 30f
+    private const val ADD_HEIGHT = 28f
 }
