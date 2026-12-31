@@ -95,8 +95,7 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
                 val next = step.to
                 if (next in closed || next.x !in columns || next.z !in rows) continue
                 val length = hypot((next.x - cell.x).toDouble(), (next.z - cell.z).toDouble())
-                val water = if (at(next.x, next.z) == Ground.WATER) WATER_COST else 0.0
-                val cost = costs.getValue(cell) + length + water + dangerAt(next) + if (step.leap > 0) leapCost(next) else 0.0
+                val cost = costs.getValue(cell) + length + slownessAt(next) + dangerAt(next) + if (step.leap > 0) leapCost(next) else 0.0
                 if (cost >= costs[next] ?: Double.MAX_VALUE) continue
                 costs[next] = cost
                 steps[next] = step
@@ -129,6 +128,12 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
         }
     }
 
+    /** En longeant l'eau, le corps y déborde : passer un bloc plus loin est presque toujours plus rapide. */
+    private fun slownessAt(cell: Cell): Double {
+        if (at(cell.x, cell.z) == Ground.WATER) return WATER_COST
+        return if ((SIDES + CORNERS).any { (dx, dz) -> at(cell.x + dx, cell.z + dz) == Ground.WATER }) WATER_EDGE_COST else 0.0
+    }
+
     /** Longer la lave coûte cher : un coup reçu y pousserait le joueur. */
     private fun dangerAt(cell: Cell): Double {
         var nearest = 3
@@ -153,6 +158,7 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
         private const val DETOUR = 12
         /** Sprinter dans l'eau va trois fois moins vite, et bien moins encore contre le courant. */
         private const val WATER_COST = 3.0
+        private const val WATER_EDGE_COST = 1.5
         private const val EDGE_COST = 1.5
         private const val NEAR_COST = 0.4
 

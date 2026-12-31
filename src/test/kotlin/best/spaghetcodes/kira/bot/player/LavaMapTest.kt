@@ -65,7 +65,8 @@ class LavaMapTest {
         assertTrue(map.isWaterOnWay(0.5, -9.5, 0.5, 10.5))
         val path = map.cross()
         assertNotNull(path)
-        assertTrue(path!!.all { map.at(it.to.x, it.to.z) == Ground.FREE })
+        // En la longeant, le corps déborderait dedans. Le départ et l'arrivée peuvent en être tout près
+        assertTrue(path!!.none { step -> (-1..1).any { dx -> (-1..1).any { dz -> map.at(step.to.x + dx, step.to.z + dz) == Ground.WATER } } })
     }
 
     @Test

@@ -158,11 +158,12 @@ suspend fun Steps.duel(mode: BotMode, mustLose: Boolean = false, midFight: () ->
     val after = Stats.session(name)
     val isRight = if (duel.won == true) after.wins == before.wins + 1 else after.losses == before.losses + 1
     Report.check("$name : c'est le bon résultat", isRight, "$before puis $after")
+    expect("$name : il envoie son message de fin", 5) { endMessages() == messages + 1 }
+    // Le fichier prend son nom définitif en arrière-plan : lu juste après le résultat, il manquait parfois
     val ending = "_${name.replace(' ', '-')}_${if (duel.won == true) "gagne" else "perdu"}.csv"
     val tapes = DuelRecorder.folder?.listFiles { file -> file.name.endsWith(ending) }.orEmpty()
     val recorded = tapes.maxByOrNull { it.name }?.readLines().orEmpty().count { it.firstOrNull()?.isDigit() == true }
     Report.check("$name : le duel est noté tick par tick", recorded > 0 && abs(recorded - ticks) <= maxOf(MAX_UNRECORDED_TICKS, ticks / 10), "$recorded lignes pour $ticks ticks")
-    expect("$name : il envoie son message de fin", 5) { endMessages() == messages + 1 }
     noErrors("pendant $name")
     return duel
 }
