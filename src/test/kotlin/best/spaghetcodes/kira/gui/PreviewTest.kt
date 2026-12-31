@@ -5,6 +5,9 @@ import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.gui.hud.HudContent
 import best.spaghetcodes.kira.gui.hud.HudEditor
 import best.spaghetcodes.kira.gui.hud.HudPanel
+import best.spaghetcodes.kira.gui.hud.Life
+import best.spaghetcodes.kira.gui.hud.LifeBar
+import best.spaghetcodes.kira.gui.hud.LifeMotion
 import best.spaghetcodes.kira.gui.menu.FakeHost
 import best.spaghetcodes.kira.gui.menu.MenuRobot
 import best.spaghetcodes.kira.gui.render.Atlas
@@ -123,5 +126,31 @@ class PreviewTest {
         HudEditor(ui, settings) {}.draw(WIDTH, HEIGHT)
         ui.end()
         save("hud-editor", panel.list, ui.canvas.list)
+    }
+
+    /** Du haut vers le bas : pleine vie, un coup reçu, pomme en or, presque mort, poison, Wither, régénération. */
+    @Test
+    fun `the hearts of the cinematic camera can be drawn`() {
+        fun after(seconds: Double, vararg lives: Life) = LifeMotion().apply {
+            lives.dropLast(1).forEach { life -> repeat(60) { advance(life, 0.05) } }
+            repeat((seconds / 0.01).toInt()) { advance(lives.last(), 0.01) }
+        }
+        val states = listOf(
+            after(1.0, Life(20.0)),
+            after(0.15, Life(17.0), Life(11.5)),
+            after(1.0, Life(13.0), Life(16.0, gold = 4.0)),
+            after(1.1, Life(9.0), Life(3.0)),
+            after(1.0, Life(15.0, isPoisoned = true)),
+            after(1.0, Life(12.0, isWithered = true)),
+            after(0.12, Life(9.0, isRegenerating = true), Life(12.0, isRegenerating = true))
+        )
+        val rows = states.mapIndexed { i, motion ->
+            // Chaque rangée croit être en bas d'un écran un peu plus haut que la précédente
+            Canvas(atlas).also {
+                it.begin(WIDTH, HEIGHT - (states.size - 1 - i) * 170, 3f)
+                LifeBar.draw(it, motion)
+            }.list
+        }
+        save("hearts", *rows.toTypedArray())
     }
 }

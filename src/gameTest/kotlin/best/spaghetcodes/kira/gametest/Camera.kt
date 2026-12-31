@@ -4,6 +4,7 @@ import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.Screens
 import best.spaghetcodes.kira.gui.hud.Hud
 import best.spaghetcodes.kira.gui.hud.HudContent
+import best.spaghetcodes.kira.gui.hud.LifeHud
 import best.spaghetcodes.kira.gui.menu.MenuWindow
 import best.spaghetcodes.kira.gui.render.Canvas
 import best.spaghetcodes.kira.gui.ui.Ui
@@ -55,6 +56,10 @@ object Camera {
     /** Ce que le panneau affiché en jeu dit de l'arrêt du bot. */
     val shownStopReason: String?
         get() = (read(Hud, "content") as HudContent?)?.stopReason
+
+    /** Quand les cœurs de la caméra cinématique ont été dessinés pour la dernière fois. */
+    val heartsDrawnAt: Long
+        get() = read(LifeHud, "drawnAt") as Long
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     fun beforeScreen(event: GuiScreenEvent.DrawScreenEvent.Pre) {
