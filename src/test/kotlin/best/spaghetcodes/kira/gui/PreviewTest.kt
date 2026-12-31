@@ -109,7 +109,7 @@ class PreviewTest {
         val panel = Canvas(atlas)
         fun drawPanel() {
             panel.begin(WIDTH, HEIGHT, scale)
-            val content = HudContent.of(true, BotMode.CLASSIC, WinLoss(12, 8), 3_912_000, 16, hasDetails = true)
+            val content = HudContent.of(true, BotMode.CLASSIC, WinLoss(12, 8), 3_912_000, 16, hasDetails = true, pingMs = 160)
             HudPanel.draw(panel, HudPanel.place(WIDTH / scale, HEIGHT / scale, settings), content)
         }
         drawPanel()

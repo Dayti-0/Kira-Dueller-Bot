@@ -29,8 +29,10 @@ class HitDelayTest {
     @Test
     fun `it is guessed, then measured`() {
         assertEquals(100, delay.ms)
+        assertEquals(null, delay.measuredMs)
         hit(60)
         assertEquals(60, delay.ms)
+        assertEquals(60L, delay.measuredMs)
         delay.reset()
         assertEquals(100, delay.ms)
     }

@@ -12,9 +12,12 @@ class HitDelay {
     private var sureClickAt = 0L
     private var lastEventAt = 0L
 
-    /** La valeur du milieu écarte les mesures faussées par un coup manqué. */
+    /** Null tant que rien n'est mesuré. La valeur du milieu écarte les mesures faussées par un coup manqué. */
+    val measuredMs: Long?
+        get() = if (samples.isEmpty()) null else samples.sorted()[samples.size / 2]
+
     val ms: Long
-        get() = if (samples.isEmpty()) DEFAULT_MS else samples.sorted()[samples.size / 2]
+        get() = measuredMs ?: DEFAULT_MS
 
     fun onClick(now: Long) {
         if (now - lastEventAt > REST_MS) sureClickAt = now
