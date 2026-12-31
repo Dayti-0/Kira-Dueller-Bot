@@ -52,9 +52,9 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
     fun isWallOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double): Boolean =
         isOnWay(fromX, fromZ, toX, toZ, margin) { it == Ground.WALL }
 
-    /** Vrai s'il faut marcher dans l'eau pour aller tout droit. */
-    fun isWaterOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double): Boolean =
-        isOnWay(fromX, fromZ, toX, toZ, 0.0) { it == Ground.WATER }
+    /** Vrai s'il faut marcher dans l'eau pour aller tout droit, ou passer à moins de [margin] blocs d'elle. */
+    fun isWaterOnWay(fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double): Boolean =
+        isOnWay(fromX, fromZ, toX, toZ, margin) { it == Ground.WATER }
 
     private inline fun isOnWay(
         fromX: Double, fromZ: Double, toX: Double, toZ: Double, margin: Double, matches: (Ground) -> Boolean

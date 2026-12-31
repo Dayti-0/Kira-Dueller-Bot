@@ -129,7 +129,7 @@ class Detour {
         val share = (WATER_AHEAD / distance).coerceAtMost(1.0)
         val aheadX = player.posX + (opponent.posX - player.posX) * share
         val aheadZ = player.posZ + (opponent.posZ - player.posZ) * share
-        if (!map.isWaterOnWay(player.posX, player.posZ, aheadX, aheadZ)) return
+        if (!map.isWaterOnWay(player.posX, player.posZ, aheadX, aheadZ, WATER_BESIDE)) return
         path = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
     }
 
@@ -186,7 +186,7 @@ class Detour {
         val corner = walked.lastOrNull {
             !map.isLavaOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, CLEARANCE) &&
                 !map.isWallOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, WALL_CLEARANCE) &&
-                !map.isWaterOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ)
+                !map.isWaterOnWay(player.posX, player.posZ, it.to.centerX, it.to.centerZ, 0.0)
         }
         if (leap < 0) isBackingUp = false
         else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
@@ -339,6 +339,9 @@ class Detour {
 
         /** Plus loin, l'eau aura le temps d'être reprise, et l'arc sert encore. */
         const val WATER_AHEAD = 7.0
+
+        /** Sinon, à peine l'eau passée, l'approche en biais y ramène. */
+        const val WATER_BESIDE = 2.5
 
         const val SEARCH_MS = 200L
         const val MAX_DISTANCE = 40f

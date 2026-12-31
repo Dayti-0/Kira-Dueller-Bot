@@ -62,7 +62,9 @@ class LavaMapTest {
     @Test
     fun `goes around water`() {
         val map = water(halfWidth = 100)
-        assertTrue(map.isWaterOnWay(0.5, -9.5, 0.5, 10.5))
+        assertTrue(map.isWaterOnWay(0.5, -9.5, 0.5, 10.5, 0.0))
+        assertFalse(map.isWaterOnWay(9.5, -9.5, 9.5, 10.5, 0.0))
+        assertTrue(map.isWaterOnWay(9.5, -9.5, 9.5, 10.5, 2.5))
         val path = map.cross()
         assertNotNull(path)
         // En la longeant, le corps déborderait dedans. Le départ et l'arrivée peuvent en être tout près
