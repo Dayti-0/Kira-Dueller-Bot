@@ -59,6 +59,11 @@ object FilmProbe {
     var changedLooks = 0
         private set
 
+    /** Images où Kira a dessiné ses propres cœurs. */
+    var ownHearts = 0
+        private set
+    private var heartsAt = 0L
+
     private var ownYaw = 0.0
     private var ownLook = 0f to 0f
     private val frames = ArrayList<Frame>()
@@ -73,6 +78,8 @@ object FilmProbe {
         frames.clear()
         overlays.clear()
         itemNames = 0
+        ownHearts = 0
+        heartsAt = Camera.heartsDrawnAt
         changedLooks = 0
         isRecording = true
     }
@@ -101,7 +108,10 @@ object FilmProbe {
     fun onOverlay(event: RenderGameOverlayEvent.Post) {
         if (!isRecording) return
         overlays[event.type] = shown(event.type) + 1
-        if (event.type == ElementType.ALL && mc.gameSettings.heldItemTooltips) itemNames++
+        if (event.type != ElementType.ALL) return
+        if (mc.gameSettings.heldItemTooltips) itemNames++
+        if (Camera.heartsDrawnAt != heartsAt) ownHearts++
+        heartsAt = Camera.heartsDrawnAt
     }
 
     /** Nombre d'images où [overlay] a été dessiné. */

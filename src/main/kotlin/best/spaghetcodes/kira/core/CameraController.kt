@@ -22,7 +22,8 @@ import net.minecraftforge.fml.common.gameevent.TickEvent
  * Caméra cinématique : filme le bot pendant qu'il joue, comme un spectateur le ferait.
  *
  * [CameraDirector] décide d'où elle filme, et cet objet l'applique au jeu. Seule l'image change : le joueur garde
- * son regard, sa visée et ce qu'il envoie au serveur. De ses barres, il ne reste que les cœurs. Il retrouve le tout dès
+ * son regard, sa visée et ce qu'il envoie au serveur. De ses barres, il ne reste que la vie, dessinée par
+ * `LifeHud`. Il retrouve le tout dès
  * que le bot s'arrête.
  */
 object CameraController {

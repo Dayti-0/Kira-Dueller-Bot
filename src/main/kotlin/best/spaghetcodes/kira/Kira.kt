@@ -13,6 +13,7 @@ import best.spaghetcodes.kira.core.OldSword
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.gui.hud.Hud
+import best.spaghetcodes.kira.gui.hud.LifeHud
 import best.spaghetcodes.kira.gui.settings.SettingsCatalog
 import best.spaghetcodes.kira.monitor.DuelRecorder
 import best.spaghetcodes.kira.monitor.RemoteMonitor
@@ -50,7 +51,7 @@ class Kira {
 
         KeyBindings.register()
         ClientCommandHandler.instance.registerCommand(KiraCommand)
-        listOf(Bot, KeyBindings, CameraController, LookSmoother, RemoteMonitor, Hud).forEach(MinecraftForge.EVENT_BUS::register)
+        listOf(Bot, KeyBindings, CameraController, LookSmoother, RemoteMonitor, Hud, LifeHud).forEach(MinecraftForge.EVENT_BUS::register)
 
         Runtime.getRuntime().addShutdownHook(Thread { settings.save(); Background.flush() })
         KiraLog.info("Kira ${BuildInfo.VERSION} prêt, mode ${settings.mode.displayName}")

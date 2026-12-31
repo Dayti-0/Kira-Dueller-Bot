@@ -7,8 +7,8 @@ import best.spaghetcodes.kira.core.mc
 import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 import kotlin.math.abs
 
-/** Ce que la caméra cinématique cache autour des cœurs. */
-private val BARS = listOf(ElementType.HOTBAR, ElementType.EXPERIENCE, ElementType.ARMOR, ElementType.FOOD)
+/** Ce que la caméra cinématique cache. Les cœurs du jeu en font partie : Kira dessine les siens. */
+private val BARS = listOf(ElementType.HEALTH, ElementType.HOTBAR, ElementType.EXPERIENCE, ElementType.ARMOR, ElementType.FOOD)
 
 /** Trois duels filmés par la caméra cinématique : au corps à corps, au bord du vide et de loin. */
 suspend fun Steps.cinematicCamera() {
@@ -67,12 +67,12 @@ private suspend fun Steps.hasOwnView(what: String) {
     pause(500)
     val farthest = FilmProbe.stop().maxOf { it.distance }
     val crosshairs = FilmProbe.shown(ElementType.CROSSHAIRS)
-    val hasBars = BARS.all { FilmProbe.shown(it) > 0 } && FilmProbe.itemNames > 0
+    val hasBars = BARS.all { FilmProbe.shown(it) > 0 } && FilmProbe.itemNames > 0 && FilmProbe.ownHearts == 0
     val isOwn = mc.gameSettings.thirdPersonView == 0 && farthest < 1 && crosshairs > 0 && hasBars
     Report.check(what, isOwn, "filmé à %.1f bloc de sa tête, $crosshairs images avec viseur, ${barsShown()}".format(farthest))
 }
 
-private fun barsShown() = BARS.joinToString { "$it ${FilmProbe.shown(it)}" } + ", nom d'objet ${FilmProbe.itemNames}"
+private fun barsShown() = BARS.joinToString { "$it ${FilmProbe.shown(it)}" } + ", nom d'objet ${FilmProbe.itemNames}, cœurs de Kira ${FilmProbe.ownHearts}"
 
 /** Joue un duel, et vérifie ce qu'on en a vu. */
 private suspend fun Steps.filmed(mode: BotMode) {
@@ -85,9 +85,8 @@ private suspend fun Steps.filmed(mode: BotMode) {
 
     val crosshairs = FilmProbe.shown(ElementType.CROSSHAIRS)
     Report.check("$name : aucun viseur à l'écran", crosshairs == 0, "$crosshairs images sur ${frames.size}")
-    val hearts = FilmProbe.shown(ElementType.HEALTH)
     val isBare = BARS.none { FilmProbe.shown(it) > 0 } && FilmProbe.itemNames == 0
-    Report.check("$name : des barres, il ne reste que les cœurs", hearts > 0 && isBare, "$hearts images avec les cœurs, ${barsShown()}")
+    Report.check("$name : des barres, il ne reste que les cœurs de Kira", FilmProbe.ownHearts >= frames.size * 9 / 10 && isBare, "${frames.size} images, ${barsShown()}")
     // Le jeu ne dessine aucun joueur sur les deux premières images d'un monde
     val facing = shareOf(frames) { it.isFacingCamera }
     Report.check("$name : les pseudos et les particules font face à la caméra", facing >= 98, "$facing % du temps")

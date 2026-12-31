@@ -195,6 +195,33 @@ open class Canvas(private val atlas: Atlas) {
         place(sprite, area.left, area.top, 0xFFFFFFFF.toInt().fade(opacity))
     }
 
+    /**
+     * Une couche d'un cœur large de [size] et centré sur ce point. [color] est la couleur du haut, [bottomColor] celle du
+     * bas. Seule la part de sa largeur qui va de [from] à [to] est dessinée, et [zoom] le fait grossir sur place.
+     */
+    fun heart(
+        layer: HeartLayer, centerX: Float, centerY: Float, size: Float, color: Int, bottomColor: Int = color,
+        zoom: Float = 1f, from: Float = 0f, to: Float = 1f
+    ) {
+        val body = (size * scale).roundToInt().coerceAtLeast(4)
+        val sprite = atlas.sprite(Heart(layer, body)) { layer.sprite(this, body) }
+        if (sprite.width == 0 || to <= from) return
+        // Entre deux pixels, un cœur immobile serait flou
+        val left = (centerX * scale - body / 2f).roundToInt()
+        val top = (centerY * scale - body * HeartLayer.HEIGHT / 2).roundToInt()
+        val middleX = left + body / 2f
+        val middleY = top + body * HeartLayer.HEIGHT / 2
+        val start = if (from <= 0) 0f else from * body - sprite.left
+        val end = if (to >= 1) sprite.width.toFloat() else to * body - sprite.left
+        fun x(inSprite: Float) = middleX + (left + sprite.left + inSprite - middleX) * zoom
+        fun y(inSprite: Float) = middleY + (top + sprite.top + inSprite - middleY) * zoom
+        list.rect(
+            x(start), y(0f), x(end), y(sprite.height.toFloat()),
+            (sprite.x + start) / atlas.size, v(sprite.y), (sprite.x + end) / atlas.size, v(sprite.y + sprite.height),
+            color.fade(opacity), bottomColor.fade(opacity)
+        )
+    }
+
     /** Rien de ce que dessine [content] ne dépasse de [box]. */
     inline fun clip(box: Box, content: () -> Unit) {
         list.pushClip(pixels(box))
@@ -321,6 +348,7 @@ open class Canvas(private val atlas: Atlas) {
     // --- Images créées à la demande
 
     private data class Corner(val radius: Int, val thickness: Int)
+    private data class Heart(val layer: HeartLayer, val size: Int)
     private data class Shadow(val radius: Int, val blur: Int)
     private data class Picture(val path: String, val width: Int, val height: Int)
 
