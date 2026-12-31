@@ -173,7 +173,8 @@ private fun endMessages() = FakeHypixel.commands.count { it == "/ac gg" }
 /** Une chute suffit en Sumo, et trois bonnes flèches en Bow. */
 private fun leastHits(mode: BotMode) = when (mode) {
     BotMode.SUMO -> 1
-    BotMode.BOW -> 3
+    // En Blitz aussi, trois flèches suffisent parfois à gagner
+    BotMode.BOW, BotMode.BLITZ -> 3
     BotMode.BOW_SPLEEF -> 0
     else -> 4
 }
