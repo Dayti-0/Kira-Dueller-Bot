@@ -19,10 +19,10 @@ class SettingsCatalogTest {
     @AfterTest
     fun useFrench() = TestTexts.use("fr_FR")
 
-    /** Les valeurs enregistrées dans kira.toml. `mode`, `rotation`, `playedModes`, `playedKits` et `requeue` n'en sont qu'une autre lecture. */
+    /** Les valeurs enregistrées dans kira.toml. `mode`, `rotation`, `playedModes`, `playedKits`, `startMessages`, `ggMessages` et `requeue` n'en sont qu'une autre lecture. */
     private val stored: List<String> = Settings::class.java.methods.map { it.name }
         .filter { it.startsWith("set") }.map { it.removePrefix("set").replaceFirstChar(Char::lowercase) }
-        .filter { it !in setOf("mode", "rotation", "playedModes", "playedKits", "requeue") }
+        .filter { it !in setOf("mode", "rotation", "playedModes", "playedKits", "startMessages", "ggMessages", "requeue") }
 
     private fun method(prefix: String, property: String): Method =
         Settings::class.java.methods.first { it.name == prefix + property.replaceFirstChar(Char::uppercase) }

@@ -106,6 +106,7 @@ class ConfigTest {
             hudX = 0.25f
             hudScale = 1.3f
             ggMessage = "« bien joué » à \"tous\""
+            startMessages = listOf("go", "", "à \"toi\"")
             rotation = listOf(BotMode.BOW, BotMode.SUMO)
             playedKits = listOf(BlitzKit.SHADOW_KNIGHT, BlitzKit.ROGUE)
             interfaceScale = -1
@@ -118,6 +119,9 @@ class ConfigTest {
         assertEquals(0.25f, config.hudX)
         assertEquals(1.3f, config.hudScale, 0.001f)
         assertEquals("« bien joué » à \"tous\"", config.ggMessage)
+        assertEquals(listOf("« bien joué » à \"tous\""), config.ggMessages)
+        assertEquals("go", config.startMessage)
+        assertEquals(listOf("go", "", "à \"toi\""), config.startMessages)
         assertEquals(listOf(BotMode.SUMO, BotMode.BOW), config.rotation)
         assertEquals(listOf(BlitzKit.ROGUE, BlitzKit.SHADOW_KNIGHT), config.playedKits)
         assertEquals(-1, config.interfaceScale)

@@ -14,6 +14,7 @@ import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.HitSelect
 import best.spaghetcodes.kira.bot.control.KitChoice
 import best.spaghetcodes.kira.bot.control.LobbyReturn
+import best.spaghetcodes.kira.bot.control.MessagePicker
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
 import best.spaghetcodes.kira.bot.control.Reconnector
@@ -126,6 +127,7 @@ object Bot {
     private val queue = QueueController(Tasks.session, Clock::now, QueueGame)
     private val rotation = ModeRotation(Stats::recentGames, Stats::sessionStart, Clock::now)
     private val autoStop = AutoStop(Clock::now)
+    private val messagePicker = MessagePicker()
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
     private val lobbyReturn = LobbyReturn(Tasks.client, Clock::now) {
         KiraLog.info("Retour au lobby")
@@ -455,7 +457,7 @@ object Bot {
         queue.onMatchStarted()
         rotation.onMatchStarted(settings.mode)
         Celebration.cancel()
-        if (settings.sendStartMessage) say(settings.startMessage, settings.startMessageDelay)
+        if (settings.sendStartMessage) say(settings.startMessages, settings.startMessageDelay)
         beginFight()
     }
 
@@ -483,7 +485,7 @@ object Bot {
         if (!isRunning) return
         val reason = autoStop.onMatchEnded(match.won, settings)
         if (reason == null && reconnector.isRestartPending) return reconnector.restartConnection()
-        if (settings.sendAutoGG) say(settings.ggMessage, settings.ggDelay)
+        if (settings.sendAutoGG) say(settings.ggMessages, settings.ggDelay)
         if (reason != null) return leaveAndStop(reason)
 
         LobbyMovement.start(match.mode.lobbyWalk)
@@ -605,9 +607,9 @@ object Bot {
         Tasks.client.after(afterMessage + RandomUtils.randomIntInRange(4000, 6000)) { if (!isRunning) Reconnector.quit() }
     }
 
-    /** Le message part même si le bot s'arrête entre-temps, comme après la dernière partie. */
-    private fun say(message: String, delayMs: Int) {
-        if (message.isBlank()) return
+    /** Envoie l'un des [messages]. Il part même si le bot s'arrête entre-temps, comme après la dernière partie. */
+    private fun say(messages: List<String>, delayMs: Int) {
+        val message = messagePicker.pick(messages) ?: return
         Tasks.client.after(delayMs) { Chat.send("/ac $message") }
     }
 }

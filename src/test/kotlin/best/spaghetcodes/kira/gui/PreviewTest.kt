@@ -88,6 +88,11 @@ class PreviewTest {
             menu.frame()
             save(page.id, menu.canvas.list)
         }
+        host.settings.startMessages = listOf("go full tryhard don't hold back", "bonne chance", "que le meilleur gagne")
+        host.settings.sendStartMessage = true
+        menu.open("automation")
+        menu.find(tr("kira.setting.ggDelay"))
+        save("automation-messages", menu.canvas.list)
         menu.open("home")
         menu.find("Dompteur de creepers")
         save("home-kits", menu.canvas.list)

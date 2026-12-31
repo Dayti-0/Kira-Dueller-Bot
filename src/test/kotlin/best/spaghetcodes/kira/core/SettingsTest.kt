@@ -53,6 +53,18 @@ class SettingsTest {
     }
 
     @Test
+    fun `messages keep their lines, even empty ones`() {
+        for (messages in listOf(listOf("gl"), listOf("gl", ""), listOf("", "gl", ""), listOf("a", "b", "c"))) {
+            settings.startMessages = messages
+            assertEquals(messages, settings.startMessages)
+            assertEquals(messages.first(), settings.startMessage)
+        }
+        // Écrit à la main dans kira.toml
+        settings.moreGgMessages = "bien joué\ngf"
+        assertEquals(listOf("gg", "bien joué", "gf"), settings.ggMessages)
+    }
+
+    @Test
     fun `an unknown requeue mode means the command`() {
         assertEquals(RequeueMode.PAPER, RequeueMode.fromConfig("paper"))
         assertEquals(RequeueMode.FAST, RequeueMode.fromConfig("autre chose"))

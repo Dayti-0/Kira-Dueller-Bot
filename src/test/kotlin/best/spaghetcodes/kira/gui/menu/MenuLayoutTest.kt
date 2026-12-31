@@ -58,6 +58,8 @@ class MenuLayoutTest {
         smartRotation = false
         playedKits = BlitzKit.values().toList()
         sendStartMessage = true
+        startMessages = listOf("go full tryhard don't hold back", "bonne chance", "")
+        ggMessages = List(10) { "gg $it" }
         minCPS = 10
         clickStartCPS = 20
         clickAccelMs = 1000

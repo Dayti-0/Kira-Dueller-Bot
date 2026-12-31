@@ -72,9 +72,13 @@ interface Settings {
     // --- Messages
     var sendStartMessage: Boolean
     var startMessage: String
+
+    /** Les messages de début ajoutés au premier, un par ligne. À part, pour qu'une ancienne version lise encore [startMessage]. */
+    var moreStartMessages: String
     var startMessageDelay: Int
     var sendAutoGG: Boolean
     var ggMessage: String
+    var moreGgMessages: String
     var ggDelay: Int
 
     /** N'est plus dans le menu, car le bot n'écrit plus de lui-même dans le chat. L'option « Anti-détection » en tient encore compte. */
@@ -121,6 +125,22 @@ interface Settings {
             blitzKits = value.distinct().joinToString(",") { it.displayName }
         }
 
+    /** Tous les messages de début, dans l'ordre du menu. Il y en a toujours au moins un, parfois vide. */
+    var startMessages: List<String>
+        get() = listOf(startMessage) + readLines(moreStartMessages)
+        set(value) {
+            startMessage = value.firstOrNull().orEmpty()
+            moreStartMessages = writeLines(value.drop(1))
+        }
+
+    /** Comme [startMessages], pour la fin du combat. */
+    var ggMessages: List<String>
+        get() = listOf(ggMessage) + readLines(moreGgMessages)
+        set(value) {
+            ggMessage = value.firstOrNull().orEmpty()
+            moreGgMessages = writeLines(value.drop(1))
+        }
+
     /** Les modes choisis à l'accueil : un seul, ou plusieurs entre lesquels le bot change tout seul. */
     var playedModes: List<BotMode>
         get() = rotation.takeIf { enableModeRotation && it.isNotEmpty() } ?: listOf(mode)
@@ -152,6 +172,11 @@ interface Settings {
         get() = ordered(hitBlockMinHits, hitBlockMaxHits)
 
     private fun ordered(a: Int, b: Int): IntRange = minOf(a, b)..maxOf(a, b)
+
+    /** Chaque ligne finit par un retour, pour qu'une seule ligne vide ne se confonde pas avec aucune. */
+    private fun writeLines(lines: List<String>): String = lines.joinToString("") { "$it\n" }
+
+    private fun readLines(text: String): List<String> = if (text.isEmpty()) emptyList() else text.removeSuffix("\n").split("\n")
 }
 
 /** Comment relancer une partie depuis la salle de fin. */
@@ -226,9 +251,11 @@ open class DefaultSettings : Settings {
 
     override var sendStartMessage = false
     override var startMessage = "gl"
+    override var moreStartMessages = ""
     override var startMessageDelay = 100
     override var sendAutoGG = true
     override var ggMessage = "gg"
+    override var moreGgMessages = ""
     override var ggDelay = 100
     override var disableChatMessages = false
 

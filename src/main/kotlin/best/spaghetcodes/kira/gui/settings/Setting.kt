@@ -91,13 +91,15 @@ sealed class Setting(val id: String, private val condition: (Settings) -> Boolea
         override fun describe(settings: Settings) = options.getOrElse(get(settings)) { "?" }
     }
 
-    class Text(
-        val property: KMutableProperty1<Settings, String>,
+    /** Des messages pour le chat, un par ligne. Il en reste toujours une. */
+    class Messages(
+        id: String,
+        val property: KMutableProperty1<Settings, List<String>>,
         condition: (Settings) -> Boolean = { true }
-    ) : Setting(property.name, condition) {
+    ) : Setting(id, condition) {
         override fun isDefault(settings: Settings) = property.get(settings) == property.get(DEFAULTS)
         override fun reset(settings: Settings) = property.set(settings, property.get(DEFAULTS))
-        override fun describe(settings: Settings) = "« ${property.get(settings)} »"
+        override fun describe(settings: Settings) = property.get(settings).joinToString { "« $it »" }
     }
 
     /** Bouton qui ouvre l'éditeur de position de l'affichage en jeu. */
