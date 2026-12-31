@@ -40,7 +40,7 @@ class LegStrike {
         isActive = true
         Strafe.stop()
         Movement.stopJumping()
-        val pitch = pitchToLegs(player, opponent)
+        val pitch = pitchToLegs(eyesOf(player), opponent)
         if (pitch != null) reachedAt = now
         if (now - reachedAt > PATIENCE_MS) {
             // Il ne trouve pas sa place : ouvrir aussi le bloc du dessus
@@ -48,11 +48,13 @@ class LegStrike {
             stop()
             return false
         }
-        // Collé au mur, le bloc du dessus cache les jambes ; de trop loin, l'épée n'y arrive pas
+        // La bonne place ne fait que deux dixièmes de bloc : juger de là où l'élan le mène, sinon il la traverse sans fin
+        val eyes = eyesOf(player).addVector(player.motionX * SLIDE, 0.0, player.motionZ * SLIDE)
         when {
-            pitch == null && distance < BEST_DISTANCE -> { Movement.stopForward(); Movement.startBackward() }
-            pitch == null -> { Movement.stopBackward(); Movement.startForward() }
-            else -> { Movement.stopForward(); Movement.stopBackward() }
+            pitchToLegs(eyes, opponent) != null -> { Movement.stopForward(); Movement.stopBackward() }
+            // De trop loin, l'épée n'y arrive pas ; collé au mur, le bloc du dessus cache les jambes
+            eyes.distanceTo(lowest(eyes, opponent)) > REACH -> { Movement.stopBackward(); Movement.startForward() }
+            else -> { Movement.stopForward(); Movement.startBackward() }
         }
         Aim.heldYaw = null
         Aim.heldPitch = pitch
@@ -63,7 +65,7 @@ class LegStrike {
     /** Le sol de sa case vu par le trou, où verser la lave, ou null s'il n'est pas en vue. */
     fun floorBehind(player: EntityPlayer, opponent: EntityPlayer): Vec3? {
         if (!isActive) return null
-        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
+        val eyes = eyesOf(player)
         val x = floor(opponent.posX)
         val z = floor(opponent.posZ)
         // Le bord le plus proche de sa case : c'est lui que le bloc du dessus cache le moins
@@ -85,16 +87,21 @@ class LegStrike {
         return isClear(Vec3(player.posX, y, player.posZ), Vec3(opponent.posX, y, opponent.posZ))
     }
 
-    /** Hauteur du regard qui mène à ses jambes, le plus haut possible, ou null si rien n'en est à portée. */
-    private fun pitchToLegs(player: EntityPlayer, opponent: EntityPlayer): Float? {
-        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
-        val body = opponent.entityBoundingBox.contract(EDGE, 0.0, EDGE)
-        val x = player.posX.coerceIn(body.minX, body.maxX)
-        val z = player.posZ.coerceIn(body.minZ, body.maxZ)
-        return HEIGHTS.map { Vec3(x, opponent.posY + it, z) }.firstOrNull { eyes.distanceTo(it) <= REACH && isClear(eyes, it) }?.let {
+    /** Hauteur du regard qui, depuis [eyes], mène à ses jambes, le plus haut possible, ou null si rien n'en est à portée. */
+    private fun pitchToLegs(eyes: Vec3, opponent: EntityPlayer): Float? {
+        val near = lowest(eyes, opponent)
+        return HEIGHTS.map { Vec3(near.xCoord, opponent.posY + it, near.zCoord) }.firstOrNull { eyes.distanceTo(it) <= REACH && isClear(eyes, it) }?.let {
             -Math.toDegrees(atan2(it.yCoord - eyes.yCoord, hypot(it.xCoord - eyes.xCoord, it.zCoord - eyes.zCoord))).toFloat()
         }
     }
+
+    /** Le point le plus proche au bas de ses jambes. Le jeu touche un joueur jusqu'à un dixième de bloc autour de lui. */
+    private fun lowest(eyes: Vec3, opponent: EntityPlayer): Vec3 {
+        val body = opponent.entityBoundingBox.expand(EDGE, 0.0, EDGE)
+        return Vec3(eyes.xCoord.coerceIn(body.minX, body.maxX), opponent.posY + HEIGHTS.last(), eyes.zCoord.coerceIn(body.minZ, body.maxZ))
+    }
+
+    private fun eyesOf(player: EntityPlayer) = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
 
     private fun isClear(from: Vec3, to: Vec3): Boolean = mc.theWorld.rayTraceBlocks(from, to, false, true, false) == null
 
@@ -102,14 +109,15 @@ class LegStrike {
         /** De plus loin, l'épée n'atteint pas le sol de l'autre côté du mur. */
         const val MAX_DISTANCE = 3.6f
 
-        /** Entre les deux joueurs, avec un mur d'un bloc : ni collé au mur, ni trop loin. */
-        const val BEST_DISTANCE = 2.7f
         const val REACH = 2.95
 
         /** Le temps de faire un pas en arrière. */
         const val PATIENCE_MS = 1200L
         const val PAUSE_MS = 3000L
-        const val EDGE = 0.1
+        const val EDGE = 0.07
+
+        /** Ce qu'un joueur au sol parcourt encore en lâchant les touches, en ticks de sa vitesse. */
+        const val SLIDE = 2.2
 
         const val LOW = 0.3
 
@@ -118,6 +126,6 @@ class LegStrike {
         const val ABOVE_FLOOR = 0.02
 
         /** Hauteurs à essayer, en blocs au-dessus de ses pieds. */
-        val HEIGHTS = listOf(0.9, 0.75, 0.6, 0.45, 0.3, 0.15)
+        val HEIGHTS = listOf(0.9, 0.75, 0.6, 0.45, 0.3, 0.15, 0.05)
     }
 }

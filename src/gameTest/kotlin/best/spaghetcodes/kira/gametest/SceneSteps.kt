@@ -409,17 +409,16 @@ suspend fun Steps.uhcBuilds() {
 
 /** Un abri fermé s'ouvre à la hache, à la hauteur de l'adversaire : du toit, l'épée ne l'atteint pas. */
 suspend fun Steps.uhcShelter() {
-    // Le même abri sans lave puis avec, jusqu'à la mort de l'adversaire : lequel va le plus vite
+    // Le même abri sans lave puis avec
     for (scene in listOf(Scene.SHELTER, Scene.SHELTER_LAVA)) {
         val name = if (scene == Scene.SHELTER) "sans lave" else "avec sa lave"
         val duel = scene(BotMode.UHC, scene, seconds = 45) { false } ?: continue
         explain(
-            Report.check("UHC : il ouvre l'abri de l'adversaire et le frappe, $name", duel.swordHits >= 8 || duel.won == true, "${duel.swordHits} coups en ${duel.seconds} s"),
+            Report.check("UHC : il ouvre l'abri de l'adversaire et le frappe, $name", duel.swordHits >= 8, "${duel.swordHits} coups en ${duel.seconds} s"),
             Report.check("UHC : il le frappe sans prendre autant de coups, $name", duel.swordHitsTaken * 2 <= duel.swordHits, "${duel.swordHitsTaken} coups reçus pour ${duel.swordHits} donnés"),
             Report.check("UHC : il ne reste pas sur le toit de cet abri, $name", duel.aboveTicks <= 20, "${duel.aboveTicks} ticks au-dessus de lui")
         )
-        val result = if (duel.won == true) "battu en ${duel.seconds} s" else "encore %.1f points de vie".format(duel.healths.second)
-        Report.note("UHC : abri $name : adversaire $result, ${duel.lavaPoured} laves versées, ${duel.lavaTicks} ticks dans la lave, ${duel.bucketUses}")
+        Report.note("UHC : abri $name : ${duel.lavaPoured} laves versées, ${duel.lavaTicks} ticks dans la lave, ${duel.bucketUses}")
         if (scene == Scene.SHELTER_LAVA) explain(Report.check("UHC : il verse sa lave dans l'abri par le trou", duel.lavaPoured >= 1, "${duel.lavaPoured} fois"))
     }
 }
