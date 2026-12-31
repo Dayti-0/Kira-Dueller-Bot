@@ -65,6 +65,16 @@ class Breach {
     fun canDig(player: EntityPlayer, opponent: EntityPlayer): Boolean =
         obstacle(player, opponent)?.let { !watch.isRefused(Clock.now(), it) } == true
 
+    /** Le milieu du bloc. Pour celui du bas d'un mur, sa face : de près, le bloc du dessus cache le reste. */
+    private fun aimPoint(player: EntityPlayer, block: BlockPos): Vec3 {
+        val isLow = block.y == floor(player.posY + 0.01).toInt()
+        val inside = if (isLow) FACE_DEPTH else 0.5
+        return Vec3(
+            player.posX.coerceIn(block.x + inside, block.x + 1 - inside), block.y + 0.5,
+            player.posZ.coerceIn(block.z + inside, block.z + 1 - inside)
+        )
+    }
+
     private fun aimAt(chosen: BlockPos, now: Long) {
         block = chosen
         startedAt = now
@@ -85,8 +95,9 @@ class Breach {
         Movement.stopJumping()
         val isWood = isPlanks(block)
         if (!Inventory.select(if (isWood) "hatchet" else "pickaxe")) Inventory.select(if (isWood) "pickaxe" else "hatchet")
-        val dx = block.x + 0.5 - player.posX
-        val dz = block.z + 0.5 - player.posZ
+        val point = aimPoint(player, block)
+        val dx = point.xCoord - player.posX
+        val dz = point.zCoord - player.posZ
         val isUnderfoot = block.y < floor(player.posY + 0.01)
         // Un bloc du toit où il se tient : avancer l'en éloignerait
         if (isUnderfoot && hypot(dx, dz) < 1) Movement.stopForward() else Movement.startForward()
@@ -96,7 +107,7 @@ class Breach {
             Aim.heldPitch = STRAIGHT_DOWN
         } else {
             Aim.heldYaw = Vec3(dx, 0.0, dz).yaw
-            Aim.heldPitch = -Math.toDegrees(atan2(block.y + 0.5 - player.posY - player.eyeHeight, hypot(dx, dz))).toFloat()
+            Aim.heldPitch = -Math.toDegrees(atan2(point.yCoord - player.posY - player.eyeHeight, hypot(dx, dz))).toFloat()
         }
         Mouse.dig()
         return true
@@ -110,15 +121,26 @@ class Breach {
     private fun obstacle(player: EntityPlayer, opponent: EntityPlayer): BlockPos? {
         val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
         val chest = Vec3(opponent.posX, opponent.posY + 1.2, opponent.posZ)
-        val block = mc.theWorld.rayTraceBlocks(eyes, chest, false, true, false)?.blockPos ?: lowBlock(player, opponent)
-        return block?.takeIf { isInReach(player, it) }
+        val hidden = mc.theWorld.rayTraceBlocks(eyes, chest, false, true, false)?.blockPos ?: lowBlock(player, opponent)
+        val block = hidden?.takeIf { isInReach(player, it) } ?: return null
+        return feetBlock(player, opponent, block) ?: block
+    }
+
+    /**
+     * Le bloc du bas d'un mur, avec l'adversaire juste derrière : par ce trou, [LegStrike] touche ses jambes sans qu'il
+     * puisse rendre les coups. Null si ce n'est pas le cas.
+     */
+    private fun feetBlock(player: EntityPlayer, opponent: EntityPlayer, hidden: BlockPos): BlockPos? {
+        val floor = floor(player.posY + 0.01).toInt()
+        if (hidden.y != floor + 1 || abs(opponent.posY - player.posY) > SAME_LEVEL) return null
+        if (EntityUtils.getDistanceNoY(player, opponent) > THIN_WALL_DISTANCE) return null
+        return BlockPos(hidden.x, floor, hidden.z).takeIf { isSolid(it) && isInReach(player, it) }
     }
 
     /** Le bloc que le viseur rencontre en visant [block] : tout contre un mur, c'est souvent son voisin du dessous. */
     private fun firstOnTheWay(player: EntityPlayer, block: BlockPos): BlockPos {
         val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
-        val center = Vec3(block.x + 0.5, block.y + 0.5, block.z + 0.5)
-        return mc.theWorld.rayTraceBlocks(eyes, center, false, true, false)?.blockPos ?: block
+        return mc.theWorld.rayTraceBlocks(eyes, aimPoint(player, block), false, true, false)?.blockPos ?: block
     }
 
     /** Avec l'objet en main. Sans fin pour un bloc incassable. */
@@ -149,6 +171,14 @@ class Breach {
         const val FIGHT_DISTANCE = 4f
         const val FIGHT_MS = 500L
         const val LOW_REACH = 1.5
+
+        const val SAME_LEVEL = 0.5
+
+        /** Un joueur, un mur d'un bloc, un joueur : pas plus. */
+        const val THIN_WALL_DISTANCE = 3.5f
+
+        /** Point visé à l'intérieur d'un bloc du bas, depuis son bord. */
+        const val FACE_DEPTH = 0.1
 
         /** Un joueur debout sous un toit. */
         const val ROOF_HEIGHT = 1.9

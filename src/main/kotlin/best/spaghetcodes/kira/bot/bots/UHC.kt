@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
 import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
+import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.player.FireAvoidance
@@ -39,6 +40,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val params = UhcParams(values)
     private val buckets = Buckets()
     private val breach = Breach()
+    private val legs = LegStrike()
     private val detour = Detour()
     private val cover = Cover(opponentWatch)
     private val lowGround = LowGround()
@@ -86,7 +88,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
 
     override fun gestures() = super.gestures() + ongoing(
-        "seau" to buckets.isActive, "casse-un-bloc" to breach.isActive, "détour" to detour.isRunning,
+        "seau" to buckets.isActive, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
+        "détour" to detour.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
         "range-la-barre" to setup.isActive, "mange" to meal.isRunning
     )
@@ -99,10 +102,19 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return
+            if (strikeLegs(player, opponent)) return
             if (!cover.isHiding && !detour.isRunning && breach.tick(player, opponent)) return
         }
         if (isPerched(player, opponent) && shootUp(distance)) return
         super.onTick(player, opponent, distance)
+    }
+
+    private fun strikeLegs(player: EntityPlayer, opponent: EntityPlayer): Boolean {
+        if (!legs.tick(player, opponent)) return false
+        breach.stop()
+        detour.stop()
+        Mouse.startClicking()
+        return true
     }
 
     /** L'urgence d'abord : le feu, la vie, puis seulement la lave en attaque. Vrai si le bot s'y met. */
@@ -131,6 +143,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()
+        legs.stop()
         // Avant le geste : il reprend l'épée
         breach.stop()
         standDown()

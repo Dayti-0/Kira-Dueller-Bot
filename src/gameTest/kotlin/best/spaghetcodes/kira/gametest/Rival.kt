@@ -126,7 +126,17 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
     private fun stayInside() {
         val inside = rules.shelterInside
-        if (target != null && hypot(posX - inside.xCoord, posZ - inside.zCoord) > 0.5) setPosition(inside.xCoord, inside.yCoord, inside.zCoord)
+        val target = target ?: return
+        if (hypot(posX - inside.xCoord, posZ - inside.zCoord) > 0.5) setPosition(inside.xCoord, inside.yCoord, inside.zCoord)
+        // Il rend les coups dès qu'il voit un bout du joueur à portée
+        val eyes = Vec3(posX, posY + getEyeHeight(), posZ)
+        val box = target.entityBoundingBox
+        val near = Vec3(posX.coerceIn(box.minX, box.maxX), 0.0, posZ.coerceIn(box.minZ, box.maxZ))
+        val isWithinReach = (0..8).map { Vec3(near.xCoord, target.posY + it * 0.2, near.zCoord) }
+            .any { eyes.distanceTo(it) <= STRIKE_REACH && worldObj.rayTraceBlocks(eyes, it, false, true, false) == null }
+        if (!isWithinReach || ticksExisted % STRIKE_PERIOD != 0) return
+        swingItem()
+        attackTargetEntityWithCurrentItem(target)
     }
 
     /** Sa propre chute finirait la situation avant celles du joueur. */
@@ -295,6 +305,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         const val NAME = "Rival"
 
         /** Les situations où il ne fait qu'attendre. */
+        private const val STRIKE_REACH = 3.0
+        private const val STRIKE_PERIOD = 10
+
         private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
 
         /** Celles où il ne fait que tirer. */
