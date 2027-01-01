@@ -99,6 +99,10 @@ class PreviewTest {
         menu.open("home")
         menu.find("Dompteur de creepers")
         save("home-kits", menu.canvas.list)
+        host.settings.randomBlitzKit = true
+        host.settings.randomKits = BlitzKit.values().toList() - BlitzKit.SHARK - BlitzKit.TROLL - BlitzKit.SCOUT
+        menu.frame()
+        save("home-kits-random", menu.canvas.list)
     }
 
     @Test
