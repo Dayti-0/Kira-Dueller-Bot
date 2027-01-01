@@ -110,6 +110,9 @@ enum class Scene {
     /** Comme [CHASM], mais seule la plume permet le double saut. */
     CHASM_FEATHER,
 
+    /** En Bow Spleef, l'adversaire reste à deux blocs devant le joueur, et saute sans arrêt. */
+    CLINGY,
+
     /** En Blitz, l'adversaire a le kit Démoniste : il prend de la force une fois près du joueur, pendant sept secondes. */
     FURY,
 

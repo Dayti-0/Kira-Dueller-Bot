@@ -41,7 +41,8 @@ object Scenario {
         "duels-2" to listOf(Chapter("Un duel par mode") { duels(BotMode.SUMO, BotMode.BOXING, BotMode.BOW, BotMode.BLITZ, BotMode.NODEBUFF) }),
         "spleef" to listOf(
             Chapter("Trois duels en Bow Spleef") { duels(BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF) },
-            Chapter("Trou sous les pieds") { spleefChasms() }
+            Chapter("Trou sous les pieds") { spleefChasms() },
+            Chapter("Adversaire collé, sans pouvoir le frapper") { spleefContact() }
         ),
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },

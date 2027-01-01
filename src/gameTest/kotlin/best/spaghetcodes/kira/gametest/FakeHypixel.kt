@@ -20,6 +20,7 @@ import net.minecraftforge.event.entity.living.EnderTeleportEvent
 import net.minecraftforge.event.entity.living.LivingAttackEvent
 import net.minecraftforge.event.entity.living.LivingDeathEvent
 import net.minecraftforge.event.entity.living.LivingHurtEvent
+import net.minecraftforge.event.entity.player.AttackEntityEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent
@@ -192,6 +193,15 @@ object FakeHypixel {
         override fun placeInExistingPortal(entityIn: Entity, rotationYaw: Float) = true
         override fun makePortal(entityIn: Entity) = true
         override fun removeStalePortalLocations(worldTime: Long) {}
+    }
+
+    /** En Bow Spleef, personne ne peut frapper. */
+    @SubscribeEvent
+    fun onPunch(event: AttackEntityEvent) {
+        val spleef = duel?.spleef ?: return
+        if (event.entityPlayer.worldObj.isRemote) return
+        event.isCanceled = true
+        spleef.onPunch(event.entityPlayer)
     }
 
     /** Le jeu d'origine ignore les coups sans dégâts entre joueurs. Hypixel, non : la canne repousse. */
