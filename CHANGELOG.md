@@ -86,7 +86,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Une victoire sous un pseudo d'emprunt (`/nick`) était comptée comme une défaite.
 - Le bot pouvait rester bloqué en « combat » après la fin d'une partie.
 - Un message de l'adversaire comme « WINNER! » suffisait à tromper le bot.
-- Une erreur d'Hypixel pendant une relance pouvait envoyer deux commandes à la suite.
+- Lors d'une relance, le bot pouvait envoyer deux commandes à la suite si le serveur renvoyait une erreur.
 - Le bot ne se reconnectait pas quand le serveur coupait la connexion sans donner de raison.
 - Le jeu pouvait se figer quand l'arrêt automatique quittait un monde solo.
 - Des gestes prévus pendant un combat se poursuivaient dans le suivant.
@@ -112,4 +112,4 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ## Versions précédentes
 
-Elles sont décrites sur la page des [versions publiées](https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/releases).
+Elles sont décrites sur la page des [versions publiées](https://github.com/Dayti-0/Kira-Dueller-Bot/releases).

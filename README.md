@@ -6,7 +6,7 @@
 ![Page d'accueil du menu, avec des résultats d'exemple](docs/images/accueil.png)
 
 > [!WARNING]
-> **Hypixel interdit ce que fait ce mod.** Ses règles excluent tout ce qui joue à la place du joueur, comme les clics automatiques, les macros ou l'aide à la visée ([règles sur les mods](https://support.hypixel.net/hc/en-us/articles/6472550754962/)). S'en servir là-bas peut faire bannir votre compte, et aucun réglage ne vous en protège. C'est à vos risques.
+> **L’automatisation du jeu peut entraîner un bannissement.** Utilisez Kira uniquement là où les règles autorisent les bots, les clics automatiques et l’aide à la visée. Aucun réglage ne vous protège d’une sanction.
 
 ## Ce que Kira sait faire
 
@@ -45,7 +45,7 @@ La même page propose une caméra cinématique, qui filme le bot comme le ferait
 ## Installation
 
 1. Installez [Forge 11.15.1.2318 pour Minecraft 1.8.9](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.8.9.html).
-2. Téléchargez le `.jar` de la [dernière version](https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/releases) et placez-le dans le dossier `mods`.
+2. Téléchargez le `.jar` de la [dernière version](https://github.com/Dayti-0/Kira-Dueller-Bot/releases) et placez-le dans le dossier `mods`.
 3. Lancez le jeu.
 
 Depuis la version 2.0, aucun autre mod n'est nécessaire.
@@ -65,7 +65,7 @@ Depuis la version 2.0, aucun autre mod n'est nécessaire.
 
 Les deux touches se changent dans les commandes de Minecraft, catégorie « ! Kira Dueller ».
 
-Connectez-vous à Hypixel, choisissez un ou plusieurs modes à l'accueil, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
+Une fois connecté, choisissez un ou plusieurs modes à l'accueil, puis démarrez le bot : il cherche une partie tout seul. Il joue avec vos touches, donc chacune doit être attribuée : avancer, reculer, gauche, droite, sauter, sprinter, s'accroupir, attaquer et utiliser. La page « Diagnostic » le vérifie.
 
 ## Le menu
 
@@ -110,7 +110,7 @@ Avec l'option « Suivi externe », l'état du bot est aussi écrit dans `.minecr
 
 ## En cas de problème
 
-Ouvrez la page « Diagnostic » : elle signale les touches manquantes, les raccourcis en double et les erreurs. Le bouton « Copier le rapport » rassemble de quoi [décrire un problème](https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/issues). Votre nom d'utilisateur Windows en est retiré.
+Ouvrez la page « Diagnostic » : elle signale les touches manquantes, les raccourcis en double et les erreurs. Le bouton « Copier le rapport » rassemble de quoi [décrire un problème](https://github.com/Dayti-0/Kira-Dueller-Bot/issues). Votre nom d'utilisateur Windows en est retiré.
 
 ## Développement
 
@@ -121,7 +121,7 @@ Il faut un JDK 17 pour lancer Gradle. Le mod, lui, est compilé et testé avec J
 ./gradlew build   # les tests, puis le mod dans build/libs
 ```
 
-Chaque changement, sur `main` ou dans une pull request, est compilé et testé en ligne, puis essayé dans un vrai Minecraft 1.8.9 : un second mod y joue le rôle d'Hypixel et de l'adversaire, et vérifie ce que fait le bot. Le `.jar` et les captures d'écran sont joints à chaque exécution, dans l'onglet [Actions](https://github.com/Dayti-0/Kira-Dueller-Hypixel-Bot/actions).
+À chaque changement sur `main` ou dans une pull request, les tests automatisés compilent le mod et le lancent dans Minecraft 1.8.9. Un second mod simule le serveur et l'adversaire pour vérifier le comportement du bot. Le `.jar` et les captures d'écran sont joints à chaque exécution, dans l'onglet [Actions](https://github.com/Dayti-0/Kira-Dueller-Bot/actions).
 
 [docs/architecture.md](docs/architecture.md) explique comment le code est organisé, et comment ajouter un mode ou un réglage.
 

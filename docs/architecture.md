@@ -44,7 +44,7 @@ flowchart LR
 | `bot.features` | Les gestes communs à plusieurs modes : canne, arc, potions, pas de côté, parade, esquive des flèches, poursuite, défense à la canne |
 | `bot.player` | Ce qui agit sur le joueur : regard, clics, touches, inventaire |
 | `bot.control` | Ce qui se passe entre deux combats, comme le choix du mode suivant ou le retour au lobby, et les options qui s'ajoutent à toutes les stratégies |
-| `bot.chat` | La lecture des messages d'Hypixel |
+| `bot.chat` | La lecture des messages du serveur |
 | `bot.tuning` | L'apprentissage |
 | `core` | Réglages, raccourcis, journal, diagnostic, caméra cinématique, regard fluide et épée de la 1.7 |
 | `gui` | Le menu et l'affichage en jeu |
@@ -283,9 +283,9 @@ Les coups et les places se lisent dans le jeu, mais pas les intentions : chaque 
 | **Images du menu** | Chaque page est dessinée dans `build/previews` | `PreviewTest` |
 | **Essai en jeu** | Le mod dans un vrai Minecraft 1.8.9 avec Forge | `src/gameTest`, à chaque changement sur `main` ou dans une pull request |
 
-L'essai en jeu installe un second mod, `kira-essai`, jamais livré. `FakeHypixel` répond aux mêmes commandes qu'Hypixel sur le serveur intégré du jeu, avec les mêmes phrases dans le chat. `Rival` est l'adversaire. `RemoteServer` est un serveur distant qui coupe la connexion, annonce un redémarrage ou bannit le joueur, pour vérifier que le bot revient, ou qu'il s'arrête. `Scenario` se sert de Kira comme un joueur, avec un vrai clavier et une vraie souris, joue un duel dans chaque mode, et compare le menu affiché par la carte graphique à celui attendu. Une `Scene` provoque une situation précise, comme une marche à franchir, des flèches à esquiver, du feu au sol ou un adversaire qui refuse le contact. En ligne, l'essai est découpé en quatorze parties qui tournent en même temps, chacune dans son propre Minecraft.
+L'essai en jeu installe un second mod, `kira-essai`, jamais livré. Sur le serveur intégré du jeu, ce mod répond aux commandes du bot et reproduit les messages attendus dans le chat. `Rival` est l'adversaire. `RemoteServer` est un serveur distant qui coupe la connexion, annonce un redémarrage ou bannit le joueur, pour vérifier que le bot revient, ou qu'il s'arrête. `Scenario` se sert de Kira comme un joueur, avec un vrai clavier et une vraie souris, joue un duel dans chaque mode, et compare le menu affiché par la carte graphique à celui attendu. Une `Scene` provoque une situation précise, comme une marche à franchir, des flèches à esquiver, du feu au sol ou un adversaire qui refuse le contact. En ligne, l'essai est découpé en quatorze parties qui tournent en même temps, chacune dans son propre Minecraft.
 
-Il ne remplace pas une partie sur Hypixel : l'adversaire est simple, il n'y a pas de latence, et rien n'y imite l'anti-triche.
+Cet essai ne reproduit pas toutes les conditions d'une partie en ligne. L'adversaire est simple et le test ne simule ni la latence ni le système anti-triche.
 
 L'épée de la 1.7 est comparée à la vraie : `epee-1.7.10.txt` contient la place exacte où un Minecraft 1.7.10 la dessine à chaque moment d'un coup, relevée par `tools/epee-1.7`.
 
