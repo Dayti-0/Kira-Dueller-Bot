@@ -92,6 +92,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Pris dans la lave, le bot avançait vers l'adversaire, presque sur place, et pouvait y rester neuf secondes. Il gagne maintenant le bord le plus proche. S'il s'éteint avec son eau près d'une lave, il laisse l'eau une seconde, le temps qu'elle la change en pierre : reprise aussitôt, elle laissait la lave revenir sous ses pieds.
 - En UHC, le bot perdait contre un adversaire caché derrière ses planches : tant qu'il en faisait le tour, il ne lançait jamais sa canne, et se faisait cueillir à la sortie. Il la lance maintenant en marchant, dès que l'adversaire dépasse, et ne bute plus contre le coin. Il mange aussi sa pomme un peu plus tôt, dès 18 points de vie si l'adversaire est à 7 blocs.
 - En UHC, le bot pouvait brûler jusqu'à la fin du duel : il remplissait de lave son dernier seau vide, alors que son eau était encore au sol à côté. Il garde maintenant ce seau pour l'eau, et sort de l'inventaire un seau vide quand il n'a plus d'eau.
+- L'eau se saute : le bot s'élance juste avant le bord, puis flotte à la surface au lieu de marcher au fond. À contre-courant, il y avance presque deux fois plus vite.
+- En UHC, le bot pose une planche sur l'eau ou la lave que l'adversaire laisse au sol, quand il en passe assez près et que celui-ci ne peut pas frapper : l'adversaire ne récupère plus son seau.
 - En UHC et en Blitz, le bot contourne l'eau versée par l'adversaire, ou en sort au plus court. Avant, il avançait contre le courant, presque sur place.
 - Avec un ping élevé, il mangeait parfois deux pommes de suite en UHC et en Blitz, faute d'avoir vu l'effet de la première.
 - Une victoire sous un pseudo d'emprunt (`/nick`) était comptée comme une défaite.

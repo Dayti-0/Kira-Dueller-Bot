@@ -14,6 +14,7 @@ import best.spaghetcodes.kira.bot.features.GoldenHeads
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
+import best.spaghetcodes.kira.bot.features.OpponentSources
 import best.spaghetcodes.kira.bot.features.Standoff
 import best.spaghetcodes.kira.bot.features.WaterBridge
 import best.spaghetcodes.kira.bot.features.consume
@@ -42,6 +43,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     private val params = UhcParams(values)
     private val buckets = Buckets()
+    private val sources = OpponentSources()
     private val breach = Breach()
     private val legs = LegStrike()
     private val detour = Detour()
@@ -54,6 +56,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val meal = Script()
     private var hasEatenFirst = false
     private var retryAt = 0L
+    private var coverAt = 0L
 
     /** Rien ne rend la vie en attendant : se tenir à l'écart ne sert à rien. */
     override val canWaitForHealth: Boolean
@@ -106,6 +109,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         trust.update(opponent.hurtTime)
         watchPerch(player, opponent)
+        sources.update(opponent, buckets::isMine)
         if (isUsingItems) return
         val isFree = !isBusy() && !parry.isActive
         if (isFree && useItems(player, opponent, distance)) return
@@ -154,6 +158,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             canEat && health <= headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
+            canCoverSource(player, opponent, distance) -> begin {
+                coverAt = now() + RETRY_MS
+                sources.inReach(player, opponent, !buckets.hasWater)?.let { buckets.cover(player, it) }
+            }
             isTrapWorthIt(player, opponent, distance) -> {
                 // Une lave versée de plus loin le ferait seulement sortir
                 if (distance !in TRAP_DISTANCE) return false
@@ -170,6 +178,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     /** Un seau que le geste n'a pas pu reprendre tout de suite attend que l'adversaire soit loin, ou repoussé. */
     private fun isTakeBackTime(opponent: EntityPlayer, distance: Float): Boolean =
         distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT
+
+    /** Les yeux baissés vers la source, il ne voit rien venir : seulement quand l'adversaire ne peut pas frapper. */
+    private fun canCoverSource(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        now() >= coverAt && isTakeBackTime(opponent, distance) && !detour.isLeaping && sources.inReach(player, opponent, !buckets.hasWater) != null
 
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()

@@ -311,6 +311,28 @@ class Buckets {
         release()
     }
 
+    // --- La source de l'adversaire
+
+    /** Vrai pour la source que le bot a versée et pas encore reprise. */
+    fun isMine(cell: BlockPos): Boolean = isActive || poured?.let { it.near.distanceSq(cell) <= SPREAD * SPREAD } == true
+
+    /** Pose une planche sur cette source : l'adversaire ne peut plus la reprendre. */
+    fun cover(player: EntityPlayer, cell: BlockPos) = gesture.run {
+        takeInHand(Inventory.find { Cover.isPlank(it) })
+        val floor = OpponentSources.floorOf(cell)
+        // De près, avancer encore le mettrait dans la case à remplir
+        if (hypot(floor.xCoord - player.posX, floor.zCoord - player.posZ) < STOP_TO_COVER) {
+            Strafe.stop()
+            Movement.stopForward()
+            Movement.stopJumping()
+        }
+        if (holdAim(MAX_AIM_MS) { floor }) {
+            Mouse.rightClick(MAX_CLICK_MS)
+            waitUntil(MAX_CLICK_MS) { mc.theWorld.getBlockState(cell).block === Blocks.planks }
+        }
+        release()
+    }
+
     // --- Les gestes
 
     private fun takeInHand(slot: Int) {
@@ -461,6 +483,7 @@ class Buckets {
 
         /** De plus près, en blocs, il s'arrête pour reprendre le liquide. */
         const val NEXT_TO = 1.5
+        const val STOP_TO_COVER = 3.0
 
         /** Le bot est dans la case de la source : il n'a qu'à regarder ses pieds. */
         const val SAME_CELL = 0.45

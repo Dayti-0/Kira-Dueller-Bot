@@ -651,6 +651,26 @@ suspend fun Steps.uhcWater() {
     )
 }
 
+/** Une eau qu'on ne peut ni contourner ni couvrir se saute : en marchant, il y resterait plus de cinq secondes. */
+suspend fun Steps.uhcWaterHop() {
+    val duel = scene(BotMode.UHC, Scene.WATER_WALL, seconds = 40) { it.isAcross && it.swordHits >= 1 } ?: return
+    val detail = "${duel.afloatTicks} ticks dans l'eau ou à sa surface, dont ${duel.waterTicks} freiné"
+    explain(
+        Report.check("UHC : il rejoint l'adversaire derrière une eau qui barre tout", duel.isAcross && duel.swordHits >= 1, "en ${duel.seconds} s, ${duel.swordHits} coups"),
+        Report.check("UHC : il saute cette eau au lieu d'y marcher", duel.afloatTicks in 1..80, detail)
+    )
+}
+
+/** La lave laissée au sol par l'adversaire : une planche dessus, et il ne peut plus la reprendre. */
+suspend fun Steps.uhcOwnSource() {
+    val duel = scene(BotMode.UHC, Scene.OWN_SOURCE, seconds = 40) { it.coveredAt > 0 && it.swordHits >= 1 } ?: return
+    explain(
+        Report.check("UHC : il pose une planche sur la lave de l'adversaire", duel.coveredAt > 0, "après ${duel.coveredAt} ticks, ${duel.planksUsed} planches"),
+        Report.check("UHC : il ne brûle pas dans cette lave", duel.lavaTicks <= 10, "${duel.lavaTicks} ticks dedans"),
+        Report.check("UHC : il repart ensuite à l'attaque", duel.swordHits >= 1, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Sans eau, il sort son dernier seau vide de l'inventaire et le remplit à la première source. */
 suspend fun Steps.uhcWaterless() {
     val duel = scene(BotMode.UHC, Scene.WATERLESS, seconds = 40) { it.wateredAt > 0 && it.swordHits >= 1 } ?: return
