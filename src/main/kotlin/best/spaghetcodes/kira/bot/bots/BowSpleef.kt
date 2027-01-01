@@ -6,6 +6,7 @@ import best.spaghetcodes.kira.bot.features.DoubleJump
 import best.spaghetcodes.kira.bot.features.IncomingArrow
 import best.spaghetcodes.kira.bot.features.ServerDelay
 import best.spaghetcodes.kira.bot.features.SpleefFloor
+import best.spaghetcodes.kira.bot.features.SpleefLeap
 import best.spaghetcodes.kira.bot.features.SpleefShot
 import best.spaghetcodes.kira.bot.features.SpleefWalk
 import best.spaghetcodes.kira.bot.features.isShotBy
@@ -109,9 +110,10 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         Aim.isPitchHurried = true
         if (!doubleJump.isActive && !Inventory.isHolding("bow")) Inventory.select("bow")
         val way = move(player, opponent, floor)
-        if (doubleJump.isActive || way.fallsIn != null && rescue(player)) {
+        if (doubleJump.isActive || way.fallsIn != null && rescue(player, floor)) {
             // Le serveur lance le joueur vers là où il regarde : ne pas baisser les yeux avant d'être lancé
-            Aim.heldPitch = doubleJump.pitch(player, floor, delay.ticks, level)
+            Aim.heldYaw = doubleJump.yaw
+            Aim.heldPitch = SpleefLeap(floor, level).pitch(fallOf(player), doubleJump.yaw, delay.ticks)
             // Sous le sol, avancer mènerait sous ses bords
             if (player.posY < level && player.motionY < 0) press(player, Walk.Input(0, 0, false))
             return stopDrawing(player)
@@ -122,7 +124,7 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
     // --- Le sol
 
     private fun readFloor(player: EntityPlayer): SpleefFloor {
-        val floor = SpleefFloor(WorldUtils::isFloor)
+        val floor = SpleefFloor(level, WorldUtils::isFloor)
         for (arrow in mc.theWorld.loadedEntityList) {
             if (arrow !is EntityArrow || !IncomingArrow.isFlying(arrow) || isShotBy(player, arrow)) continue
             val impact = ArrowFlight.of(arrow, arrow.shootingEntity).let {
@@ -181,18 +183,20 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
      * Rien ne le rattrapera : saute dans le vide, et vrai si c'est parti. Pas avant d'arriver au niveau du sol : plus
      * haut, un double saut ne ferait que retarder la chute.
      */
-    private fun rescue(player: EntityPlayer): Boolean {
-        if (player.onGround || player.motionY > FALLING) return false
-        var y = player.posY
-        var speed = player.motionY
-        repeat(delay.ticks + PRESS_TICKS) {
-            y += speed
-            speed = (speed - GRAVITY) * FALL_DRAG
-        }
-        if (y > level - TOO_LOW) return false
-        doubleJump.start(player)
+    private fun rescue(player: EntityPlayer, floor: SpleefFloor): Boolean {
+        if (player.onGround || player.motionY > FALLING || doubleJump.isPending) return false
+        val fall = fallOf(player)
+        // Même le plus long demi-tour n'y changerait rien : inutile de chercher par où sortir
+        if (fall.after(delay.ticks + LONGEST_TURN_TICKS).second > level - TOO_LOW) return false
+        val way = SpleefLeap(floor, level).best(fall, DoubleJump.turnSpeed, PRESS_TICKS, delay.ticks)
+        if (fall.after(delay.ticks + way.ticks).second > level - TOO_LOW) return false
+        doubleJump.start(player, way.yaw)
         return doubleJump.isActive
     }
+
+    private fun fallOf(player: EntityPlayer) = SpleefLeap.Fall(
+        player.posX, player.posY, player.posZ, player.motionX, player.motionY, player.motionZ, player.rotationYaw, player.rotationPitch
+    )
 
     // --- Tirer
 
@@ -281,11 +285,10 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         const val TURNING = 25f
 
         const val FALLING = 0.0
-        const val GRAVITY = 0.08
-        const val FALL_DRAG = 0.98
 
-        /** Le temps de lever les yeux et d'appuyer deux fois. */
+        /** Le temps d'appuyer deux fois, ou de prendre la plume et de cliquer. */
         const val PRESS_TICKS = 5
+        const val LONGEST_TURN_TICKS = 20
         const val TOO_LOW = 1.0
 
         /** L'écran lisse les déplacements des autres sur trois ticks. */
