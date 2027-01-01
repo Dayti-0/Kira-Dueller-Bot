@@ -300,6 +300,9 @@ private const val SCREEN_TICKS = 160
 
 private const val SWORD = 0
 
+/** Clics avec un seau montrés dans le compte rendu. */
+private const val SHOWN_CLICKS = 20
+
 /** Temps passé l'épée en main avant la touche suivante. */
 private const val STRAY_TICKS = 30
 
@@ -325,6 +328,7 @@ suspend fun Steps.uhcLavaTrick() {
     } ?: return
     val poured = duel.lavaPoured + duel.waterPoured
     val average = duel.emptyBucketTicks / 20f / poured.coerceAtLeast(1)
+    duel.bucketClicks.take(SHOWN_CLICKS).forEach { Report.note("UHC : clic au $it") }
     explain(
         Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 2, "${duel.lavaPoured} fois en ${duel.seconds} s"),
         Report.check("UHC : il la reprend aussitôt", left == full && average <= 1.5, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))

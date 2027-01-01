@@ -253,6 +253,7 @@ object FakeHypixel {
     @SubscribeEvent
     fun onUse(event: PlayerInteractEvent) {
         val player = event.entityPlayer as? EntityPlayerMP ?: return
+        if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK) duel?.onBucketClick(player)
         if (event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && duel?.eatHead(player) == true) {
             event.isCanceled = true
             return

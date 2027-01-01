@@ -22,14 +22,15 @@ import java.io.File
 /** L'essai lui-même : ce qu'un joueur ferait avec Kira, du chargement du jeu jusqu'à l'arrêt automatique. */
 object Scenario {
 
-    private class Chapter(val title: String, val play: suspend Steps.() -> Unit)
+    /** @property follows il reprend la partie là où le chapitre précédent la laisse : l'un ne se rejoue pas sans l'autre */
+    private class Chapter(val title: String, val follows: Boolean = false, val play: suspend Steps.() -> Unit)
 
     /** Ce qui peut se vérifier séparément : en ligne, chaque partie a son propre Minecraft, et toutes tournent en même temps. */
     private val parts = mapOf(
         "menu" to listOf(
             Chapter("Menu, avec un vrai clavier et une vraie souris") { menu() },
-            Chapter("Affichage en jeu") { hud() },
-            Chapter("Commandes") { commands() }
+            Chapter("Affichage en jeu", follows = true) { hud() },
+            Chapter("Commandes", follows = true) { commands() }
         ),
         "epee" to listOf(Chapter("Épée comme en 1.7") { oldSword() }),
         "camera" to listOf(
@@ -61,22 +62,26 @@ object Scenario {
             Chapter("Rejoindre à la perle") { pearlChase() },
             Chapter("Bordure du monde") { worldBorder() }
         ),
-        "uhc" to listOf(
+        "uhc-1" to listOf(
             Chapter("Un duel en UHC") { duels(BotMode.UHC) },
             Chapter("Têtes et pommes") { uhcMeals() },
             Chapter("Lave posée et reprise") { uhcLavaTrick() },
             Chapter("Touche enfoncée par erreur") { strayKeys() },
             Chapter("En feu") { uhcFire() },
+            Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
+        ),
+        "uhc-2" to listOf(
             Chapter("Mur de planches et tour") { uhcBlocks() },
             Chapter("Petit mur et escalier") { uhcBuilds() },
-            Chapter("Abri fermé") { uhcShelter() },
+            Chapter("Abri fermé") { uhcShelter() }
+        ),
+        "uhc-3" to listOf(
             Chapter("Dos au mur") { uhcPinned() },
             Chapter("Dans un coin") { uhcCorner() },
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
-            Chapter("Enfermé dans la lave") { uhcLavaTrap() },
-            Chapter("Adversaire qui tire sans arrêt") { uhcSiege() }
+            Chapter("Enfermé dans la lave") { uhcLavaTrap() }
         ),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
@@ -84,23 +89,25 @@ object Scenario {
             Chapter("Bow de près") { bowUpClose() },
             Chapter("Bow derrière un mur") { bowAroundWall() }
         ),
-        "options" to listOf(
-            Chapter("Salle d'attente") { waitingRoom() },
+        "blitz" to listOf(
             Chapter("Kits du Blitz") { blitzKits() },
             Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Démoniste plein de force") { blitzFury() },
             Chapter("Monstres du Blitz") { blitzMonsters() },
-            Chapter("Potions du Laitier") { blitzMilkman() },
+            Chapter("Potions du Laitier") { blitzMilkman() }
+        ),
+        "options" to listOf(
+            Chapter("Salle d'attente") { waitingRoom() },
             Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
-            Chapter("Recherche d'une partie") { askAgain() },
-            Chapter("Partie jouée à la main") { ownGame() }
+            Chapter("Recherche d'une partie", follows = true) { askAgain() },
+            Chapter("Partie jouée à la main", follows = true) { ownGame() }
         ),
         // Ces trois parties quittent le monde du faux Hypixel : à garder en dernier
         "enchainement" to listOf(
             Chapter("Enchaînement des parties") { queue() },
-            Chapter("Retour au lobby") { backToLobby() },
-            Chapter("Arrêt automatique") { autoStop() }
+            Chapter("Retour au lobby", follows = true) { backToLobby() },
+            Chapter("Arrêt automatique", follows = true) { autoStop() }
         ),
         "reconnexion" to listOf(Chapter("Reconnexion") { reconnection() }),
         "limites" to listOf(Chapter("Limites de défaites et de temps") { limits() })
@@ -109,12 +116,24 @@ object Scenario {
     /** Un bout du titre d'un chapitre, pour ne jouer que celui-là pendant la mise au point. */
     private val chosen = System.getProperty("kira.chapitre").orEmpty()
 
+    /** Le fichier a-rejouer.txt d'un premier passage, pour ne rejouer que ses chapitres ratés. Voir [Report.finish]. */
+    private val replayed = System.getProperty("kira.rejouer").orEmpty().ifEmpty { null }?.let { File(it).readLines().toSet() }
+
+    private val loadingChapter = Chapter("Chargement du jeu") { loading() }
+    private val summaryChapter = Chapter("Bilan") { summary() }
+
     /** La partie demandée au lancement, ou toutes à la suite. */
     private val chapters = ArrayDeque(
-        listOf(Chapter("Chargement du jeu") { loading() }) +
-            (parts[System.getProperty("kira.essai")] ?: parts.values.flatten()).filter { chosen in it.title } +
-            Chapter("Bilan") { summary() }
+        listOf(loadingChapter) + (parts[System.getProperty("kira.essai")]?.let(::listOf) ?: parts.values).flatMap(::wanted) + summaryChapter
     )
+
+    /** Les chapitres à jouer dans cette partie : à rejouer, l'un d'eux vient avec tous ceux dont il dépend. */
+    private fun wanted(part: List<Chapter>): List<Chapter> {
+        val titles = replayed ?: return part.filter { chosen in it.title }
+        return part.filterIndexed { i, chapter ->
+            chapter.title in titles || part.drop(i + 1).takeWhile { it.follows }.any { it.title in titles }
+        }
+    }
 
     private var current: Iterator<Unit>? = null
     private var isFinished = false
@@ -126,7 +145,7 @@ object Scenario {
             val steps = current
             if (steps != null && steps.hasNext()) return steps.next()
             val chapter = chapters.removeFirstOrNull() ?: return finish()
-            Report.title(chapter.title)
+            Report.title(chapter.title, canReplay = chapter !== loadingChapter && chapter !== summaryChapter)
             current = iterator(chapter.play)
         } catch (e: Throwable) {
             Report.error("Étape interrompue", e)
