@@ -14,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -44,9 +45,21 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private var heldFor = 0
     private var lastKind = 0
     private var headAt = -100
+    private var headLife = (HEAD_LIFE + Chance.nextGaussian() * HEAD_SPREAD).coerceIn(1.5, 14.0)
+    private var douseAt = 0
     private var eatsUntil = 0
     private var applesLeft = 0
     private var stuck = 0
+    private var isDashing = false
+    private var chases = false
+
+    /** L'erreur de visée de la flèche en cours, en degrés. */
+    private var missYaw = 0.0
+    private var missPitch = 0.0
+
+    /** Fin du vol de son hameçon : il garde la canne en main jusque-là, sauf si Kira est touchée avant. */
+    private var landsAt = 0
+    private val isFlying get() = ticks < landsAt && hisHurtAgo > castAgo
 
     override fun tick() {
         ticks++
@@ -63,8 +76,41 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val look = look()
         if (mustSearch(look)) search(look)
         aim()
+        if (heals() || douses()) return
         val isHolding = hold()
         act(isHolding)
+    }
+
+    /**
+     * Une tête se mange d'un clic, en deux ticks : trop peu pour la retrouver par ressemblance. Dans les vrais duels, il la
+     * mange vers six points de vie, parfois deux, parfois dix.
+     */
+    private fun heals(): Boolean {
+        if (headAt + 2 > ticks) { move(uses = false); return true }
+        if (me.health + me.absorptionAmount > headLife || ticks - headAt < HEAD_PAUSE || me.isUsingItem || isFlying || !has(HEAD)) return false
+        headAt = ticks
+        headLife = (HEAD_LIFE + Chance.nextGaussian() * HEAD_SPREAD).coerceIn(1.5, 14.0)
+        me.inventory.currentItem = slotOf(HEAD)
+        rightClick()
+        move(uses = false)
+        return true
+    }
+
+    /** En feu et sans Kira sur lui, il verse son eau à ses pieds, puis la reprend. */
+    private fun douses(): Boolean {
+        if (douseAt == 0) {
+            if (!me.isBurning || !has(WATER) || me.isUsingItem || hypot(him.posX - me.posX, him.posZ - me.posZ) < DOUSE_DISTANCE || Chance.nextDouble() > DOUSE) return false
+            douseAt = ticks
+        }
+        val since = ticks - douseAt
+        me.rotationPitch = 89f
+        when (since) {
+            0 -> me.inventory.currentItem = slotOf(WATER)
+            2 -> rightClick()
+            DOUSE_TICKS -> { rightClick(); douseAt = 0 }
+        }
+        play(isUseDown = false, holdsSprint = false) { moveForward = 0f; moveStrafe = 0f; jump = false }
+        return true
     }
 
     private fun done(field: Int) = source.get(field, row)
@@ -88,10 +134,11 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         else -> OTHER
     }
 
-    /** D'où part son regard jusqu'à Kira. Les yeux ne suivent pas les sauts : ils gardent la hauteur du sol de chacun. */
+    /** D'où part son regard jusqu'à Kira. Les yeux suivent à peine les sauts : ils gardent à peu près la hauteur du sol de chacun. */
     private fun aimedAt(): Vec3 {
         val from = places.first()
-        return Vec3(him.posX - from.xCoord, hisLevel + CHEST - myLevel - EYES, him.posZ - from.zCoord)
+        val height = hisLevel + HIS_JUMPS * (him.posY - hisLevel) - myLevel - MY_JUMPS * (me.posY - myLevel)
+        return Vec3(him.posX - from.xCoord, height + CHEST - EYES, him.posZ - from.zCoord)
     }
 
     private fun straightYaw(way: Vec3) = Math.toDegrees(atan2(way.zCoord, way.xCoord)) - 90
@@ -109,7 +156,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val hisZ = him.posZ - him.prevPosZ
         val myX = me.posX - me.prevPosX
         val myZ = me.posZ - me.prevPosZ
-        val kind = heldKind
+        // La canne gardée en main le temps du vol ne compte pas : il se voit déjà avec l'objet d'après
+        val kind = if (ticks <= landsAt && ticks > 1) wanted(source, row) else heldKind
         heldFor = if (kind == lastKind) minOf(30, heldFor + 1) else 0
         lastKind = kind
         val way = aimedAt()
@@ -148,9 +196,14 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private fun mustSearch(look: Look): Boolean {
         if (row >= source.size - 1 || ticks == 1) return true
         if (!has(wanted(source, row))) return true
+        if (isFlying) return false
         // Un repas ou un seau commencé se finit, quoi qu'il arrive autour
         if (ticks < eatsUntil || done(Ghost.Seen.ITEM) in BUCKETS && since < LONGEST) return false
         if (since < SHORTEST) return false
+        // Une flèche encochée part, sauf si Kira arrive sur lui
+        if (isDrawing && hypot(him.posX - me.posX, him.posZ - me.posZ) > TOO_CLOSE && me.itemInUseDuration < LONGEST_DRAW) return false
+        // Un lancer préparé part : la canne sort, et l'hameçon suit un ou deux ticks plus tard
+        if (since < LONGEST && (row..minOf(row + CAST_TICKS, source.size - 1)).any { source.get(Ghost.Done.ACT, it) == Ghost.CAST }) return false
         if (hurtAgo <= 1 || hisHurtAgo <= 1) return true
         if (since % STEP != 0) return false
         return since >= LONGEST || look.distanceTo(source.looks[row], mirror, 1e9f) > STRANGER
@@ -158,11 +211,13 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     private fun search(look: Look) {
         val canHold = BooleanArray(11, ::has)
+        val life = me.health + me.absorptionAmount
         val found = Best()
         // Le moment présent a l'avantage : changer d'idée à tout instant ne ressemble à personne
         if (row < source.size - 1 && ticks > 1 && canHold[wanted(source, row)]) found.offer(look.distanceTo(source.looks[row], mirror, 1e9f) - LOYALTY, source, row, mirror)
         fun visit(other: Ghost, at: Int, malus: Float) {
-            if (at >= other.size - SHORTEST || !canHold[wanted(other, at + 1)]) return
+            val item = if (at < other.size - SHORTEST) wanted(other, at + 1) else return
+            if (!canHold[item] || item == APPLE && life - other.get(Ghost.Seen.LIFE, at) / 10f > WOUNDED) return
             for (m in MIRRORS) {
                 val cost = look.distanceTo(other.looks[at], m, found.worst - malus) + malus
                 if (cost < found.worst) found.offer(cost, other, at, m)
@@ -212,8 +267,11 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         leftYaw *= SETTLE
         leftPitch *= SETTLE
         val way = aimedAt()
-        var yaw = straightYaw(way) + mirror * done(Ghost.Done.YAW) / 10.0 + leftYaw
+        val steady = if (heldKind == SWORD) AIM else 1.0
+        var yaw = straightYaw(way) + steady * (mirror * done(Ghost.Done.YAW) / 10.0 + leftYaw)
         var pitch = straightPitch(way) + done(Ghost.Done.PITCH) / 10.0 + leftPitch
+        if (isDrawing && me.itemInUseDuration <= 1) { missYaw = Chance.nextGaussian() * MISS_YAW; missPitch = Chance.nextGaussian() * MISS_PITCH }
+        if (isShootingSoon()) shot().let { yaw = it.first; pitch = it.second }
         // Une source se reprend là où elle est vraiment
         if (heldKind == EMPTY && isScoopingSoon()) sourceNear()?.let {
             val to = Vec3(it.x + 0.5 - me.posX, it.y + 0.5 - me.posY - EYES, it.z + 0.5 - me.posZ)
@@ -221,6 +279,44 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         }
         me.rotationYaw += MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
         me.rotationPitch = (me.rotationPitch + (pitch - me.rotationPitch).coerceIn(-MAX_TURN, MAX_TURN)).coerceIn(-90.0, 90.0).toFloat()
+    }
+
+    private val isDrawing get() = heldKind == BOW && me.isUsingItem
+
+    /** Il va lâcher sa flèche dans les ticks qui viennent. */
+    private fun isShootingSoon() = isDrawing && (row..minOf(row + AIM_TICKS, source.size - 1)).any { source.get(Ghost.Done.USE, it) == 0 }
+
+    /**
+     * Le regard qui mène la flèche là où Kira sera. Rejouer l'écart de visée d'un autre moment ne suffirait pas : il dépend de
+     * la distance et de la course de Kira. Il vise donc lui-même, avec une erreur qui le fait toucher comme le vrai.
+     */
+    private fun shot(): Pair<Double, Double> {
+        val t = (me.itemInUseDuration + 1) / 20.0
+        val speed = minOf(1.0, (t * t + t * 2) / 3).coerceAtLeast(0.15) * 3
+        var x = him.posX - me.posX
+        var z = him.posZ - me.posZ
+        val flight = -ln((1 - hypot(x, z) * 0.01 / speed).coerceAtLeast(0.3)) / 0.01
+        val ahead = (flight + LAG_TICKS) * LEAD
+        x += (him.posX - him.prevPosX) * ahead
+        z += (him.posZ - him.prevPosZ) * ahead
+        val far = hypot(x, z)
+        val rise = hisLevel + CHEST - me.posY - EYES + 0.1
+        // Le plus petit angle qui monte assez
+        var low = -40.0
+        var high = 45.0
+        repeat(12) {
+            val angle = (low + high) / 2
+            var px = 0.0; var py = 0.0
+            var vx = cos(Math.toRadians(angle)) * speed; var vy = sin(Math.toRadians(angle)) * speed
+            while (px < far && py > rise - 30) {
+                val part = minOf(1.0, (far - px) / vx)
+                px += vx * part; py += vy * part
+                if (part < 1) break
+                vx *= 0.99; vy = vy * 0.99 - 0.05
+            }
+            if (py < rise) low = angle else high = angle
+        }
+        return Math.toDegrees(atan2(z, x)) - 90 + missYaw to -(low + high) / 2 + missPitch
     }
 
     private fun isScoopingSoon() = (row..minOf(row + SCOOP_TICKS, source.size - 1)).any { source.get(Ghost.Done.ACT, it) == Ghost.POUR }
@@ -234,7 +330,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     /** Sort l'objet de ce moment. Faux s'il ne l'a plus. */
     private fun hold(): Boolean {
-        if (ticks < eatsUntil) return true
+        if (ticks < eatsUntil || isFlying) return true
         val slot = slotOf(wanted(source, row))
         if (slot < 0) return false
         me.inventory.currentItem = slot
@@ -253,13 +349,12 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         var uses = false
         when (kind) {
             SWORD -> { uses = done(Ghost.Done.USE) == 1; if (clicks && !uses && !me.isUsingItem) strikes() }
-            ROD -> if (done(Ghost.Done.ACT) == Ghost.CAST) { if (DEBUG) println("LANCE %.1f droit %.1f ligne %.1f reste %.1f vrai %.1f depuis %d recul %d sol %b".format(hypot(him.posX - me.posX, him.posZ - me.posZ), straightPitch(aimedAt()), done(Ghost.Done.PITCH) / 10.0, leftPitch, me.rotationPitch, since, hurtAgo, me.onGround)); if (me.fishEntity != null) rightClick(); rightClick(); castAgo = 0 }
+            ROD -> if (done(Ghost.Done.ACT) == Ghost.CAST && !isFlying) casts()
             BOW -> uses = done(Ghost.Done.USE) == 1
             APPLE -> uses = eats()
-            HEAD -> if (heldFor == 1 && ticks - headAt > HEAD_PAUSE) { headAt = ticks; rightClick() }
             PLANKS -> uses = clicks
             LAVA, WATER, EMPTY -> if (isHolding && done(Ghost.Done.ACT) == Ghost.POUR) rightClick()
-            AXE -> {}
+            AXE, HEAD -> {}
         }
         if (DEBUG) { val k = minOf(4, (hypot(him.posX - me.posX, him.posZ - me.posZ) / 3).toInt()); if (kind == SWORD) { N[k]++; if (clicks) C[k]++; if (me.isUsingItem) U[k]++; if (me.isSwingInProgress) S[k]++; if (source === ghost) O[k]++ } }
         dig(kind == AXE && clicks)
@@ -279,12 +374,36 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         return !isDone
     }
 
+    private fun casts() {
+        if (me.fishEntity != null) rightClick()
+        rightClick()
+        castAgo = 0
+        // L'hameçon part à un bloc et demi par tick, et ralentit de 8 % à chaque tick
+        val far = hypot(him.posX - me.posX, him.posZ - me.posZ)
+        landsAt = ticks + 1 + (ln((1 - far * 0.08 / 1.5).coerceAtLeast(0.2)) / ln(0.92)).roundToInt()
+    }
+
     private fun strikes() {
-        if (Chance.nextDouble() > style.cps / 20) return
+        if (DEBUG) {
+            val d = hypot(him.posX - me.posX, him.posZ - me.posZ)
+            if (d < 3 && hisHurtAgo >= 6) {
+                val way = Vec3(him.posX - me.posX, him.posY + 1.0 - me.posY - EYES, him.posZ - me.posZ)
+                val y = me.rotationYaw; val p = me.rotationPitch
+                T[0]++
+                if (lookedAt(me, him, 1f)?.entityHit === him) T[1]++
+                me.rotationYaw = straightYaw(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[2]++
+                me.rotationYaw = y; me.rotationPitch = straightPitch(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[3]++
+                me.rotationYaw = straightYaw(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[4]++
+                me.rotationYaw = y; me.rotationPitch = p
+                E1 += abs(MathHelper.wrapAngleTo180_double(y - straightYaw(way))); E2 += p - straightPitch(way); E3 += abs(leftYaw); E4 += him.posY - me.posY
+            }
+        }
+        if (Chance.nextDouble() > CPS / 20) return
         me.swingItem()
         if (lookedAt(me, him, 1f)?.entityHit !== him) return
-        // Il relance sa course juste avant ses coups : neuf coups sur dix, ou presque, en ont l'élan dans les vrais duels
-        if (!me.isSprinting && done(Ghost.Done.FORWARD) > 0 && Chance.nextDouble() < style.tap) dashes()
+        // Il relance sa course juste avant ses coups, et la garde : presque tous en ont l'élan dans les vrais duels
+        isDashing = Chance.nextDouble() < style.tap
+        if (isDashing) dashes()
         strike()
     }
 
@@ -293,13 +412,18 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private fun move(uses: Boolean) {
         var forward = done(Ghost.Done.FORWARD)
         var left = (done(Ghost.Done.LEFT) * mirror).toInt()
-        val sprints = done(Ghost.Done.SPRINT) == 1
+        if (hisHurtAgo == 0) chases = Chance.nextDouble() < CHASE
+        var sprintsOn = done(Ghost.Done.SPRINT) == 1 || isDashing
+        if (isDashing) forward = 1
+        isDashing = false
+        // Il suit celui qu'il vient de toucher
+        if (hisHurtAgo < CHASE_TICKS && hurtAgo > 3 && heldKind <= ROD && chases) { forward = 1; if (me.onGround || hurtAgo > 8) sprintsOn = true }
         // Lâcher la course : le jeu ne l'arrête que si la touche « avancer » se relève
-        if (me.isSprinting && !sprints && forward > 0) forward = 0
+        if (me.isSprinting && !sprintsOn && forward > 0) forward = 0
         stuck = if (me.isCollidedHorizontally && (forward != 0 || left != 0)) stuck + 1 else 0
         if (stuck > STUCK_TICKS) { val way = wayOut(); forward = way.first; left = way.second }
         if (DEBUG && hypot(him.posX - me.posX, him.posZ - me.posZ) < 7) { val k = if (hurtAgo < 12) hurtAgo / 3 else 4; Nh[k]++; F[k] += forward; Sp[k] += if (me.isSprinting) 1 else 0; G[k] += if (me.onGround) 1 else 0; V[k] += ((me.posX - me.prevPosX) * (him.posX - me.posX) + (me.posZ - me.prevPosZ) * (him.posZ - me.posZ)) / hypot(him.posX - me.posX, him.posZ - me.posZ).coerceAtLeast(0.1) }
-        play(uses, holdsSprint = sprints) {
+        play(uses, holdsSprint = sprintsOn) {
             moveForward = forward.toFloat(); moveStrafe = left.toFloat()
             jump = done(Ghost.Done.JUMP) == 1 || stuck > 1 && isStep() || me.isInWater
         }
@@ -322,6 +446,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     private companion object {
         val DEBUG = System.getProperty("debug") != null
+        val T = IntArray(5); var E1 = 0.0; var E2 = 0.0; var E3 = 0.0; var E4 = 0.0
+        init { Runtime.getRuntime().addShutdownHook(Thread { if (DEBUG) println("VISE ${T[0]} touche %.0f lacet droit %.0f hauteur droite %.0f les deux %.0f ; lacet %.1f hauteur %+.1f reste %.1f dy %.2f".format(100.0*T[1]/T[0], 100.0*T[2]/T[0], 100.0*T[3]/T[0], 100.0*T[4]/T[0], E1/T[0], E2/T[0], E3/T[0], E4/T[0])) }) }
         val N = IntArray(5); val C = IntArray(5); val U = IntArray(5); val S = IntArray(5); val O = IntArray(5)
         val Nh = IntArray(5); val F = IntArray(5); val Sp = IntArray(5); val G = IntArray(5); val V = DoubleArray(5)
         init { Runtime.getRuntime().addShutdownHook(Thread { if (DEBUG) for (k in 0..4) println("recul ${k * 3} n ${Nh[k]} avance %.2f course %.2f sol %.2f vitesse %.3f".format(F[k] * 1.0 / Nh[k], Sp[k] * 1.0 / Nh[k], G[k] * 1.0 / Nh[k], V[k] / Nh[k])) }) }
@@ -329,6 +455,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val SWORD = 0; const val ROD = 1; const val BOW = 2; const val APPLE = 3; const val HEAD = 4; const val PLANKS = 5
         const val LAVA = 6; const val AXE = 7; const val OTHER = 8; const val WATER = 9; const val EMPTY = 10
         val BUCKETS = setOf(LAVA, WATER, EMPTY)
+        val CPS = System.getProperty("gcps", "20").toDouble()
         val MIRRORS = floatArrayOf(1f, -1f)
 
         /** Le tick où un coup vient d'apparaître à l'écran. */
@@ -336,6 +463,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val EYES = 1.62
         const val CHEST = 1.0
         const val CALM = 0.08
+        val HIS_JUMPS = System.getProperty("hj", "0.16").toDouble()
+        val MY_JUMPS = System.getProperty("mj", "0.32").toDouble()
 
         /** Sa main suit ce qu'il voit avec ce retard, en ticks. */
         const val HAND_TICKS = 1
@@ -344,6 +473,18 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val SHORTEST = 4
         const val STEP = 2
         const val LONGEST = 16
+        const val CAST_TICKS = 3
+
+        const val AIM_TICKS = 3
+        const val CHASE_TICKS = 14
+        val AIM = System.getProperty("gaim", "0.5").toDouble()
+        val CHASE = System.getProperty("gchase", "0.8").toDouble()
+        const val TOO_CLOSE = 4.0
+        const val LONGEST_DRAW = 45
+        const val LAG_TICKS = 9
+        val LEAD = System.getProperty("glead", "0.6").toDouble()
+        val MISS_YAW = System.getProperty("gmy", "1.5").toDouble()
+        val MISS_PITCH = System.getProperty("gmp", "0.8").toDouble()
 
         /** Écart au-delà duquel le moment rejoué ne ressemble plus à ce qu'il voit. */
         const val STRANGER = 6f
@@ -358,7 +499,15 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val MAX_TURN = 50.0
         const val SCOOP_TICKS = 6
         const val SCOOP_REACH = 4.6
-        const val HEAD_PAUSE = 10
+        const val HEAD_PAUSE = 80
+        const val HEAD_LIFE = 6.5
+        const val HEAD_SPREAD = 3.0
+        const val WOUNDED = 3f
+
+        /** Chance, à chaque tick, de penser à s'éteindre. */
+        const val DOUSE = 0.06
+        const val DOUSE_DISTANCE = 4.5
+        const val DOUSE_TICKS = 7
         const val MEAL_TICKS = 45
         const val STUCK_TICKS = 6
     }

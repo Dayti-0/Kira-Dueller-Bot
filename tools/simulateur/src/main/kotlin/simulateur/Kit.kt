@@ -33,8 +33,12 @@ object Kit {
     /** Niveau de la potion de vitesse que les deux joueurs gardent tout le duel. */
     val speed = if (mode == BotMode.BOXING || mode == BotMode.NODEBUFF) 2 else 0
 
-    /** Ticks pendant lesquels un joueur touché reste protégé. Huit d'après les duels enregistrés, et non dix comme dans le jeu d'origine. En Combo, presque aucun. */
-    val protection = if (mode == BotMode.COMBO) 2 else System.getProperty("protect")?.toInt() ?: 8
+    /**
+     * Ticks pendant lesquels un joueur touché reste protégé. Huit ou neuf d'après les duels enregistrés, et non dix comme dans
+     * le jeu d'origine. En Combo, presque aucun.
+     */
+    private val protection = if (mode == BotMode.COMBO) 2.0 else System.getProperty("protect")?.toDouble() ?: 8.5
+    fun protectionNow(): Int = (protection + Chance.nextDouble()).toInt()
 
     /** Un coup fait plus mal en Classic, où l'armure est en fer : 2,4 points de vie au lieu de 1,9. « -Dharm=0.001 » : personne ne meurt. */
     val harm = (if (hitsToWin > 0 || isPlatform) 0.0 else if (mode == BotMode.NODEBUFF || mode == BotMode.COMBO) 0.5 else if (hasApples) 1.0 else 1.26) * (System.getProperty("harm")?.toDouble() ?: 1.0)

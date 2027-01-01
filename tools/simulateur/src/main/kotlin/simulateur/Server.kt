@@ -48,6 +48,12 @@ class ServerPlayer(val name: String, x: Double, y: Double, z: Double, delayMs: D
     var onGround = true
     var fall = 0.0
     var isSprinting = false
+
+    /**
+     * La vitesse que le serveur lui suppose, et dont le prochain recul part. Un hameçon ou une flèche la change ; un coup
+     * d'épée la change puis la remet, comme le fait le jeu : le coup qui suit un hameçon soulève donc moins.
+     */
+    var vx = 0.0; var vy = Server.REST_SPEED; var vz = 0.0
     var health = 20.0
     var absorption = 0.0
     var strength = 1.0
@@ -64,6 +70,17 @@ class ServerPlayer(val name: String, x: Double, y: Double, z: Double, delayMs: D
     /** Ticks pendant lesquels il brûle encore. */
     var fire = 0
     var looksOnFire = false
+
+    /** Un tick de sa vitesse supposée, à chaque déplacement reçu. Quitter le sol en montant passe pour un saut. */
+    fun drifts(isLeaving: Boolean) {
+        val fade = if (onGround) 0.546 else 0.91
+        val isStanding = onGround && vy <= 0
+        vy = ((if (isStanding) 0.0 else vy) - 0.08) * 0.98
+        vx *= fade; vz *= fade
+        if (!isStanding || !isLeaving) return
+        vy = 0.42
+        if (isSprinting) { vx -= sin(Math.toRadians(yaw.toDouble())) * 0.2; vz += cos(Math.toRadians(yaw.toDouble())) * 0.2 }
+    }
 
     val held: ItemStack? get() = items[slot]
     val isBlocking get() = using?.item is ItemSword
@@ -135,13 +152,13 @@ abstract class Flying(val owner: ServerPlayer, speed: Double, raised: Double = 0
         mz = (cos(yaw) * cos(pitch) + Chance.nextGaussian() * 0.0075) * speed
     }
 
-    /** Ce que ce vol touche pendant ce tick : l'autre joueur, un bloc, ou rien. */
-    protected fun meets(world: World, target: ServerPlayer): Any? {
+    /** Ce que ce vol touche pendant ce tick : l'autre joueur, à [reach] blocs près, un bloc, ou rien. */
+    protected fun meets(world: World, target: ServerPlayer, reach: Double = 0.3): Any? {
         val from = Vec3(x, y, z)
         val to = Vec3(x + mx, y + my, z + mz)
         val wall = world.rayTraceBlocks(from, to)
         val end = wall?.hitVec ?: to
-        if (target.health > 0 && target.box.expand(0.3, 0.3, 0.3).let { it.isVecInside(from) || it.calculateIntercept(from, end) != null }) return target
+        if (target.health > 0 && target.box.expand(reach, reach, reach).let { it.isVecInside(from) || it.calculateIntercept(from, end) != null }) return target
         return wall
     }
 
@@ -152,12 +169,18 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
     var caught: ServerPlayer? = null
     var inGround = false
 
+    /**
+     * Le jeu accroche à 0,3 bloc du joueur. Dans les vrais duels de Nix, l'hameçon accroche encore une fois sur deux à
+     * 0,6 bloc et une fois sur quatre à un bloc, mais en traverse aussi un sur sept : chaque lancer tire donc sa portée au hasard.
+     */
+    private val reach = if (Chance.nextDouble() < MISSES) -0.25 else LEAST_REACH + Chance.nextDouble() * (MOST_REACH - LEAST_REACH)
+
     fun tick(server: Server) {
         if (owner.held?.item !== Items.fishing_rod || hypot(owner.x - x, owner.z - z) > 32) return server.removeHook(owner)
         ticks++
         caught?.let { x = it.x; y = it.y + 1.44; z = it.z; return }
         if (inGround) return
-        when (val hit = meets(server.world, owner.other)) {
+        when (val hit = meets(server.world, owner.other, reach)) {
             null -> {}
             is ServerPlayer -> if (server.hurt(hit, owner, 0.0, Harm.HOOK)) { caught = hit; owner.tally.hooked++ }
             else -> inGround = true
@@ -165,6 +188,12 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
         if (inGround) return
         x += mx; y += my; z += mz
         mx *= 0.92; mz *= 0.92; my = (my - 0.04) * 0.92
+    }
+
+    private companion object {
+        val LEAST_REACH = System.getProperty("hookmin", "0.1").toDouble()
+        val MOST_REACH = System.getProperty("hookmax", "1.1").toDouble()
+        val MISSES = System.getProperty("hookmiss", "0.14").toDouble()
     }
 }
 
@@ -319,7 +348,9 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
             p.fall = 0.0
             if (harm > 0) { p.tally.falls++; hurt(p, null, harm, Harm.FALL) }
         }
-        p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.pitch = pitch; p.onGround = onGround
+        p.yaw = yaw; p.pitch = pitch
+        p.drifts(isLeaving = !onGround && y > p.y)
+        p.x = x; p.y = y; p.z = z; p.onGround = onGround
     }
 
     fun sprints(p: ServerPlayer, isOn: Boolean) {
@@ -492,25 +523,25 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         }
         if (damage > 0) showLife(target)
         if (isProtected) return true
-        target.protection = PROTECTED_ABOVE + Kit.protection
+        target.protection = PROTECTED_ABOVE + Kit.protectionNow()
         tellBoth { hurt(target) }
         // Le feu ne pousse pas, mais le serveur renvoie quand même la vitesse qu'il connaît : il arrête celui qui court
-        var mx = 0.0
-        var my = REST_SPEED
-        var mz = 0.0
+        val kept = Triple(target.vx, target.vy, target.vz)
         if (from != null) {
             val dx = from.x - target.x
             val dz = from.z - target.z
             val length = hypot(dx, dz).coerceAtLeast(1e-4)
-            mx = -dx / length * 0.4
-            my = if (target.onGround) KNOCK_UP else KNOCK_UP_IN_AIR
-            mz = -dz / length * 0.4
+            target.vx = target.vx / 2 - dx / length * 0.4
+            target.vy = minOf(0.4, target.vy / 2 + 0.4)
+            target.vz = target.vz / 2 - dz / length * 0.4
             if (isSprinting) {
-                mx -= sin(Math.toRadians(from.yaw.toDouble())) * 0.5
-                mz += cos(Math.toRadians(from.yaw.toDouble())) * 0.5
-                my += SPRINT_UP
+                target.vx -= sin(Math.toRadians(from.yaw.toDouble())) * 0.5
+                target.vz += cos(Math.toRadians(from.yaw.toDouble())) * 0.5
+                target.vy += SPRINT_UP
             }
         }
+        val mx = target.vx; val my = target.vy; val mz = target.vz
+        if (harm == Harm.SWORD) { target.vx = kept.first; target.vy = kept.second; target.vz = kept.third }
         tell(target) { me.motionX = mx; me.motionY = my; me.motionZ = mz }
         return true
     }
@@ -535,13 +566,11 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         /** La lave laisse brûler quinze secondes. */
         private const val FIRE_TICKS = 300
 
-        /** Recul vers le haut, mesuré dans les duels enregistrés. */
-        private const val KNOCK_UP = 0.36
-        private const val KNOCK_UP_IN_AIR = 0.40
+        /** Ce que la course ajoute au recul vers le haut, mesuré dans les duels enregistrés. */
         private const val SPRINT_UP = 0.07
 
         /** Chute que le serveur garde pour un joueur posé au sol. */
-        private const val REST_SPEED = -0.0784
+        const val REST_SPEED = -0.0784
 
         private const val PROTECTED_ABOVE = 10
 

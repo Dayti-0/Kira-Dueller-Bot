@@ -9,7 +9,7 @@ import kotlin.math.abs
  * Ce qu'un vrai adversaire de Kira voyait et faisait, tick par tick, pendant tout un duel enregistré. Une ligne par tick, les
  * colonnes de [Seen] d'abord, celles de [Done] ensuite. Le fichier vient de « tools/duels/fantomes.py ».
  */
-class Ghost(val id: Int, val beatKira: Boolean, lateTicks: Int, val size: Int, private val cells: ShortArray) {
+class Ghost(val id: Int, val beatKira: Boolean, lateTicks: Int, val size: Int, val ground: Ground, private val cells: ShortArray) {
 
     fun get(field: Int, row: Int): Int = cells[field * size + row].toInt()
 
@@ -44,16 +44,28 @@ class Ghost(val id: Int, val beatKira: Boolean, lateTicks: Int, val size: Int, p
             DataInputStream(GZIPInputStream(stream.buffered(), 1 shl 16)).use { data ->
                 val count = data.readInt()
                 check(data.readInt() == FIELDS) { "Fantômes d'une autre version : refaire le fichier avec fantomes.py" }
+                val width = data.readInt()
                 List(count) { id ->
                     val beatKira = data.readInt() == 0
                     val late = data.readInt()
                     val size = data.readInt()
+                    val startX = data.readFloat()
+                    val startZ = data.readFloat()
+                    val ground = Ground(width, startX.toDouble(), startZ.toDouble(), ByteArray(width * width).also(data::readFully))
                     val bytes = ByteArray(size * FIELDS * 2).also(data::readFully)
-                    Ghost(id, beatKira, late, size, ShortArray(size * FIELDS) { (bytes[2 * it].toInt() shl 8 or (bytes[2 * it + 1].toInt() and 255)).toShort() })
+                    Ghost(id, beatKira, late, size, ground, ShortArray(size * FIELDS) { (bytes[2 * it].toInt() shl 8 or (bytes[2 * it + 1].toInt() and 255)).toShort() })
                 }
             }
         }
     }
+}
+
+/** Le sol d'un vrai terrain, case par case, et la place où Kira y a commencé. L'adversaire commence en face. */
+class Ground(private val width: Int, val startX: Double, val startZ: Double, private val heights: ByteArray) {
+    val half = width / 2
+
+    /** Hauteur de la case, comptée depuis celle où l'on marche le plus. */
+    fun heightAt(x: Int, z: Int): Int = if (x in -half..half && z in -half..half) heights[(z + half) * width + x + half].toInt() else 0
 }
 
 /** Une situation de combat, en nombres comparables : un écart de un compte autant d'un côté que de l'autre. */
@@ -81,6 +93,10 @@ class Look(val item: Int, val hisItem: Int, val side: Float, val hisSide: Float,
 
     companion object {
         private const val ITEM = 6f
+        private val SPEED = System.getProperty("wspeed", "150").toFloat()
+        private val HURT = System.getProperty("whurt", "1000").toFloat()
+        private val LIFE = System.getProperty("wlife", "40").toFloat()
+        private val HIS_LIFE = System.getProperty("whlife", "80").toFloat()
         private const val HIS_ITEM = 1f
 
         fun of(get: (Int) -> Int): Look {
@@ -89,11 +105,12 @@ class Look(val item: Int, val hisItem: Int, val side: Float, val hisSide: Float,
             // De près, un demi-bloc change tout ; de loin, il en faut trois
             val scaled = 2 * minOf(distance, 5f) + (distance - 5).coerceIn(0f, 5f) + 0.35f * (distance - 10).coerceAtLeast(0f)
             fun recent(ticks: Int) = minOf(ticks, 12) / 3f
+            fun longAgo(ticks: Int) = recent(ticks) + (ticks - 12).coerceIn(0, 18) / HURT
             return Look(
-                get(s.ITEM), group(get(s.HIS_ITEM)), get(s.SIDE) / 150f, get(s.HIS_SIDE) / 200f, (get(Ghost.Done.YAW) / 120f).coerceIn(-3f, 3f),
+                get(s.ITEM), group(get(s.HIS_ITEM)), get(s.SIDE) / SPEED, get(s.HIS_SIDE) / 200f, (get(Ghost.Done.YAW) / 120f).coerceIn(-3f, 3f),
                 floatArrayOf(
-                    scaled, get(s.HIS_SPEED) / 150f, get(s.SPEED) / 150f, recent(get(s.HURT)), recent(get(s.HIS_HURT)), recent(get(s.CAST_AGO)),
-                    get(s.HOOK) * 1.5f, get(s.FIRE) * 2.5f, get(s.LIFE) / 40f, get(s.HIS_LIFE) / 80f, get(s.HIS_HOOK) * 0.8f, get(s.HIS_USE) * 1.2f,
+                    scaled, get(s.HIS_SPEED) / 150f, get(s.SPEED) / SPEED, longAgo(get(s.HURT)), longAgo(get(s.HIS_HURT)), recent(get(s.CAST_AGO)),
+                    get(s.HOOK) * 1.5f, get(s.FIRE) * 2.5f, get(s.LIFE) / LIFE, get(s.HIS_LIFE) / HIS_LIFE, get(s.HIS_HOOK) * 0.8f, get(s.HIS_USE) * 1.2f,
                     get(s.GROUND) * 0.6f, (get(s.HEIGHT) / 100f).coerceIn(-2.5f, 2.5f), minOf(get(s.HELD_FOR), 10) / 4f, get(Ghost.Done.CLICK) * 1f, (get(Ghost.Done.PITCH) / 150f).coerceIn(-3f, 3f)
                 )
             )

@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 import relire
+import terrains
 
 AIMED_PLACE = range(10, 18)   # la place de Kira que suit sa main, selon sa connexion
 HAND = 2            # sa main est en retard de deux ticks sur ce qu'il voit
@@ -30,7 +31,9 @@ KINDS = (('sword', SWORD), ('fish', ROD), ('bow', BOW), ('apple', APPLE), ('skul
 BUCKETS = (LAVA, WATER, EMPTY)
 CAST, POUR = 1, 2
 JITTER = 2
+LIFTED = 7
 CALM = 0.08
+MY_JUMPS, HIS_JUMPS = 0.16, 0.32    # ceux de Kira, les siens
 FIELDS = 28
 DIRECTIONS = [(f, s) for f in (-1, 0, 1) for s in (-1, 0, 1)]
 
@@ -156,7 +159,8 @@ def keys(place, yaw, state, hit):
 
 
 def since_near(hit, i):
-    return hit[max(0, i - 1):i + 4].any()
+    """Un recul, et non un saut : il se voit jusqu'à six ticks après l'annonce du coup."""
+    return hit[max(0, i - LIFTED):i + 4].any()
 
 
 def rows(duel):
@@ -203,8 +207,9 @@ def rows(duel):
     near = (item == SWORD) & (flat < 7)
     seen_ways = [shift(me, late + by) - shift(him, OWN_PLACE) for by in range(-JITTER, JITTER + 1)]
     yaw_error[near] = steadiest([off(yaw, way) for way in seen_ways])[near]
-    # On ne suit pas les sauts des yeux : le regard garde la hauteur du sol où se tiennent les deux joueurs
-    level = calm(shift(me, late)[:, 2]) - calm(shift(him, OWN_PLACE)[:, 2])
+    # Les yeux suivent à peine les sauts : le regard garde à peu près la hauteur du sol où se tiennent les deux joueurs
+    his_eyes, my_body = calm(shift(him, OWN_PLACE)[:, 2], HIS_JUMPS), calm(shift(me, late)[:, 2], MY_JUMPS)
+    level = my_body - his_eyes
     pitch_error = above(pitch, flat, level)
 
     pressed, _, jumps = keys(him, yaw, state, hit)
@@ -236,12 +241,12 @@ def above(pitch, flat, level):
     return pitch + np.degrees(np.arctan2(level + CHEST - EYES, flat))
 
 
-def calm(height):
-    """Hauteur moyenne des dernières secondes."""
+def calm(height, jumps):
+    """Hauteur moyenne des dernières secondes, plus la part des sauts que les yeux suivent."""
     out = height.copy()
     for i in range(1, len(out)):
         out[i] = out[i - 1] + CALM * (height[i] - out[i - 1])
-    return out
+    return out + jumps * (height - out)
 
 
 def miss(me, him, yaw, item, by):
@@ -279,13 +284,16 @@ def main():
         made = rows(duel)
         if made is not None:
             found.append((duel, *made))
+    grounds, maps = terrains.rebuild([duel for duel, _, _ in found])
     with gzip.open(sys.argv[1], 'wb', 9) as out:
-        out.write(struct.pack('>ii', len(found), FIELDS))
-        for duel, table, late in found:
+        out.write(struct.pack('>iii', len(found), FIELDS, terrains.SIZE))
+        for (duel, table, late), ground in zip(found, grounds):
             # Aucun nom : seulement l'ordre des duels et leur résultat, vu de Kira
-            out.write(struct.pack('>iii', duel.result == 'gagne', late, table.shape[1]))
+            start = duel.ticks[0].me
+            out.write(struct.pack('>iiiff', duel.result == 'gagne', late, table.shape[1], start.x, start.z))
+            out.write(ground.tobytes())
             out.write(table.tobytes())
-    print(f'{len(found)} adversaires, {sum(t.shape[1] for _, t, _ in found) / 1200:.0f} minutes')
+    print(f'{len(found)} adversaires, {sum(t.shape[1] for _, t, _ in found) / 1200:.0f} minutes, {maps} terrains')
 
 
 if __name__ == '__main__':
