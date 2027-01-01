@@ -4,6 +4,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Trajectoire d'un projectile, telle que Minecraft la calcule : à chaque tick il avance, ralentit un
@@ -33,6 +34,22 @@ class Projectile private constructor(
             angle = atan2(height + fall, distance)
         }
         return Shot(-Math.toDegrees(angle).toFloat(), ticks)
+    }
+
+    /** Places d'un lancer fait sous l'angle [pitch], tick après tick : blocs parcourus à l'horizontale, puis hauteur. */
+    fun path(pitch: Double): Sequence<Pair<Double, Double>> = sequence {
+        val angle = Math.toRadians(-pitch)
+        var forward = speed * cos(angle)
+        var up = speed * sin(angle)
+        var x = 0.0
+        var y = 0.0
+        while (true) {
+            x += forward
+            y += up
+            yield(x to y)
+            forward *= drag
+            up = up * drag - gravity
+        }
     }
 
     companion object {

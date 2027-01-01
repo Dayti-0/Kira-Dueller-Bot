@@ -32,9 +32,9 @@ private fun arena(world: World) {
     }
 }
 
-/** Une tour de planches de trois blocs de côté, au milieu. */
-private fun tower(world: World, height: Int) {
-    for (x in -1..1) for (z in -1..1) for (y in FLOOR until FLOOR + height) world.setBlock(x, y, z, Blocks.planks)
+/** Une tour de planches au milieu, large de un ou trois blocs. */
+private fun tower(world: World, height: Int, reach: Int) {
+    for (x in -reach..reach) for (z in -reach..reach) for (y in FLOOR until FLOOR + height) world.setBlock(x, y, z, Blocks.planks)
 }
 
 /** « début,fin,départ,durée » : largeurs de la bordure en blocs, puis secondes. */
@@ -54,7 +54,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     val world = WorldClient().also(::arena)
     val otherWorld = WorldClient().also(::arena)
     val worlds = listOf<World>(world, otherWorld)
-    worlds.forEach { tower(it, style.tower) }
+    worlds.forEach { tower(it, style.tower, style.towerReach) }
     val server = Server(world, kira, rival)
     val eyes = KiraClient(server, kira, world)
     eyes.me.rotationYaw = 180f

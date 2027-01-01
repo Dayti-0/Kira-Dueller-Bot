@@ -39,7 +39,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
     protected val opponentWatch = OpponentWatch(values)
     protected val bow = BowShooter()
     protected val parry = SwordParry()
-    private val rod = RodTactics(rodParams, opponentWatch, bow)
+    protected val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val approach = Approach(opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch)
@@ -159,7 +159,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
 
         if (tryRod(player, opponent, distance)) return
         if (canShoot && tryBow(player, distance, turnsAway)) return
-        if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, distance, turnsAway)
+        if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, opponent, distance, turnsAway)
     }
 
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
@@ -216,11 +216,10 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
 
     // --- Pas de côté
 
-    private fun strafe(player: EntityPlayer, distance: Float, turnsAway: Boolean) {
+    private fun strafe(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean) {
         when {
             turnsAway -> Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
-            distance < Strafe.MIN_DISTANCE -> Strafe.stop()
-            else -> Strafe.wander()
+            else -> Strafe.around(opponent, distance)
         }
     }
 

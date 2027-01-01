@@ -58,6 +58,9 @@ data class Style(
     /** Il passe le duel en haut d'une tour de cette hauteur, au milieu du terrain. */
     val tower: Int = 0,
 
+    /** Blocs de chaque côté de lui, là-haut. */
+    val towerReach: Int = 0,
+
     /** Ce que valent ses coups par rapport à ceux de Kira : pour comparer deux façons de jouer, rien ne vaut un duel serré. */
     val strength: Double = 1.0
 ) {
@@ -80,6 +83,9 @@ data class Style(
             "advance" -> style.copy(advance = value)
             "retreat" -> style.copy(retreat = value)
             "tap" -> style.copy(tap = value)
+            "tower" -> style.copy(tower = value.toInt())
+            "reach" -> style.copy(towerReach = value.toInt())
+            "bow" -> style.copy(bowFrom = value)
             "flee" -> style.copy(flee = value)
             "strength" -> style.copy(strength = value)
             else -> error("Réglage inconnu : $key")
@@ -132,6 +138,9 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private var tapUntil = 0
     private var isHopping = true
     private var retreatTo = 0.0
+
+    /** Encore en haut de sa tour. Une fois tombé, il se bat comme les autres. */
+    private val isUp get() = style.tower > 0 && me.posY - him.posY > 2.4 && me.onGround
 
     private val life get() = me.health + me.absorptionAmount
     private fun count(slot: Int) = me.inventory.mainInventory[slot]?.stackSize ?: 0
@@ -262,7 +271,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     // --- Jambes
 
     private fun steer(distance: Double): Pair<Double, Double> {
-        if (style.tower > 0) return 0.0 to 0.0
+        if (isUp) return 0.0 to 0.0
         if (style.refuses) return keepAway(distance)
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
         if (act == Act.FLEE) return 1.0 to 0.0
