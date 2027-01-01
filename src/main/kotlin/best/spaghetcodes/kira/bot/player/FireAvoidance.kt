@@ -33,27 +33,56 @@ object FireAvoidance {
         val fires = firesAround(player)
         stay = if (fires.any { isTouched(it, player.posX, player.posY, player.posZ) }) stay + 1 else 0
         if (fires.isEmpty()) return
+        if (isInLava(player) && leaveLava(player, fires)) return
         val plan = Plan(player, opponent, fires, lavaMargin, ticks)
         if (plan.isSafe) return
 
         val best = plan.best()
-        Keys.force(Key.FORWARD, best.forward > 0)
-        Keys.force(Key.BACK, best.forward < 0)
-        Keys.force(Key.LEFT, best.left > 0)
-        Keys.force(Key.RIGHT, best.left < 0)
-        Keys.force(Key.JUMP, best.jumps)
+        hold(best, best.jumps)
+    }
+
+    /** Gagne le bord le plus proche, même si l'adversaire est de l'autre côté. Faux s'il n'y a pas de sortie. */
+    private fun leaveLava(player: EntityPlayer, fires: List<BlockPos>): Boolean {
+        val ground = WorldUtils.groundBelow(player)
+        val wanted = Walk.Input(
+            (if (Keys.isHeld(Key.FORWARD)) 1 else 0) - (if (Keys.isHeld(Key.BACK)) 1 else 0),
+            (if (Keys.isHeld(Key.LEFT)) 1 else 0) - (if (Keys.isHeld(Key.RIGHT)) 1 else 0), Keys.isHeld(Key.JUMP)
+        )
+        val best = LavaExit.find(
+            wanted, { Walk(player, ground) },
+            isInLava = { isInLava(it.x, it.y, it.z) },
+            isOut = { walk -> fires.none { isTouched(it, walk.x, walk.y, walk.z) } },
+            isOpen = { way, length ->
+                val direction = Movement.direction(player, way.forward, way.left)
+                val needed = length.coerceAtMost(ROOM.toDouble())
+                direction != null && WorldUtils.roomTowards(player, direction, ROOM) >= floor(needed * 2) / 2
+            }
+        )?.input ?: return false
+        hold(best, jumps = isLavaAt(player.posX, player.posY + 1, player.posZ))
+        return true
+    }
+
+    private fun hold(way: Walk.Input, jumps: Boolean) {
+        Keys.force(Key.FORWARD, way.forward > 0)
+        Keys.force(Key.BACK, way.forward < 0)
+        Keys.force(Key.LEFT, way.left > 0)
+        Keys.force(Key.RIGHT, way.left < 0)
+        Keys.force(Key.JUMP, jumps)
     }
 
     /** Vrai si le joueur a les pieds dans la lave : il y brûle, et n'y avance presque plus. */
-    fun isInLava(player: EntityPlayer): Boolean {
-        val y = floor(player.posY + 0.01).toInt()
-        for (x in floor(player.posX - BODY).toInt()..floor(player.posX + BODY).toInt()) {
-            for (z in floor(player.posZ - BODY).toInt()..floor(player.posZ + BODY).toInt()) {
-                if (mc.theWorld.getBlockState(BlockPos(x, y, z)).block in LAVAS) return true
-            }
-        }
-        return false
+    fun isInLava(player: EntityPlayer): Boolean = isInLava(player.posX, player.posY, player.posZ)
+
+    /** Vrai s'il reste de la lave à moins de deux blocs : elle reviendrait dès l'eau reprise. */
+    fun isLavaNear(player: EntityPlayer): Boolean {
+        val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
+        return BlockPos.getAllInBox(feet.add(-NEAR, 0, -NEAR), feet.add(NEAR, 1, NEAR)).any { mc.theWorld.getBlockState(it).block in LAVAS }
     }
+
+    private fun isInLava(x: Double, y: Double, z: Double): Boolean =
+        listOf(x - BODY, x + BODY).any { side -> listOf(z - BODY, z + BODY).any { isLavaAt(side, y, it) } }
+
+    private fun isLavaAt(x: Double, y: Double, z: Double): Boolean = mc.theWorld.getBlockState(BlockPos(x, y + 0.01, z)).block in LAVAS
 
     private fun firesAround(player: EntityPlayer): List<BlockPos> {
         val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
@@ -155,6 +184,9 @@ object FireAvoidance {
     private const val BODY = 0.2
 
     private const val RADIUS = 4
+
+    /** Rayon, en blocs, où la lave rejoint encore le joueur. */
+    private const val NEAR = 2
     private const val TICKS = 12
     private const val ROOM = 2
 

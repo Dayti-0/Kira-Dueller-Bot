@@ -43,6 +43,22 @@ class Walk(
     /** La même marche, à continuer autrement. */
     fun copy(): Walk = Walk(x, y, z, ground, motionX, motionY, motionZ, yaw, walkSpeed, isUsingItem).also { it.isOnGround = isOnGround }
 
+    /**
+     * Avance d'un tick dans la lave : cinq fois moins vite qu'à pied, et courir n'y change rien.
+     */
+    fun wade(input: Input) {
+        val angle = Math.toRadians(yaw.toDouble())
+        if (input.jumps) motionY += SWIM_PUSH
+        push(input, -sin(angle), cos(angle), AIR_SPEED)
+        x += motionX
+        y = maxOf(y + motionY, ground)
+        z += motionZ
+        isOnGround = y <= ground
+        motionX *= LAVA_DRAG
+        motionY = if (isOnGround) 0.0 else motionY * LAVA_DRAG - LAVA_GRAVITY
+        motionZ *= LAVA_DRAG
+    }
+
     /** Avance d'un tick. */
     fun step(input: Input) {
         val isSprinting = input.forward > 0 && !isUsingItem
@@ -89,6 +105,9 @@ class Walk(
         const val GRAVITY = 0.08
         const val FALL_DRAG = 0.98
         const val AIR_DRAG = 0.91
+        const val LAVA_DRAG = 0.5
+        const val LAVA_GRAVITY = 0.02
+        const val SWIM_PUSH = 0.04
 
         /** Celui de presque tous les blocs. */
         const val GROUND_DRAG = 0.546

@@ -30,4 +30,12 @@ class FlaskThrowTest {
     fun `right next to him the bot takes part of its own flask`() {
         assertTrue(best(2.5, closing = 0.0).onMe >= 0.2)
     }
+
+    @Test
+    fun `running after a short throw leads the bot into its flask`() {
+        // Repoussé par une flèche, l'adversaire n'est plus où la potion tombe : le bot, lui, y court
+        val flask = best(7.0, closing = 0.2)
+        assertTrue(FlaskThrow.onMeIfRushing(flask.pitch, 7.0, closing = -0.1, pace = 0.28) > 0.05)
+        assertTrue(FlaskThrow.onMeIfRushing(best(13.0, closing = 0.28).pitch, 13.0, closing = 0.28, pace = 0.0) <= 0.05)
+    }
 }

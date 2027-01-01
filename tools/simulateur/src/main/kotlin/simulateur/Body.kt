@@ -58,7 +58,7 @@ fun EntityLivingBase.age() {
 private fun EntityPlayer.walk(strafe: Double, forward: Double) {
     val friction = if (onGround) 0.546 else 0.91
     fun level(potion: Potion) = (getActivePotionEffect(potion)?.amplifier ?: -1) + 1
-    val pace = (1 + 0.2 * level(Potion.moveSpeed)) * (1 - 0.15 * level(Potion.moveSlowdown)).coerceAtLeast(0.0)
+    val pace = (1 + 0.2 * maxOf(level(Potion.moveSpeed), Kit.speed)) * (1 - 0.15 * level(Potion.moveSlowdown)).coerceAtLeast(0.0)
     val push = if (onGround) pace * (if (isSprinting) 0.13 else 0.1) else if (isSprinting) 0.026 else 0.02
     val length = sqrt(strafe * strafe + forward * forward)
     if (length >= 0.01) {

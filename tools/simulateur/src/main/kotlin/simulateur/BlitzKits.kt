@@ -68,6 +68,7 @@ object BlitzStock {
             val items = of(player).items.filterNot { isBare && !Weapon.isWeapon(it) && it.item !== Items.bow && it.item !== Items.arrow }
             items.forEachIndexed { slot, stack -> slots[slot] = stack }
             slots[7] = slots[7] ?: ItemStack(Blocks.planks, 64)
+            if (System.getProperty("rod") == "true") slots[8] = ItemStack(Items.fishing_rod)
             return@also
         }
         // L'adversaire simulé ne se sert que de son arme et de son arc

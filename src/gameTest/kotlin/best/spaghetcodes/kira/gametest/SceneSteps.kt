@@ -639,6 +639,15 @@ suspend fun Steps.uhcLavaTrap() {
     )
 }
 
+/** Une lave versée sur lui en plein combat : il gagne le bord le plus proche au lieu d'y avancer vers l'adversaire. */
+suspend fun Steps.uhcLavaAssault() {
+    val duel = scene(BotMode.UHC, Scene.LAVA_ASSAULT, seconds = 45) { it.assaults >= 6 } ?: return
+    explain(
+        Report.check("UHC : il sort vite des laves versées sur lui", duel.assaults >= 3 && duel.lavaTicks <= 30 * duel.assaults, "${duel.lavaTicks} ticks dedans pour ${duel.assaults} laves, ${duel.bucketUses}"),
+        Report.check("UHC : ces laves ne l'empêchent pas de se battre", duel.swordHits >= 5, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
 suspend fun Steps.uhcSiege() {
     val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return

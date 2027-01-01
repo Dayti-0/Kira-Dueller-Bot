@@ -251,11 +251,12 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             if (count(Kit.APPLES) > 0 && (life <= style.appleAt && isCalm || life <= 5)) return start(if (Chance.nextDouble() < style.flee) Act.FLEE else Act.APPLE)
         }
         // Touché, il casse l'enchaînement d'un coup de canne avant que Kira ne revienne
-        if (count(Kit.ROD) > 0 && me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
+        val hasRod = count(Kit.ROD) > 0
+        if (hasRod && me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
         if (distance < SWORD_RANGE && !style.refuses) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
         if (ticks < nextDecision || ticks < fightsUntil && distance < 4.5) return
         nextDecision = ticks + between(2, 6)
-        if (count(Kit.ROD) > 0 && distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
+        if (hasRod && distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
             lead = style.lead + Chance.nextGaussian() * 0.25
             return start(Act.CAST)
         }
@@ -279,6 +280,8 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (style.refuses) return keepAway(distance)
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
         if (act == Act.FLEE) return 1.0 to 0.0
+        // Au bord du vide, il revient vers le milieu, sauf si Kira est de l'autre côté
+        if (Kit.isPlatform && hypot(me.posX, me.posZ) > NEAR_VOID) return (if (me.posX * (him.posX - me.posX) + me.posZ * (him.posZ - me.posZ) < 0) 1.0 else -1.0) to 0.0
         if (act == Act.APPLE) return -1.0 to side.toDouble()
         if (ticks in tapFrom until tapUntil) return 0.0 to side.toDouble()
         if (distance > 9.5 || distance < 3.6 || ticks < fightsUntil) return 1.0 to side.toDouble()
@@ -327,6 +330,9 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
 
         /** Le terrain est un losange : au-delà, il tourne le dos au bord. */
         val EDGE = HALF * 1.3
+
+        /** Sur la plateforme, place où il pense d'abord à ne pas tomber. */
+        const val NEAR_VOID = 5.5
 
         /** Le temps de réagir au coup reçu. */
         const val COUNTER_TIME = 6

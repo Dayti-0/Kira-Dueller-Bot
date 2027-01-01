@@ -33,6 +33,9 @@ object FlaskThrow {
     fun best(distance: Double, closing: Double, backing: Double, delay: Double): Throw =
         PITCHES.map { fly(it.toFloat(), distance - closing * delay, closing, backing) }.maxByOrNull { it.worth }!!
 
+    /** Part de ce lancer que recevrait le bot s'il courait vers l'adversaire, à [pace] blocs par tick, dès la potion partie. */
+    fun onMeIfRushing(pitch: Float, distance: Double, closing: Double, pace: Double): Double = fly(pitch, distance, closing, -pace).onMe
+
     private fun fly(pitch: Float, distance: Double, closing: Double, backing: Double): Throw {
         val ahead = cos(Math.toRadians(pitch.toDouble()))
         val up = -sin(Math.toRadians(pitch - RAISED))

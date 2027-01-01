@@ -250,6 +250,11 @@ enum class Rules(
         (it.block === Blocks.lava || it.block === Blocks.flowing_lava) && it.block.getMetaFromState(it) == 0
     }
 
+    /** Verse une lave à [place], ou l'enlève. Ce qui en a coulé sèche ensuite tout seul. */
+    fun setLava(world: WorldServer, place: BlockPos, isPoured: Boolean) {
+        world.setBlockState(place, if (isPoured) Blocks.flowing_lava.defaultState else Blocks.air.defaultState)
+    }
+
     /** Enlève tout ce que les joueurs ont posé ou versé. */
     fun clear(world: WorldServer) = fill(world, false, 1 - HALF_WIDTH until HALF_WIDTH, 0..4, 1 - HALF_LENGTH until HALF_LENGTH)
 

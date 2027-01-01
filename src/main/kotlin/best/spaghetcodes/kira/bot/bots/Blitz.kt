@@ -79,6 +79,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private var trapAt = -TNT_MS
     private var burnAt = 0L
     private var tntDuds = 0
+    private var arrowAt = 0L
 
     // Les potions de force de l'adversaire
     private var furies = 0
@@ -321,10 +322,10 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     /**
      * Vrai si la potion atteindrait l'adversaire, et lui seul. Repoussé ou en l'air, l'un des deux ne sera plus au même
-     * endroit quand elle éclatera ; derrière des planches, elle éclaterait dessus.
+     * endroit quand elle éclatera, et une flèche encore en vol le repousserait ; derrière des planches, elle éclaterait dessus.
      */
     private fun isGoodThrow(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        distance in HARM_DISTANCE && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
+        distance in HARM_DISTANCE && now() - arrowAt > ARROW_MS && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
             canShoot(player, opponent) && flaskThrow(player, opponent, distance).worth >= GOOD_THROW
 
     /** Jette la potion sur l'adversaire, sans avancer : de trop près, le bot la prendrait aussi. */
@@ -359,8 +360,15 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         Mouse.releaseRight()
         Aim.heldPitch = null
         Inventory.select("sword")
+        // Courir vers l'adversaire pendant que la potion vole pourrait mener le bot dedans : il attend alors qu'elle éclate
+        val isTooClose = FlaskThrow.onMeIfRushing(flask.pitch, distanceToOpponent().toDouble(), closingOf(player, opponent, distanceToOpponent()), RUSH) > SPILL
+        if (isTooClose) waitUntil(flask.ticks * 50 + Bot.serverDelayMs.toInt()) { distanceToOpponent() < CONTACT }
         Movement.stopBackward()
         Movement.startForward()
+    }
+
+    override fun onArrowShot() {
+        arrowAt = now()
     }
 
     private fun flasks(): Int = Inventory.count(Inventory.HOTBAR) { it.item is ItemPotion }
@@ -590,6 +598,13 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         /** Part de la potion qui compte comme un bon lancer, et distances où il vaut la peine d'y penser. */
         const val GOOD_THROW = 0.6
         val HARM_DISTANCE = 6f..18f
+
+        /** Course du bot, en blocs par tick, et part de sa propre potion qu'il accepte de prendre. */
+        const val RUSH = 0.28
+        const val SPILL = 0.05
+
+        /** Vol d'une flèche, et recul de celui qu'elle touche. */
+        const val ARROW_MS = 900L
 
         /** Le temps que la potion éclate et que le jeu montre son effet. */
         const val FLASK_ANSWER_MS = 900L

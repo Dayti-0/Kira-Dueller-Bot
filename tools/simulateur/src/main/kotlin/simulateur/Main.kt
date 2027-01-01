@@ -14,9 +14,11 @@ import net.minecraft.world.border.WorldBorder
 import java.io.File
 import java.util.Locale
 import java.util.function.LongSupplier
+import kotlin.math.hypot
 
 private const val TICK = 50.0
-private const val FLOOR = 72
+internal const val FLOOR = 72
+private const val PLATFORM = 7
 
 /** La moitié de la largeur du terrain. */
 internal val HALF = System.getProperty("half")?.toInt() ?: 40
@@ -24,8 +26,12 @@ private val MAX_MINUTES = System.getProperty("minutes")?.toDouble() ?: 8.0
 
 private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer)
 
-/** Un terrain plat, entouré de murs. */
+/** Un terrain plat, entouré de murs, ou la plateforme du Sumo. */
 private fun arena(world: World) {
+    if (Kit.isPlatform) {
+        for (x in -PLATFORM..PLATFORM) for (z in -PLATFORM..PLATFORM) if (hypot(x.toDouble(), z.toDouble()) <= PLATFORM + 0.3) world.setBlock(x, FLOOR - 1, z, Blocks.stone)
+        return
+    }
     for (x in -HALF..HALF) for (z in -HALF..HALF) {
         world.setBlock(x, FLOOR - 1, z, Blocks.stone)
         if (x == -HALF || x == HALF || z == -HALF || z == HALF) for (y in FLOOR..FLOOR + 6) world.setBlock(x, y, z, Blocks.stone)
@@ -45,8 +51,9 @@ private var startsAt = 10_000.0
 
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
-    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), minOf(32.0, HALF - 1.5), kiraDelay)
-    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -minOf(32.0, HALF - 1.5), style.delayMs)
+    val start = if (Kit.isPlatform) 4.5 else minOf(32.0, HALF - 1.5)
+    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), start, kiraDelay)
+    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -start, style.delayMs)
     rival.strength = style.strength
     kira.other = rival
     rival.other = kira
@@ -83,7 +90,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
         if (rivalAt < kiraAt) { rivalTurn(); kiraTurn() } else { kiraTurn(); rivalTurn() }
         tick++
     }
-    val won = if (!server.isOver) null else kira.health > 0
+    val won = if (!server.isOver) null else !server.hasLost(kira)
     startsAt += tick * TICK + 1000
     Clock.set(startsAt)
     if (won != null) eyes.say(if (won) "     Kira WINNER!  Rival" else "     Rival WINNER!  Kira")

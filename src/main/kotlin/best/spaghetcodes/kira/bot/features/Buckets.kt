@@ -3,6 +3,7 @@ package best.spaghetcodes.kira.bot.features
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.ScriptScope
 import best.spaghetcodes.kira.bot.player.Aim
+import best.spaghetcodes.kira.bot.player.FireAvoidance
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
@@ -166,6 +167,9 @@ class Buckets {
 
     private var poured: Poured? = null
 
+    /** Jusque-là, l'eau versée dans la lave reste au sol. */
+    private var soaksUntil = 0L
+
     private fun remember(liquid: Set<Block>, point: Vec3, stayMs: Int) {
         poured = Poured(liquid, BlockPos(point.xCoord, point.yCoord + 0.01, point.zCoord), Clock.now() + stayMs, Clock.now() + FORGET_MS)
     }
@@ -190,7 +194,7 @@ class Buckets {
     fun canTakeLava(player: EntityPlayer): Boolean = canTake(player, LAVAS)
 
     /** Vrai s'il a un seau vide et une source d'eau à portée, la sienne ou celle de l'adversaire. */
-    fun canTakeWater(player: EntityPlayer): Boolean = canTake(player, WATERS)
+    fun canTakeWater(player: EntityPlayer): Boolean = Clock.now() >= soaksUntil && canTake(player, WATERS)
 
     private fun canTake(player: EntityPlayer, liquid: Set<Block>): Boolean =
         Clock.now() >= retryAt && Inventory.find { it.item === Items.bucket } >= 0 && nearestSource(player, liquid) != null
@@ -276,7 +280,10 @@ class Buckets {
 
     // --- L'eau
 
-    /** Verse l'eau à ses pieds, attend d'être éteint, puis la reprend. */
+    /**
+     * Verse l'eau à ses pieds, attend d'être éteint, puis la reprend. Près d'une lave, il la laisse un moment : reprise
+     * aussitôt, la lave reviendrait sous ses pieds. En coulant, l'eau la change en pierre.
+     */
     fun extinguish(player: EntityPlayer) = gesture.run {
         val slot = Inventory.find { it.item === Items.water_bucket }
         takeInHand(slot)
@@ -287,7 +294,9 @@ class Buckets {
         lookDown(88..90)
         waitForServer(player)
         if (click(slot)) {
-            remember(WATERS, player.positionVector, 0)
+            val stayMs = if (FireAvoidance.isLavaNear(player)) LAVA_SOAK_MS else 0
+            remember(WATERS, player.positionVector, stayMs)
+            soaksUntil = Clock.now() + stayMs
             waitUntil(MAX_SOAK_MS) { !player.isBurning }
             if (canTakeBack(player)) poured?.let { scoop(player, it) }
         }
@@ -426,6 +435,9 @@ class Buckets {
         const val URGENT_AIM_MS = 700
         const val MAX_CLICK_MS = 400
         const val MAX_SOAK_MS = 400
+
+        /** L'eau gagne un bloc tous les cinq ticks : assez pour atteindre les laves voisines. */
+        const val LAVA_SOAK_MS = 1000
 
         /** Le temps que le serveur montre si le liquide est repris. */
         const val RETRY_MS = 1000L
