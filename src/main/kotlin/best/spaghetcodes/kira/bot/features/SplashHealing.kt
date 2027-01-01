@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.features
 
+import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -31,8 +32,10 @@ import kotlin.math.sin
  * @param effects ce que doit faire la potion
  * @param isHasty jette dès que le regard est à peu près posé, sans saut ni détour : la potion rend un peu moins, mais le bot
  * tourne moins longtemps le dos. Avec les trois ou quatre petites potions d'un kit de Blitz, c'est ce qui compte le plus
+ * @param accepts laisse de côté les potions dont le bot ne veut pas maintenant, même si elles ont l'un de ces effets
  */
-class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false,
+class SplashHealing(
+    private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false,
     private val accepts: (ItemStack) -> Boolean = { true }
 ) {
 
@@ -51,7 +54,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
 
     /** Une potion vient de partir : la vie va remonter d'ici un instant. */
     val isHealing: Boolean
-        get() = Clock.now() - thrownAt < ARRIVAL_MS
+        get() = Clock.now() - thrownAt < ARRIVAL_MS + if (isHasty) Bot.serverDelayMs else 0
 
     fun has(): Boolean = findPotion() >= 0
 

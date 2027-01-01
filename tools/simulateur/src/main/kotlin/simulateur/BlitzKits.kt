@@ -149,7 +149,7 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
             if (!isSafe && inFire % 10 == 1) { wound(server, 1.0); self.other.tally.fireDamage++ }
         } else inFire = 0
         val isOnFire = burning > 0
-        if (isOnFire != wasOnFire) { wasOnFire = isOnFire; server.tellBoth { burns(self, isOnFire) } }
+        if (isOnFire != wasOnFire) { wasOnFire = isOnFire; server.tellBoth { burns(this@BlitzBody.self, isOnFire) } }
         if (burning > 0 && burning-- % 20 == 0 && !isSafe) { wound(server, 1.0); self.other.tally.fireDamage++ }
     }
 
@@ -220,7 +220,7 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
         val color = swirls()
         val most = maxHealth.toFloat()
         val hunger = food.toInt()
-        server.tellBoth { effects(self, copies.map { PotionEffect(it.potionID, it.duration, it.amplifier) }, color, most, hunger) }
+        server.tellBoth { effects(this@BlitzBody.self, copies.map { PotionEffect(it.potionID, it.duration, it.amplifier) }, color, most, hunger) }
     }
 
     private fun swirls(): Int {

@@ -28,6 +28,7 @@ import best.spaghetcodes.kira.bot.player.Projectile
 import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
@@ -74,6 +75,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private var poisonedAt = 0L
     private var eggFailures = 0
     private var milkAt = 0L
+    private var comingAt = Clock.now()
     private var trapAt = -TNT_MS
     private var burnAt = 0L
     private var tntDuds = 0
@@ -105,7 +107,12 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override val areHandsFree: Boolean
         get() = super.areHandsFree && !isUsingItems && !breach.isActive
 
+    /** Vrai si l'adversaire ne vient pas vers le bot, depuis un moment : il a le temps pour un geste, et besoin d'aller vite. */
+    private val isIdle: Boolean
+        get() = now() - comingAt >= IDLE_MS
+
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        if (closingOf(player, opponent, distance) > COMING || distance < CONTACT) comingAt = now()
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive && usesMilk(player, opponent, distance)) return
         if (evade(player, opponent, distance)) return
@@ -130,11 +137,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             now() < flaskLandsAt
         if (isFurious && !wasFurious) furies++
         wasFurious = isFurious
-        // Rien ne s'est passé : la potion est tombée à côté, le bot peut en jeter une autre
-        if (flaskLandsAt != 0L && now() >= flaskLandsAt) {
-            flaskLandsAt = 0L
-            if (PotionSwirls.POISON !in swirls && PotionSwirls.WITHER !in swirls) throwAgainAt = 0L
-        }
+        if (now() >= flaskLandsAt) flaskLandsAt = 0L
         val wantsToRun = evasion.isWanted(player, distance, isFurious || isSuffering, isWary(player, opponent, distance), beasts.hostile(player, isBlastProof = plan.trapDistance != null))
         if (!wantsToRun) {
             evasion.stop()
@@ -181,7 +184,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             begin { drink { Inventory.find { it.item === Items.milk_bucket } } }
             return true
         }
-        val isSick = player.activePotionEffects.any { it.potionID in SICKNESS && it.duration > SICK_TICKS }
+        val isSick = player.activePotionEffects.any { it.potionID in (if (distance > CONTACT) SICKNESS else URGENT) && it.duration > SICK_TICKS }
         val isStrong = PotionSwirls.of(opponent).any { it in STRENGTHS }
         if (isSick || isStrong && distance <= MILK_REACH) begin { splashDown(::milkSlot) }
         else if (isStrong && canShoot(player, opponent) && flaskThrow(player, opponent, distance).let { it.onHim >= MILK_SHARE }) begin { throwAtHim(::milkSlot) }
@@ -224,9 +227,9 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             player.isBurning && fireproofSlot() >= 0 -> begin { splashDown(::fireproofSlot) }
             isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink { Potions.find(*HEALING, splash = false) } }
             isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
-            wantsBoost(distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
+            wantsBoost(distance) && best.spaghetcodes.kira.bot.Tune.f("nob",0.0)==0.0 && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
             distance >= DRINK_BOOST_DISTANCE && now() >= retryAt && boostToDrink() >= 0 -> begin { drink(::boostToDrink) }
-            now() >= throwAgainAt && harmfulSlot() >= 0 && isGoodThrow(player, opponent, distance) -> begin { throwAtHim(::harmfulSlot) }
+            now() >= throwAgainAt && harmfulSlot() >= 0 && isFreshEffect(opponent) && (!plan.harmsIdleOnly || isIdle) && isGoodThrow(player, opponent, distance) -> begin { throwAtHim(::harmfulSlot) }
             burns(player, opponent, distance) -> begin { burnAt = now() + FIRE_MS; place(::fireSlot) { groundPitch(distanceToOpponent() - AHEAD) } }
             explodes(player, distance) -> begin { layTnt() }
             distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
@@ -253,8 +256,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private fun isUsefulBoost(stack: ItemStack): Boolean {
         val player = mc.thePlayer ?: return false
         val boosts = BOOSTS.filter { boost -> effectsOf(stack).any { it.potionID == boost.id } }
-        return boosts.isNotEmpty() && boosts.none { best.spaghetcodes.kira.bot.Tune.f("no${it.id}",0.0)>0 } && boosts.none(player::isPotionActive)
+        return boosts.isNotEmpty() && boosts.none { best.spaghetcodes.kira.bot.Tune.f("no${it.id}",0.0)>0 } && boosts.none(player::isPotionActive) && (!isFast(stack) || isIdle)
     }
+
+    /** Vitesse II et plus : en plein échange elle fait perdre ses distances au bot. Elle sert à rattraper qui ne vient pas. */
+    private fun isFast(stack: ItemStack): Boolean = effectsOf(stack).any { it.potionID == Potion.moveSpeed.id && it.amplifier > 0 }
 
     private fun effectsOf(stack: ItemStack?): List<PotionEffect> = (stack?.item as? ItemPotion)?.getEffects(stack).orEmpty()
 
@@ -306,19 +312,26 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     private fun harmfulSlot(): Int = Potions.find(*HARMFUL, splash = true)
 
+    /** Faux tant que ses volutes montrent que l'adversaire a déjà cet effet : une potion jetée par-dessus serait perdue. */
+    private fun isFreshEffect(opponent: EntityPlayer): Boolean {
+        val stack = mc.thePlayer?.inventory?.getStackInSlot(harmfulSlot().takeIf { it >= 0 } ?: return false)
+        val swirls = PotionSwirls.of(opponent)
+        return effectsOf(stack).none { it.potionID in swirls }
+    }
+
     /**
      * Vrai si la potion atteindrait l'adversaire, et lui seul. Repoussé ou en l'air, l'un des deux ne sera plus au même
      * endroit quand elle éclatera ; derrière des planches, elle éclaterait dessus.
      */
     private fun isGoodThrow(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        distance in HARM_DISTANCE && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
-            canShoot(player, opponent) && flaskThrow(player, opponent, distance).worth >= GOOD_THROW
+        distance >= best.spaghetcodes.kira.bot.Tune.f("near", 6.0) && distance <= best.spaghetcodes.kira.bot.Tune.f("far", 18.0) && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
+            canShoot(player, opponent) && flaskThrow(player, opponent, distance).worth >= best.spaghetcodes.kira.bot.Tune.f("worth", 0.6)
 
     /** Jette la potion sur l'adversaire, sans avancer : de trop près, le bot la prendrait aussi. */
     private fun throwAtHim(slot: () -> Int) = action.run {
         val player = mc.thePlayer ?: return@run
         val opponent = match.opponent ?: return@run
-        throwAgainAt = now() + harmfulMs()
+        throwAgainAt = now() + FLASK_ANSWER_MS + Bot.serverDelayMs
         milkAt = now() + MILK_PAUSE_MS
         Mouse.stopClicking()
         Mouse.releaseRight()
@@ -351,12 +364,6 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     }
 
     private fun flasks(): Int = Inventory.count(Inventory.HOTBAR) { it.item is ItemPotion }
-
-    /** Une potion jetée par-dessus une autre du même effet serait perdue : autant attendre qu'il passe. */
-    private fun harmfulMs(): Long {
-        val ticks = effectsOf(mc.thePlayer?.inventory?.getStackInSlot(harmfulSlot().coerceAtLeast(0))).maxOfOrNull { it.duration } ?: 0
-        return ticks * 50L * USUAL_SHARE_PERCENT / 100
-    }
 
     /** Case d'un œuf dont le monstre se bat. Les vaches, poules, chevaux et autres ne feraient que perdre du temps. */
     private fun eggSlot(): Int = Inventory.find { it.item is ItemMonsterPlacer && (it.metadata !in PEACEFUL || match.kit == BlitzKit.JOCKEY) }
@@ -522,6 +529,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         /** Ce qu'il enlève à l'adversaire. */
         val STRENGTHS = setOf(PotionSwirls.STRENGTH, PotionSwirls.RESISTANCE, PotionSwirls.REGENERATION, PotionSwirls.SPEED)
         const val SICK_TICKS = 50
+
+        /** Ceux-là font perdre de la vie ou empêchent de courir : même au contact, mieux vaut s'en laver. */
+        val URGENT = setOf(15, 17, 19, 20)
+        const val IDLE_MS = 1500L
+        const val COMING = 0.1
         const val LONG_SICK_TICKS = 80
         const val MILK_REACH = 3.4f
         const val MILK_SHARE = 0.3
@@ -575,9 +587,6 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         /** Le temps que la potion éclate et que le jeu montre son effet. */
         const val FLASK_ANSWER_MS = 900L
         const val POISON_MS = 6000L
-
-        /** Un effet jeté dure rarement tout son temps : il dépend d'où la potion éclate. */
-        const val USUAL_SHARE_PERCENT = 70
 
         /** Le nom interne des œufs qui font apparaître un monstre. */
         const val EGG = "monsterPlacer"

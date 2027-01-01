@@ -9,12 +9,15 @@ package best.spaghetcodes.kira.bot
  * @property strategy le plan en une ou deux phrases, écrit dans le journal au début du combat
  * @property boostDistance où jeter les potions qui renforcent. De loin, le bot n'a pas à tourner le dos pour les jeter
  * @property isArcherFirst garde ces potions tant qu'il reste des flèches : tirer rapporte plus
+ * @property harmsIdleOnly ne jette ses potions d'attaque que sur un adversaire qui ne vient pas : elles rapportent moins qu'un
+ * bon premier coup
  * @property trapDistance où poser sa TNT pour que l'adversaire arrive dessus quand elle explose, ou null
  */
 class BlitzPlan private constructor(
     val strategy: String,
     val boostDistance: ClosedFloatingPointRange<Float> = BEFORE_CONTACT,
     val isArcherFirst: Boolean = false,
+    val harmsIdleOnly: Boolean = false,
     val trapDistance: ClosedFloatingPointRange<Float>? = null
 ) {
 
@@ -53,7 +56,7 @@ class BlitzPlan private constructor(
             BlitzKit.PIGMAN -> BlitzPlan("Cochon zombie posé d'abord, dégâts instantanés en plein sur l'adversaire pendant l'approche.")
             BlitzKit.TOXICOLOGIST -> BlitzPlan("Poison sur l'adversaire, puis s'éloigne le temps qu'il travaille ; régénération dès qu'il est blessé et hors de portée.")
             BlitzKit.SHADOW_KNIGHT -> BlitzPlan("Cécité sur l'adversaire pendant l'approche : aveugle, il ne peut plus courir. Fonce aussitôt.")
-            BlitzKit.SHARK -> BlitzPlan("Boit sa satiété dès le départ, affame l'adversaire pour l'empêcher de courir, et frappe avec sa dent.")
+            BlitzKit.SHARK -> BlitzPlan("Boit sa satiété dès le départ, affame l'adversaire pour l'empêcher de courir, et frappe avec sa dent.", harmsIdleOnly = best.spaghetcodes.kira.bot.Tune.f("idle", 1.0) > 0)
             BlitzKit.SLIMEY_SLIME -> BlitzPlan("Slimes posés dès le départ, lenteur sur l'adversaire pendant l'approche.")
 
             // --- Ceux qui tirent
