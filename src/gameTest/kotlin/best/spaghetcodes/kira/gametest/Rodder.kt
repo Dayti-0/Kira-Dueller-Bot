@@ -27,6 +27,9 @@ class Rodder(private val random: Random) {
     private var castIn = 0
     private var driveFor = 0
 
+    /** Il suit son hameçon pour frapper, jusqu'au lancer suivant. */
+    private var isRushing = false
+
     fun tick(distance: Double) {
         isCasting = false
         if (holdFor > 0) holdFor--
@@ -36,6 +39,7 @@ class Rodder(private val random: Random) {
             holdFor = ceil(distance / HOOK_SPEED).toInt().coerceIn(MIN_HOLD, MAX_HOLD) + 1
             // De près, l'hameçon ouvre la porte à l'épée ; de plus loin, mieux vaut souvent relancer
             val chains = random.nextDouble() < if (distance < RUSH_DISTANCE) CHAIN / 2 else CHAIN
+            isRushing = !chains && distance < RUSH_DISTANCE
             castIn = if (chains) CHAINED_TICKS else holdFor + 10 + random.nextInt(10)
         }
         hasRod = holdFor > 0
@@ -44,7 +48,8 @@ class Rodder(private val random: Random) {
 
     /** À portée de canne, il avance le plus souvent, mais pas toujours : foncer lui ferait perdre l'avantage. */
     private fun walk(distance: Double) {
-        if (distance < CAST_DISTANCES.start || distance > CAST_DISTANCES.endInclusive) {
+        if (castIn <= 0) isRushing = false
+        if (isRushing || distance !in CAST_DISTANCES) {
             forward = 1f
             driveFor = 0
         } else if (--driveFor <= 0) {
@@ -56,7 +61,7 @@ class Rodder(private val random: Random) {
 
     companion object {
         /** Écart type de sa visée, en degrés, en plus du tremblement de [Fighter]. */
-        const val AIM_ERROR = 4.0
+        const val AIM_ERROR = 2.5
 
         /** Vitesse moyenne d'un hameçon et chute à compenser, d'après les règles du jeu. */
         const val HOOK_SPEED = 1.35
