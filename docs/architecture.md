@@ -145,7 +145,7 @@ Ces nombres viennent de sessions simulées, avec deux à huit modes dont les cha
 
 `BlitzKit` connaît les 42 kits, relevés dans le menu du serveur : leur nom anglais, celui de la version française, et les objets et l'armure qui les distinguent. Trois choses en dépendent :
 
-1. **Choisir.** Dans la salle d'attente, si le joueur a coché des kits, `KitChoice` les classe : même règle que pour les modes, avec la même note `WinChances`, calculée cette fois par kit. Sans kit coché, le bot ne touche à rien.
+1. **Choisir.** Dans la salle d'attente, si le joueur a coché des kits, `KitChoice` les classe : même règle que pour les modes, avec la même note `WinChances`, calculée cette fois par kit. Sans kit coché, le bot ne touche à rien. Si `randomBlitzKit` est activé, l'ordre est tiré au hasard parmi `randomKits` et `KitChoice` ne sert pas. Les kits cochés (`blitzKits`) et les kits exclus du hasard (`excludedBlitzKits`) sont enregistrés à part : passer de l'un à l'autre ne perd rien.
 2. **Prendre.** `KitPicker` cherche dans la barre un objet dont le nom contient « kit », clique avec, puis clique sur le kit dans le coffre qui s'ouvre, en tournant les pages au besoin. Tout se cherche par le nom, car la place des kits peut changer. Si le menu dit que le kit est déjà choisi, il le referme sans cliquer. Ce qui manque est écrit dans le journal, avec ce que le bot a vu. Un kit demandé deux fois sans être obtenu n'est plus demandé.
 3. **Reconnaître.** Au début du combat, `BlitzKit.recognize` compare les objets du joueur à ceux de chaque kit. Le plus ressemblant est retenu s'il sort du lot, même s'il manque un objet. La partie est ensuite enregistrée avec son kit.
 
