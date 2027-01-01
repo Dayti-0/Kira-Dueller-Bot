@@ -8,9 +8,10 @@ import kotlin.math.hypot
  *
  * Ne dépend pas de Minecraft. Chaque bloc n'est lu qu'une fois. Une nouvelle carte est faite à chaque tick.
  *
+ * @param level hauteur du dernier sol où le joueur s'est posé : d'un double saut, il monte si haut que ce sol semblerait trop loin
  * @param read vrai si ce bloc porte un joueur
  */
-class SpleefFloor(private val read: (x: Int, y: Int, z: Int) -> Boolean) {
+class SpleefFloor(private val level: Double = Double.MAX_VALUE, private val read: (x: Int, y: Int, z: Int) -> Boolean) {
 
     private val blocks = HashMap<Long, Boolean>()
 
@@ -36,7 +37,7 @@ class SpleefFloor(private val read: (x: Int, y: Int, z: Int) -> Boolean) {
     fun under(x: Double, feet: Double, z: Double, ticks: Int = 0): Double {
         // Un bloc à moitié dépassé ne porte plus : on ne remonte pas dessus
         val first = floor(feet + EDGE).toInt() - 1
-        for (y in first downTo first - DEPTH) {
+        for (y in first downTo minOf(first, below(level)) - DEPTH) {
             for (blockX in cells(x, BODY_HALF)) for (blockZ in cells(z, BODY_HALF)) {
                 if (isSolid(blockX, y, blockZ, ticks)) return y + 1.0
             }

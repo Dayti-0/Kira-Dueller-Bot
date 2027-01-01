@@ -35,6 +35,14 @@ class SpleefTest {
     }
 
     @Test
+    fun `from the top of a double jump, the floor left behind still counts`() {
+        val read = { _: Int, y: Int, _: Int -> y == 65 }
+
+        assertEquals(SpleefFloor.NOTHING, SpleefFloor(read = read).under(0.5, TOP + 18, 0.5))
+        assertEquals(TOP, SpleefFloor(level = TOP, read = read).under(0.5, TOP + 18, 0.5))
+    }
+
+    @Test
     fun `an arrow in a corner takes four blocks`() {
         assertEquals(4, floor().hitBy(2.0, TOP, 2.0))
         assertEquals(1, floor().hitBy(2.5, TOP, 2.5))
@@ -120,6 +128,44 @@ class SpleefTest {
         val start = walk(0.5, TOP + 6, 0.5)
 
         assertTrue(best(start, floor, bowTicks = 40).cost > best(start, floor).cost)
+    }
+
+    // --- Sortir d'un trou d'un double saut
+
+    private fun leap(floor: SpleefFloor, yaw: Float, pitch: Float = 0f) =
+        SpleefLeap(floor, TOP).best(SpleefLeap.Fall(0.5, TOP - 1, 0.5, 0.0, -0.5, 0.0, yaw, pitch), turnSpeed = 28f, pressTicks = 5, delay = 2)
+
+    private val hole = floor { x, z -> hypot(x.toDouble(), z.toDouble()) > 6 }
+
+    @Test
+    fun `it keeps its course when there is floor ahead`() {
+        val way = leap(hole, yaw = 30f)
+
+        assertEquals(30f, way.yaw)
+        assertEquals(5, way.ticks)
+    }
+
+    @Test
+    fun `it turns rather than leap into the void`() {
+        // Il regarde vers le sud, et il ne reste de sol qu'au nord
+        val way = leap(floor { _, z -> z < -5 }, yaw = 0f)
+
+        assertTrue(abs(SpleefWalk.wrap(way.yaw - 180f)) <= 45f, "${way.yaw}")
+        assertTrue(way.ticks > 5)
+    }
+
+    @Test
+    fun `it allows itself the time to look up again`() {
+        // De 82 degrés vers le bas à 60 vers le haut, à 28 degrés par tick, plus le clic
+        assertEquals(8, leap(hole, yaw = 30f, pitch = 82f).ticks)
+    }
+
+    @Test
+    fun `from deep below, it leaps straighter to clear the edge`() {
+        fun pitch(depth: Double) = SpleefLeap(hole, TOP).pitch(SpleefLeap.Fall(0.5, TOP - depth, 4.5, 0.0, -0.5, 0.0, 0f, 0f), yaw = 0f, delay = 1)
+
+        assertEquals(-60f, pitch(-2.0))
+        assertTrue(pitch(4.0) < -60f)
     }
 
     // --- Les coups, qui n'existent pas dans ce mode

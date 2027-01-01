@@ -159,14 +159,15 @@ Les potions de soin se jettent ici plus vite qu'en NoDebuff (`isHasty`) : le bot
 
 ## Le Bow Spleef
 
-Le sol est en TNT, et chaque flèche enflammée en enlève. Le premier tombé dans le vide a perdu. Quatre classes de `bot.features` font les calculs, sans dépendre de Minecraft :
+Le sol est en TNT, et chaque flèche enflammée en enlève. Le premier tombé dans le vide a perdu. Cinq classes de `bot.features` font les calculs, sans dépendre de Minecraft :
 
 - `SpleefFloor` est le sol d'un tick. Il sait aussi quels blocs une flèche en vol va enlever, et quand.
 - `SpleefWalk` essaie chaque façon de marcher, de sauter ou de se diriger en l'air, et garde celle qui laisse le plus de sol autour du joueur. Elle est calculée deux fois, avec et sans l'arc bandé, car il empêche presque de se diriger : le bot ne tire que s'il n'y perd pas trop.
 - `SpleefShot` prévoit où l'adversaire posera les pieds, et vise le coin de quatre blocs le plus proche de cet endroit. La flèche part quand le regard connu du serveur l'y enverrait.
+- `SpleefLeap` prévoit où mène un double saut, et choisit vers où regarder.
 - `ServerDelay` mesure le retard du serveur, entre une flèche lâchée et la disparition de son bloc.
 
-`DoubleJump` rattrape une chute que plus rien n'arrête. Il attend d'être au niveau du sol, car plus haut un double saut ne ferait que la retarder, et lève d'abord les yeux, car le serveur lance le joueur là où il regarde. Il vise de préférence loin devant ; déjà sous le sol, il saute plus droit pour ne pas en cogner le bord, et lâche les touches en attendant. Deux façons de le demander : appuyer deux fois sur « sauter », si le serveur le permet, ou cliquer avec la plume. La première qui marche est gardée. Le triple tir est un clic gauche avec l'arc, la répulsion une pression sur « s'accroupir » : la provocation est donc coupée dans ce mode. Le serveur n'y permet aucun coup : le bot ne cherche pas le contact, et garde son triple tir tant que l'adversaire est à portée de bras, car ce clic gauche le frapperait.
+`DoubleJump` rattrape une chute que plus rien n'arrête. Il attend d'être au niveau du sol, car plus haut un double saut ne ferait que la retarder, et lève d'abord les yeux, car le serveur lance le joueur là où il regarde. `SpleefLeap` choisit le cap qui retombe là où il reste du sol, et compte le temps de s'y tourner et de relever les yeux, souvent baissés vers l'adversaire : le geste commence d'autant plus tôt, et le saut ne part pas avant. Le bot vise de préférence loin devant ; déjà sous le sol, il saute plus droit pour ne pas en cogner le bord, et lâche les touches en attendant. Deux façons de le demander : appuyer deux fois sur « sauter », si le serveur le permet, ou cliquer avec la plume. La première qui marche est gardée. Le triple tir est un clic gauche avec l'arc, la répulsion une pression sur « s'accroupir » : la provocation est donc coupée dans ce mode. Le serveur n'y permet aucun coup : le bot ne cherche pas le contact, et garde son triple tir tant que l'adversaire est à portée de bras, car ce clic gauche le frapperait.
 
 ## La salle d'attente
 
