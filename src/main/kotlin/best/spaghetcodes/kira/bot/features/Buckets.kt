@@ -95,7 +95,7 @@ class Buckets {
         takeInHand(slot)
         Movement.stopForward()
         lavaAt = Clock.now()
-        val target = if (holdAim(MAX_AIM_MS, spot)) spot() else null
+        val target = if (holdAim(MAX_AIM_MS, point = spot)) spot() else null
         if (target != null && isInReach(player, target)) {
             if (click(slot)) {
                 remember(LAVAS, target, 0)
@@ -316,20 +316,29 @@ class Buckets {
     /** Vrai pour la source que le bot a versée et pas encore reprise. */
     fun isMine(cell: BlockPos): Boolean = isActive || poured?.let { it.near.distanceSq(cell) <= SPREAD * SPREAD } == true
 
-    /** Pose une planche sur cette source : l'adversaire ne peut plus la reprendre. */
-    fun cover(player: EntityPlayer, cell: BlockPos) = gesture.run {
+    /** Vrai pendant qu'il va poser une planche sur la source de l'adversaire. */
+    var isCovering = false
+        get() = field && isActive
+        private set
+
+    /** Pose une planche sur cette source, après quelques pas s'il le faut : l'adversaire ne peut plus la reprendre. */
+    fun cover(player: EntityPlayer, opponent: EntityPlayer, cell: BlockPos) = gesture.run {
+        isCovering = true
         takeInHand(Inventory.find { Cover.isPlank(it) })
-        val floor = OpponentSources.floorOf(cell)
-        // De près, avancer encore le mettrait dans la case à remplir
-        if (hypot(floor.xCoord - player.posX, floor.zCoord - player.posZ) < STOP_TO_COVER) {
-            Strafe.stop()
-            Movement.stopForward()
-            Movement.stopJumping()
+        Strafe.stop()
+        Movement.stopJumping()
+        waitUntil(MAX_STEPS_MS) {
+            lookAt(player, OpponentSources.floorOf(player, cell))
+            OpponentSources.isInReach(player, cell) || !OpponentSources.isStillThere(cell) || player.hurtTime > 0 || player.getDistanceToEntity(opponent) < GIVE_UP
         }
-        if (holdAim(MAX_AIM_MS) { floor }) {
+        Movement.stopForward()
+        val isAimed = OpponentSources.isInReach(player, cell) &&
+            holdAim(SCOOP_AIM_MS, { OpponentSources.isAimedAt(player, cell) }) { OpponentSources.floorOf(player, cell) }
+        if (isAimed && OpponentSources.isStillThere(cell)) {
             Mouse.rightClick(MAX_CLICK_MS)
-            waitUntil(MAX_CLICK_MS) { mc.theWorld.getBlockState(cell).block === Blocks.planks }
+            waitUntil(MAX_CLICK_MS) { !OpponentSources.isStillThere(cell) }
         }
+        isCovering = false
         release()
     }
 
@@ -376,12 +385,16 @@ class Buckets {
         waitUntil(MAX_TICK_MS) { player.ticksExisted > tick }
     }
 
-    /** Suit [point] des yeux jusqu'à le tenir depuis un tick : le serveur se sert du dernier regard reçu. */
-    private suspend fun ScriptScope.holdAim(maxMs: Int, point: () -> Vec3?): Boolean {
+    /**
+     * Suit [point] des yeux jusqu'à le tenir depuis un tick : le serveur se sert du dernier regard reçu.
+     *
+     * @param isExact ce que le regard doit encore vérifier, quand quelques degrés d'écart sont de trop
+     */
+    private suspend fun ScriptScope.holdAim(maxMs: Int, isExact: () -> Boolean = { true }, point: () -> Vec3?): Boolean {
         val player = mc.thePlayer ?: return false
         var since = NEVER
         return waitUntil(maxMs) {
-            val isOn = point()?.let { lookAt(player, it) <= TOLERANCE } == true
+            val isOn = point()?.let { lookAt(player, it) <= TOLERANCE } == true && isExact()
             if (!isOn) since = NEVER else if (since == NEVER) since = player.ticksExisted
             isOn && player.ticksExisted > since
         }
@@ -483,7 +496,10 @@ class Buckets {
 
         /** De plus près, en blocs, il s'arrête pour reprendre le liquide. */
         const val NEXT_TO = 1.5
-        const val STOP_TO_COVER = 3.0
+
+        /** Pour aller couvrir une source : temps au plus, et distance de l'adversaire où il y renonce. */
+        const val MAX_STEPS_MS = 1200
+        const val GIVE_UP = 4.5f
 
         /** Le bot est dans la case de la source : il n'a qu'à regarder ses pieds. */
         const val SAME_CELL = 0.45

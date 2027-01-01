@@ -98,7 +98,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     override fun gestures() = super.gestures() + ongoing(
         "seau" to buckets.isActive, "attend-qu'il-descende" to (isPerched && !standoff.isBesieging), "assiège-sa-tour" to standoff.isBesieging, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
-        "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
+        "couvre-sa-source" to buckets.isCovering, "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
         "range-la-barre" to setup.isActive, "mange" to meal.isRunning
     )
@@ -160,7 +160,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             canCoverSource(player, opponent, distance) -> begin {
                 coverAt = now() + RETRY_MS
-                sources.inReach(player, opponent, !buckets.hasWater)?.let { buckets.cover(player, it) }
+                sourceToCover(player, opponent, distance)?.let { buckets.cover(player, opponent, it) }
             }
             isTrapWorthIt(player, opponent, distance) -> {
                 // Une lave versée de plus loin le ferait seulement sortir
@@ -181,7 +181,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     /** Les yeux baissés vers la source, il ne voit rien venir : seulement quand l'adversaire ne peut pas frapper. */
     private fun canCoverSource(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        now() >= coverAt && isTakeBackTime(opponent, distance) && !detour.isLeaping && sources.inReach(player, opponent, !buckets.hasWater) != null
+        now() >= coverAt && isTakeBackTime(opponent, distance) && !detour.isLeaping && sourceToCover(player, opponent, distance) != null
+
+    private fun sourceToCover(player: EntityPlayer, opponent: EntityPlayer, distance: Float) =
+        sources.toCover(player, opponent, distance, keepsWater = !buckets.hasWater)
 
     private inline fun begin(gesture: () -> Unit) {
         detour.stop()
