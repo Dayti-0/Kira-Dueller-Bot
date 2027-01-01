@@ -257,6 +257,11 @@ class Duel(
     @Volatile var hooksTaken = 0
         private set
 
+    /** Coups d'épée reçus juste après un hameçon : ils blessent, même si le joueur semblait encore protégé. */
+    @Volatile var comboHitsTaken = 0
+        private set
+    private var isHookedByRival = false
+
     /** Fois où le joueur a bloqué à l'épée. */
     @Volatile var blocks = 0
         private set
@@ -778,8 +783,14 @@ class Duel(
         val isVulnerable = victim.hurtResistantTime == victim.maxHurtResistantTime && lastFullHits[victim] != fightTicks
         if (isVulnerable) lastFullHits[victim] = fightTicks
         when {
-            victim === player -> if (isVulnerable) {
+            victim === player -> if (!isVulnerable) {
+                if (isHookedByRival && weapon === rival) {
+                    comboHitsTaken++
+                    isHookedByRival = false
+                }
+            } else {
                 hitAt = fightTicks
+                isHookedByRival = weapon is EntityFishHook
                 if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
                 if (weapon === rival) {
                     swordHitsTaken++

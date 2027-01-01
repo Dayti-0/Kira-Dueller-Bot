@@ -17,6 +17,9 @@ enum class Scene {
     /** L'adversaire recule en gardant ses distances, et lance sa canne sans arrêt. */
     KITER,
 
+    /** L'adversaire avance et lance sa canne presque sans arrêt, puis frappe à l'épée dès qu'elle a touché. */
+    RODDER,
+
     /** L'adversaire se bat à l'arc comme d'habitude : ce sont les flèches du joueur qui comptent. */
     TARGET,
 

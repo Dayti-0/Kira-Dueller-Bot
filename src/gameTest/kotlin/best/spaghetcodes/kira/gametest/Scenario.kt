@@ -83,6 +83,7 @@ object Scenario {
             Chapter("Eau au sol") { uhcWater() },
             Chapter("Enfermé dans la lave") { uhcLavaTrap() }
         ),
+        "canne" to listOf(Chapter("Adversaire agressif à la canne") { rodPressure() }),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },
