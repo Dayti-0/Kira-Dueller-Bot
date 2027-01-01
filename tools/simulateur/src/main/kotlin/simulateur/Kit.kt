@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack
  */
 object Kit {
     val mode = BotMode.valueOf(System.getProperty("mode") ?: "UHC")
+    val isBlitz = mode == BotMode.BLITZ
     private val isUhc = mode == BotMode.UHC
     private val hasApples = isUhc || mode == BotMode.OP
     private val arrows = System.getProperty("arrows")?.toInt() ?: if (hasApples) 16 else 5
@@ -24,7 +25,7 @@ object Kit {
     const val BOW = 8
     const val ARROWS = 9
 
-    fun items(): Array<ItemStack?> = arrayOfNulls<ItemStack>(36).also {
+    fun items(name: String): Array<ItemStack?> = if (isBlitz) BlitzStock.items(name) else arrayOfNulls<ItemStack>(36).also {
         it[SWORD] = ItemStack(Items.diamond_sword)
         it[ROD] = ItemStack(Items.fishing_rod)
         if (isUhc) it[HEADS] = ItemStack(Items.skull, 3, 3)
@@ -32,4 +33,7 @@ object Kit {
         it[BOW] = ItemStack(Items.bow)
         if (arrows > 0) it[ARROWS] = ItemStack(Items.arrow, arrows)
     }
+
+    /** Case des flèches, ou -1 : chaque kit du Blitz range les siennes où il veut. */
+    fun arrowSlot(items: Array<ItemStack?>): Int = items.indexOfFirst { it?.item === Items.arrow }
 }

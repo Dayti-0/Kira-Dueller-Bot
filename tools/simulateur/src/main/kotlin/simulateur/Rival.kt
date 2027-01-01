@@ -1,6 +1,8 @@
 package simulateur
 
+import best.spaghetcodes.kira.bot.features.PotionSwirls
 import net.minecraft.client.multiplayer.WorldClient
+import net.minecraft.potion.Potion
 import net.minecraft.util.MathHelper
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -145,8 +147,10 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private fun flight(distance: Double) = -ln((1 - distance * 0.08 / 1.5).coerceAtLeast(0.05)) / 0.0834
 
     private fun look(distance: Double) {
-        errorYaw = errorYaw * SWAY + Chance.nextGaussian() * style.aim * sqrt(1 - SWAY * SWAY)
-        errorPitch = errorPitch * SWAY + Chance.nextGaussian() * style.aim * 0.6 * sqrt(1 - SWAY * SWAY)
+        // Aveuglé, ou face à un joueur invisible, il ne vise plus qu'à peu près
+        val aim = style.aim * if (me.isPotionActive(Potion.blindness)) BLIND_AIM else if (PotionSwirls.INVISIBILITY in PotionSwirls.of(him)) UNSEEN_AIM else 1.0
+        errorYaw = errorYaw * SWAY + Chance.nextGaussian() * aim * sqrt(1 - SWAY * SWAY)
+        errorPitch = errorPitch * SWAY + Chance.nextGaussian() * aim * 0.6 * sqrt(1 - SWAY * SWAY)
         val isThrowing = act == Act.CAST
         val isShooting = act == Act.BOW
         val ahead = when {
@@ -208,18 +212,18 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     }
 
     private fun decide(distance: Double) {
-        if (!hasOpened && distance > 20) { hasOpened = true; return start(Act.APPLE) }
+        if (!hasOpened && distance > 20 && count(Kit.APPLES) > 0) { hasOpened = true; return start(Act.APPLE) }
         if (ticks >= mealAfter) {
             if (life <= style.headAt && count(Kit.HEADS) > 0) return start(Act.HEAD)
             val isCalm = distance > 5.5 || him.hurtTime > 5
             if (count(Kit.APPLES) > 0 && (life <= style.appleAt && isCalm || life <= 5)) return start(Act.APPLE)
         }
         // Touché, il casse l'enchaînement d'un coup de canne avant que Kira ne revienne
-        if (me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
+        if (count(Kit.ROD) > 0 && me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
         if (distance < SWORD_RANGE) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
         if (ticks < nextDecision || ticks < fightsUntil && distance < 4.5) return
         nextDecision = ticks + between(2, 6)
-        if (distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
+        if (count(Kit.ROD) > 0 && distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
             lead = style.lead + Chance.nextGaussian() * 0.25
             return start(Act.CAST)
         }
@@ -257,6 +261,8 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         const val SWAY = 0.85
         const val FOLLOW = 0.55
         const val MAX_TURN = 35.0
+        const val BLIND_AIM = 2.0
+        const val UNSEEN_AIM = 1.3
         const val SWORD_RANGE = 3.4
         const val RUSH_RANGE = 4.8
         const val COUNTER_RANGE = 2.6

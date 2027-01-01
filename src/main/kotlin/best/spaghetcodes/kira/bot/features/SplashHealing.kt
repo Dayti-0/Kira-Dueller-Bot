@@ -13,6 +13,7 @@ import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.Extensions.yaw
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemStack
 import net.minecraft.potion.Potion
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
@@ -31,7 +32,9 @@ import kotlin.math.sin
  * @param isHasty jette dès que le regard est à peu près posé, sans saut ni détour : la potion rend un peu moins, mais le bot
  * tourne moins longtemps le dos. Avec les trois ou quatre petites potions d'un kit de Blitz, c'est ce qui compte le plus
  */
-class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false) {
+class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false,
+    private val accepts: (ItemStack) -> Boolean = { true }
+) {
 
     private val gesture = Script()
     private var thrownAt = 0L
@@ -53,7 +56,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
     fun has(): Boolean = findPotion() >= 0
 
     /** Nombre de ces potions dans la barre. */
-    fun count(): Int = Potions.count(Inventory.HOTBAR, *effects)
+    fun count(): Int = Potions.count(Inventory.HOTBAR, *effects, accepts = accepts)
 
     /** Jette [count] potions d'affilée, s'il y en a assez. */
     fun start(player: EntityPlayer, opponent: EntityPlayer, count: Int) = gesture.run {
@@ -136,7 +139,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
             .let { away.rotateLeft(it) }
     }
 
-    private fun findPotion(): Int = Potions.find(*effects, splash = true)
+    private fun findPotion(): Int = Potions.find(*effects, splash = true, accepts = accepts)
 
     private companion object {
         /** Vitesse de course au sol, en blocs par tick. */

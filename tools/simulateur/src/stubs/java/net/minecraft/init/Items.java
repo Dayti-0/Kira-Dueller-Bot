@@ -26,6 +26,9 @@ public class Items {
         diamond_leggings = new ItemArmor().named("leggingsDiamond"), diamond_boots = new ItemArmor().named("bootsDiamond");
     public static final Item flint_and_steel = new Item().named("flintAndSteel").stacked(1);
     public static final Item rotten_flesh = new ItemFood().named("rottenFlesh").usedFor(32), glass_bottle = new Item().named("glassBottle");
+    public static final Item stone_sword = new ItemSword().named("swordStone").usedFor(72000).stacked(1), golden_sword = new ItemSword().named("swordGold").usedFor(72000).stacked(1);
+    public static final Item stone_axe = new ItemAxe().named("hatchetStone").stacked(1), iron_axe = new ItemAxe().named("hatchetIron").stacked(1);
+    public static final Item diamond_hoe = new ItemHoe().named("hoeDiamond").stacked(1), ghast_tear = new Item().named("ghastTear"), stick = new Item().named("stick"), fire_charge = new Item().named("fireball");
     public static final Item paper = new Item().named("paper");
     public static final Item fish = new ItemFood().named("fish").usedFor(32);
     public static final Item cooked_fish = new ItemFood().named("cookedFish").usedFor(32);
