@@ -163,23 +163,65 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
             kitResults = Stats.recentGames().filter { it.byBot }.groupBy { it.kit }
                 .mapValues { (_, games) -> games.fold(WinLoss()) { total, game -> total.plus(game.won) } }
         }
-        val chosen = menu.settings.playedKits
-        val hint = tr(if (chosen.isEmpty()) "kira.home.kits.none" else "kira.home.kits.some")
+        val isRandom = menu.settings.randomBlitzKit
+        // Au hasard, tous les kits servent au départ : un clic entoure ceux à désactiver, et non ceux à jouer
+        val circled = if (isRandom) BlitzKit.values().toList() - menu.settings.randomKits.toSet() else menu.settings.playedKits
+        val hint = tr(if (isRandom) "kira.home.kits.exclude" else if (circled.isEmpty()) "kira.home.kits.none" else "kira.home.kits.some")
         menu.canvas.text(hint, column.right, top + 9f, Theme.SMALL, Theme.TEXT_FAINT, Align.RIGHT)
         var y = heading(menu, column, top, tr("kira.home.kits"))
+        randomTile(menu, Box(column.x, y, column.width, RANDOM_HEIGHT))
+        y += RANDOM_HEIGHT + KIT_GAP
         val perRow = ((column.width + KIT_GAP) / (KIT_MIN_WIDTH + KIT_GAP)).toInt()
         for (line in BlitzKit.values().toList().chunked(perRow)) {
-            row(column, y, KIT_HEIGHT, perRow, gap = KIT_GAP) { i, box -> line.getOrNull(i)?.let { kitTile(menu, box, it, it in chosen) } }
+            row(column, y, KIT_HEIGHT, perRow, gap = KIT_GAP) { i, box -> line.getOrNull(i)?.let { kitTile(menu, box, it, it in circled) } }
             y += KIT_HEIGHT + KIT_GAP
         }
         return y - KIT_GAP
     }
 
-    private fun kitTile(menu: MenuContext, box: Box, kit: BlitzKit, isChosen: Boolean) {
+    /** Un clic passe du choix du joueur au hasard, ou en revient. Chacun retrouve les kits qu'il avait. */
+    private fun randomTile(menu: MenuContext, box: Box) {
+        val canvas = menu.canvas
+        val ui = menu.ui
+        val settings = menu.settings
+        val touch = ui.touch("home.kits.random", box)
+        val chosen = ui.animate("home.kits.random.chosen", settings.randomBlitzKit)
+        val hover = ui.animate("home.kits.random.hover", touch.isHovered)
+        canvas.roundRect(box, Theme.RADIUS, mix(Theme.CARD, Theme.CARD_HOVER, maxOf(hover, chosen)))
+        if (chosen > 0f) canvas.outline(box, Theme.RADIUS, Theme.ACCENT.fade(chosen))
+
+        canvas.icon(Icon.DICE, box.x + 20f, box.centerY, 17f, mix(Theme.TEXT_SOFT, Theme.ACCENT, chosen))
+        canvas.text(tr("kira.home.kits.random"), box.x + 38f, box.centerY, Theme.LABEL, Theme.TEXT)
+        val detail = if (settings.randomBlitzKit) {
+            tr("kira.home.kits.random.count", settings.randomKits.size, BlitzKit.values().size)
+        } else {
+            tr("kira.home.kits.random.info")
+        }
+        canvas.text(detail, box.right - 14f, box.centerY, Theme.SMALL, Theme.TEXT_SOFT, Align.RIGHT)
+        if (touch.isClicked) {
+            ui.clickSound()
+            settings.randomBlitzKit = !settings.randomBlitzKit
+            menu.settingChanged()
+        }
+    }
+
+    private fun toggle(menu: MenuContext, kit: BlitzKit) {
+        val settings = menu.settings
+        fun List<BlitzKit>.toggled() = if (kit in this) this - kit else this + kit
+        if (settings.randomBlitzKit) {
+            if (settings.randomKits == listOf(kit)) return menu.ui.toast(tr("kira.home.kits.last"))
+            settings.randomKits = settings.randomKits.toggled()
+        } else {
+            settings.playedKits = settings.playedKits.toggled()
+        }
+        menu.settingChanged()
+    }
+
+    private fun kitTile(menu: MenuContext, box: Box, kit: BlitzKit, isCircled: Boolean) {
         val canvas = menu.canvas
         val ui = menu.ui
         val touch = ui.touch("home.kit.$kit", box)
-        val chosen = ui.animate("home.kit.$kit.chosen", isChosen)
+        val chosen = ui.animate("home.kit.$kit.chosen", isCircled)
         val hover = ui.animate("home.kit.$kit.hover", touch.isHovered)
         canvas.roundRect(box, Theme.RADIUS, mix(Theme.CARD, Theme.CARD_HOVER, maxOf(hover, chosen)))
         if (chosen > 0f) canvas.outline(box, Theme.RADIUS, Theme.ACCENT.fade(chosen))
@@ -187,7 +229,8 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         val results = kitResults[kit.displayName]
         val isRecommended = kit in BlitzKit.RECOMMENDED
         val name = tr("kira.kit.${kit.key}")
-        canvas.text(name, box.x + 10f, box.centerY, Theme.BODY, Theme.TEXT, maxWidth = box.width - 18f)
+        val color = if (isCircled && menu.settings.randomBlitzKit) Theme.TEXT_FAINT else Theme.TEXT
+        canvas.text(name, box.x + 10f, box.centerY, Theme.BODY, color, maxWidth = box.width - 18f)
         // À côté d'un nom long, le résultat ne se lit qu'en passant la souris
         val room = box.width - 24f - canvas.textWidth(name, Theme.BODY)
         if (results != null) {
@@ -203,9 +246,7 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         }
         if (touch.isClicked) {
             ui.clickSound()
-            val kits = menu.settings.playedKits
-            menu.settings.playedKits = if (isChosen) kits - kit else kits + kit
-            menu.settingChanged()
+            toggle(menu, kit)
         }
     }
 
@@ -244,6 +285,7 @@ class HomePage(private val openStats: () -> Unit, private val openRotation: () -
         const val KIT_MIN_WIDTH = 150f
         const val KIT_HEIGHT = 30f
         const val KIT_GAP = 6f
+        const val RANDOM_HEIGHT = 38f
     }
 }
 

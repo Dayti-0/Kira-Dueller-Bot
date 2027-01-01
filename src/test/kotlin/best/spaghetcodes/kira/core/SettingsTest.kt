@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.core
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +41,15 @@ class SettingsTest {
         assertEquals(BotMode.SUMO, settings.mode)
         assertEquals(listOf(BotMode.SUMO), settings.playedModes)
         assertFalse(settings.enableModeRotation)
+    }
+
+    @Test
+    fun `there is always a kit to draw at random`() {
+        assertEquals(BlitzKit.values().toList(), settings.randomKits)
+        settings.randomKits = listOf(BlitzKit.ROGUE)
+        assertEquals(listOf(BlitzKit.ROGUE), settings.randomKits)
+        settings.randomKits = emptyList()
+        assertEquals(BlitzKit.values().toList(), settings.randomKits)
     }
 
     @Test

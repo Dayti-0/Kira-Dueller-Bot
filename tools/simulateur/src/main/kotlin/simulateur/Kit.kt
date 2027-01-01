@@ -15,8 +15,8 @@ object Kit {
     private val hasApples = isUhc || mode == BotMode.OP
     private val arrows = System.getProperty("arrows")?.toInt() ?: if (hasApples) 16 else 5
 
-    /** Un coup fait plus mal en Classic, où l'armure est en fer : 2,4 points de vie au lieu de 1,9. */
-    val harm = if (hasApples) 1.0 else 1.26
+    /** Un coup fait plus mal en Classic, où l'armure est en fer : 2,4 points de vie au lieu de 1,9. « -Dharm=0.001 » : personne ne meurt. */
+    val harm = (if (hasApples) 1.0 else 1.26) * (System.getProperty("harm")?.toDouble() ?: 1.0)
 
     const val SWORD = 0
     const val ROD = 1

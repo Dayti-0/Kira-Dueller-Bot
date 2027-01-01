@@ -72,6 +72,7 @@ ICONS = {
     0xE027: "fill/shield-chevron",
     0xE028: "fill/sliders-horizontal",
     0xE029: "bold/plus",
+    0xE02A: "fill/dice-five",
     # Un symbole par mode
     0xE030: "fill/sword",
     0xE031: "fill/strategy",

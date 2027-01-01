@@ -496,9 +496,10 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
+                    if (scene == Scene.BORDER && item?.item === Items.fishing_rod) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
                 }
             }
@@ -587,6 +588,7 @@ class Duel(
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
+            Scene.TOWER_HOOK -> rules.setTower(world, isChanged, scene)
             Scene.BORDER -> {
                 rules.setTower(world, isChanged)
                 setBorder(if (isChanged) WIDE_BORDER else null)

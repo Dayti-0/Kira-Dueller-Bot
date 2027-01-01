@@ -7,8 +7,10 @@ import net.minecraft.util.MathHelper
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Façon de jouer d'un adversaire. Distances en blocs et durées en ticks, telles qu'il les voit sur son écran. */
@@ -49,8 +51,17 @@ data class Style(
     val headAt: Double = 12.0,
     val appleAt: Double = 11.0,
 
+    /** Chance de s'enfuir en courant avant de manger une pomme, au lieu de reculer devant Kira. */
+    val flee: Double = 0.0,
+
+    /** Il refuse le combat : il reste à huit blocs de Kira, et ne fait que lancer sa canne. */
+    val refuses: Boolean = false,
+
     /** Il passe le duel en haut d'une tour de cette hauteur, au milieu du terrain. */
     val tower: Int = 0,
+
+    /** Blocs de chaque côté de lui, là-haut. */
+    val towerReach: Int = 0,
 
     /** Ce que valent ses coups par rapport à ceux de Kira : pour comparer deux façons de jouer, rien ne vaut un duel serré. */
     val strength: Double = 1.0
@@ -74,6 +85,10 @@ data class Style(
             "advance" -> style.copy(advance = value)
             "retreat" -> style.copy(retreat = value)
             "tap" -> style.copy(tap = value)
+            "tower" -> style.copy(tower = value.toInt())
+            "reach" -> style.copy(towerReach = value.toInt())
+            "bow" -> style.copy(bowFrom = value)
+            "flee" -> style.copy(flee = value)
             "strength" -> style.copy(strength = value)
             else -> error("Réglage inconnu : $key")
         }
@@ -88,15 +103,17 @@ object Styles {
     val rusher = Style("fonceur", rodShare = 0.05, chain = 0.0, aim = 3.5, cps = 12.0, advance = 0.95, retreat = 0.0, tap = 0.8)
     val archer = Style("archer", rodShare = 0.3, chain = 0.2, castDistance = 3.8..7.0, aim = 4.5, cps = 8.0, advance = 0.3, retreat = 0.4, bowFrom = 9.0)
 
+    val dodger = Style("esquiveur", rodShare = 1.0, chain = 1.0, rush = 0.0, counter = 0.0, castDistance = 0.0..9.5, aim = 1.5, lead = 1.0, refuses = true)
+
     /** Celui qui attend sur sa tour que la bordure fasse le travail. */
     val percher = Style("tour", rodShare = 0.5, aim = 4.0, tower = 9)
-    val all = listOf(rodder, standard, kiter, rusher, archer, percher)
+    val all = listOf(rodder, standard, kiter, rusher, archer, dodger, percher)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
 class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val style: Style) : Client(server, self, world) {
 
-    private enum class Act { FREE, CAST, FLY, HEAD, APPLE, BOW }
+    private enum class Act { FREE, CAST, FLY, HEAD, FLEE, APPLE, BOW }
 
     private var act = Act.FREE
     private var step = 0
@@ -122,6 +139,10 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private var tapFrom = 0
     private var tapUntil = 0
     private var isHopping = true
+    private var retreatTo = 0.0
+
+    /** Encore en haut de sa tour. Une fois tombé, il se bat comme les autres. */
+    private val isUp get() = style.tower > 0 && me.posY - him.posY > 2.4 && me.onGround
 
     private val life get() = me.health + me.absorptionAmount
     private fun count(slot: Int) = me.inventory.mainInventory[slot]?.stackSize ?: 0
@@ -138,7 +159,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (act == Act.FREE || act == Act.FLY && me.inventory.currentItem == Kit.SWORD) strikeIfAimed()
         val (forward, strafe) = steer(distance)
         if (distance > 9 && ticks % 30 == 0) isHopping = Chance.nextDouble() < 0.5
-        val hops = isHopping && distance > 9 && forward > 0 && act == Act.FREE
+        val hops = act == Act.FLEE || isHopping && distance > 9 && forward > 0 && act == Act.FREE
         play(holdsUse, holdsSprint = true) { moveForward = forward.toFloat(); moveStrafe = strafe.toFloat(); jump = hops }
     }
 
@@ -165,9 +186,19 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         // De près, la même erreur de main vise encore le corps : il est plus large à l'écran
         val yaw = Math.toDegrees(atan2(z, x)) - 90 + errorYaw
         val pitch = -Math.toDegrees(atan2(y, hypot(x, z))) + errorPitch
-        val turn = MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw)
+        val turn = MathHelper.wrapAngleTo180_double((if (act == Act.FLEE) awayYaw() else yaw) - me.rotationYaw)
         me.rotationYaw += (turn * FOLLOW).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
         me.rotationPitch += ((pitch - me.rotationPitch) * FOLLOW).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
+    }
+
+    /** Le dos tourné à Kira, ou de côté quand le bord du terrain est juste derrière. */
+    private fun awayYaw(): Double {
+        val yaw = Math.toDegrees(atan2(me.posZ - him.posZ, me.posX - him.posX))
+        val turned = listOf(0.0, 50.0, -50.0, 100.0, -100.0).firstOrNull {
+            val way = Math.toRadians(yaw + it)
+            abs(me.posX + cos(way) * 8) + abs(me.posZ + sin(way) * 8) <= EDGE
+        } ?: 0.0
+        return yaw + turned - 90
     }
 
     // --- Gestes
@@ -197,6 +228,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
                 2 -> rightClick()
                 in 4..9 -> { hold(Kit.SWORD); act = Act.FREE; mealAfter = ticks + between(70, 110) }
             }
+            Act.FLEE -> if (distance >= SAFE_RANGE || step > 60) start(Act.APPLE)
             Act.APPLE -> {
                 hold(Kit.APPLES)
                 if (step == 1) ends = count(Kit.APPLES)
@@ -216,11 +248,11 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (ticks >= mealAfter) {
             if (life <= style.headAt && count(Kit.HEADS) > 0) return start(Act.HEAD)
             val isCalm = distance > 5.5 || him.hurtTime > 5
-            if (count(Kit.APPLES) > 0 && (life <= style.appleAt && isCalm || life <= 5)) return start(Act.APPLE)
+            if (count(Kit.APPLES) > 0 && (life <= style.appleAt && isCalm || life <= 5)) return start(if (Chance.nextDouble() < style.flee) Act.FLEE else Act.APPLE)
         }
         // Touché, il casse l'enchaînement d'un coup de canne avant que Kira ne revienne
         if (count(Kit.ROD) > 0 && me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
-        if (distance < SWORD_RANGE) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
+        if (distance < SWORD_RANGE && !style.refuses) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
         if (ticks < nextDecision || ticks < fightsUntil && distance < 4.5) return
         nextDecision = ticks + between(2, 6)
         if (count(Kit.ROD) > 0 && distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
@@ -243,8 +275,10 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     // --- Jambes
 
     private fun steer(distance: Double): Pair<Double, Double> {
-        if (style.tower > 0) return 0.0 to 0.0
+        if (isUp) return 0.0 to 0.0
+        if (style.refuses) return keepAway(distance)
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
+        if (act == Act.FLEE) return 1.0 to 0.0
         if (act == Act.APPLE) return -1.0 to side.toDouble()
         if (ticks in tapFrom until tapUntil) return 0.0 to side.toDouble()
         if (distance > 9.5 || distance < 3.6 || ticks < fightsUntil) return 1.0 to side.toDouble()
@@ -253,11 +287,32 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             drive = if (luck < style.advance) 1 else if (luck < style.advance + style.retreat) -1 else 0
             driveUntil = ticks + between(8, 20)
         }
-        if (drive < 0 && abs(me.posX) + abs(me.posZ) > 52) drive = 1
+        if (drive < 0 && abs(me.posX) + abs(me.posZ) > EDGE) drive = 1
         return drive.toDouble() to (if (drive == 0 && side == 0) 1 else side).toDouble()
     }
 
+    /** Recule vers là où il reste de la place, sans tourner le dos à Kira. */
+    private fun keepAway(distance: Double): Pair<Double, Double> {
+        if (distance >= KEPT_FROM) return (if (distance > KEPT_TO) 1.0 else 0.0) to 0.0
+        val away = atan2(me.posZ - him.posZ, me.posX - him.posX)
+        retreatTo = (0 until 16).map { away + it * Math.PI / 8 }.maxByOrNull {
+            val space = roomTowards(it)
+            if (space < 2) -99.0 else 6 * cos(it - away) + minOf(space, 8.0) + 2 * cos(it - retreatTo)
+        } ?: away
+        val turn = retreatTo - Math.toRadians(me.rotationYaw + 90.0)
+        return Math.round(cos(turn)).toDouble() to -Math.round(sin(turn)).toDouble()
+    }
+
+    /** Blocs libres dans cette direction, jusqu'au mur. */
+    private fun roomTowards(heading: Double): Double =
+        (1..8).firstOrNull { abs(me.posX + cos(heading) * it) >= WALL || abs(me.posZ + sin(heading) * it) >= WALL }?.toDouble() ?: 9.0
+
     private companion object {
+        /** Distances entre lesquelles reste celui qui refuse le combat. */
+        const val KEPT_FROM = 7.5
+        const val KEPT_TO = 9.5
+        val WALL = HALF - 1
+
         const val SWAY = 0.85
         const val FOLLOW = 0.55
         const val MAX_TURN = 35.0
@@ -266,6 +321,12 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         const val SWORD_RANGE = 3.4
         const val RUSH_RANGE = 4.8
         const val COUNTER_RANGE = 2.6
+
+        /** Assez loin pour manger tranquille quand il s'enfuit. */
+        const val SAFE_RANGE = 10.0
+
+        /** Le terrain est un losange : au-delà, il tourne le dos au bord. */
+        val EDGE = HALF * 1.3
 
         /** Le temps de réagir au coup reçu. */
         const val COUNTER_TIME = 6

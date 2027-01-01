@@ -15,6 +15,14 @@ suspend fun Steps.blitzKits() {
 
     pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "sur la deuxième page", isFirst = true) { it.chosen == FakeKit.ARMORER.title }
     pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "déjà choisi, sans rien cliquer") { it.timesOpened > 0 && it.chosen == null }
+
+    Kira.settings.randomBlitzKit = true
+    Kira.settings.randomKits = listOf(BlitzKit.MILKMAN)
+    pickAndFight(BlitzKit.MILKMAN, FakeKit.MILKMAN, "au hasard parmi les kits permis, même si un autre est coché", checked = BlitzKit.ARMORER) { it.chosen == FakeKit.MILKMAN.title }
+    Kira.settings.randomBlitzKit = false
+    Kira.settings.randomKits = BlitzKit.values().toList()
+
+    // En dernier : le serveur garde ce kit pour le duel suivant, qui vérifie aussi le tir à l'arc
     pickAndFight(BlitzKit.ROGUE, FakeKit.ROGUE, "sur la première page") { it.chosen == FakeKit.ROGUE.title }
 
     Kira.settings.playedKits = emptyList()
@@ -24,9 +32,11 @@ suspend fun Steps.blitzKits() {
     KitMenu.reset()
 }
 
-/** [isPicked] : ce qui doit être arrivé au menu quand le bot l'a refermé. */
-private suspend fun Steps.pickAndFight(kit: BlitzKit, wanted: FakeKit, place: String, isFirst: Boolean = false, isPicked: (KitMenu) -> Boolean) {
-    Kira.settings.playedKits = listOf(kit)
+/** [checked] : le kit coché dans le menu de Kira. [isPicked] : ce qui doit être arrivé au menu quand le bot l'a refermé. */
+private suspend fun Steps.pickAndFight(
+    kit: BlitzKit, wanted: FakeKit, place: String, isFirst: Boolean = false, checked: BlitzKit = kit, isPicked: (KitMenu) -> Boolean
+) {
+    Kira.settings.playedKits = listOf(checked)
     FakeHypixel.nextWait = LONG_WAIT
     val previous = FakeHypixel.duel
     if (isFirst) startBot(BotMode.BLITZ)

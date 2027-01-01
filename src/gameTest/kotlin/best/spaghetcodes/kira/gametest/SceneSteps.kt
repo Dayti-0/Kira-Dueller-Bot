@@ -473,6 +473,12 @@ suspend fun Steps.uhcBlocks() {
     scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
         explain(Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s"))
     }
+    scene(BotMode.UHC, Scene.TOWER_HOOK, seconds = 40) { it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : sans flèches, il fait tomber à la canne l'adversaire perché", it.swordHits >= 1, "en ${it.seconds} s"),
+            Report.check("UHC : il le frappe une fois tombé", it.swordHits >= 3, "${it.swordHits} coups")
+        )
+    }
     scene(BotMode.UHC, Scene.TOWER_ARCHER, seconds = 60) { it.swordHits >= 3 }?.let {
         val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
         val hits = arrows.count { arrow -> arrow.isHit }
@@ -715,4 +721,21 @@ suspend fun Steps.spleefChasms() {
         Report.check("Bow Spleef : il remonte de chaque trou avec $way", game.chasms >= 5 && duel.won == true, detail)
         Report.check("Bow Spleef : il ne gaspille pas ses doubles sauts avec $way", game.jumps <= game.chasms + 1, detail)
     }
+}
+
+/** Les coups n'existent pas en Bow Spleef : même collé par l'adversaire, aucun de ses clics ne doit le toucher. */
+suspend fun Steps.spleefContact() {
+    var near = 0
+    var lastTick = 0
+    val duel = scene(BotMode.BOW_SPLEEF, Scene.CLINGY, seconds = 30) {
+        if (it.fightTicks != lastTick) {
+            lastTick = it.fightTicks
+            if (Bot.match?.opponent?.let(mc.thePlayer::getDistanceToEntity)?.let { distance -> distance < 4 } == true) near++
+        }
+        false
+    } ?: return
+    val game = checkNotNull(duel.spleef)
+    val detail = "${game.punches} coups, $near ticks de tout près, ${game.triples} triples tirs et ${game.repulses} répulsions en ${duel.fightTicks / 20} s"
+    Report.note("Bow Spleef, adversaire collé : $detail")
+    Report.check("Bow Spleef : même collé, il ne frappe jamais l'adversaire", near >= 100 && game.punches == 0, detail)
 }

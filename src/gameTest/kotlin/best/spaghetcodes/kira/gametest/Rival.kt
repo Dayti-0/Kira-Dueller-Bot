@@ -30,7 +30,9 @@ import net.minecraft.world.WorldServer
 import java.util.Random
 import java.util.UUID
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * L'adversaire : un vrai joueur du point de vue du serveur, mais sans personne derrière. [Fighter] décide
@@ -65,6 +67,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private var spleefJumps = 3
     private var hasRushed = false
     private var towerTicks = 0
+    private var hasClimbed = false
     private var fleeTicks = 0
 
     /** Encore sur sa tour, dans [Scene.TOWER_ARCHER]. */
@@ -125,11 +128,21 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun waitThere() {
         rest()
         if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp()
+        if (scene == Scene.CLINGY) return cling()
         if (scene == Scene.SHELTER || scene == Scene.SHELTER_LAVA) return stayAt(rules.shelterInside)
         if (scene == Scene.CORNERED) return leaveCorner(rules.cornerSpot)
         if (scene == Scene.PINNED) return stayAt(rules.againstWall)
-        val top = if (scene == Scene.PERCHED || scene == Scene.BORDER) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
+        if (scene == Scene.TOWER_HOOK) return waitOnTower()
+        val top = if (scene == Scene.PERCHED || scene == Scene.BORDER) rules.towerTop(scene) else if (scene == Scene.STAIRS) rules.stairsTop else return
         if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
+    }
+
+    /** Tombé de cette tour-là, il reste en bas. */
+    private fun waitOnTower() {
+        if (target == null || hasClimbed) return
+        val top = rules.towerTop(scene)
+        // Au début, la tour n'est pas encore construite
+        if (posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord) else hasClimbed = onGround
     }
 
     /** Dans son coin, il attend. En feu, il court dehors, d'un côté puis de l'autre, et y revient deux secondes plus tard. */
@@ -170,6 +183,14 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun stayUp() {
         val center = rules.center
         if (posY < center.y - 0.5) setPosition(center.x + 0.5, center.y + 0.1, center.z + 0.5 + rules.startDistance / 2)
+    }
+
+    /** Flotte à deux blocs devant le joueur, en montant et en descendant comme s'il sautait sans arrêt. */
+    private fun cling() {
+        val target = target ?: return
+        val yaw = Math.toRadians(target.rotationYaw.toDouble())
+        val height = CLING_HEIGHT * (1 - cos(ticksExisted * CLING_PACE)) / 2
+        setPosition(target.posX - sin(yaw) * CLING_DISTANCE, rules.center.y + height, target.posZ + cos(yaw) * CLING_DISTANCE)
     }
 
     private fun rest() {
@@ -277,7 +298,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         }
         if (isOnTower) {
             stand()
-            val top = rules.towerTop
+            val top = rules.towerTop(scene)
             if (hypot(posX - top.xCoord, posZ - top.zCoord) > 0.4 || posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
         } else if (scene in SHOOTING) {
             moveForward = 0f
@@ -351,7 +372,12 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val STRIKE_REACH = 3.0
         private const val STRIKE_PERIOD = 10
 
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
+
+        /** La hauteur d'un saut ordinaire, en une douzaine de ticks. */
+        private const val CLING_HEIGHT = 1.2
+        private const val CLING_PACE = 0.5
+        private const val CLING_DISTANCE = 2.0
 
         /** Contre une cible cachée : hauteur visée au-dessus de la poitrine, et temps de sauter avant de lâcher la flèche. */
         private const val HEAD_AIM = 0.55

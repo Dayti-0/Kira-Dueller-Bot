@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.gametest
 
 import net.minecraft.entity.EntityLivingBase
+import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.entity.projectile.EntityArrow
 import net.minecraft.init.Blocks
@@ -34,6 +35,10 @@ class SpleefGame(private val world: WorldServer, private val player: EntityPlaye
     @Volatile var repulses = 0
         private set
 
+    /** Coups donnés à l'adversaire : Hypixel n'en permet aucun. */
+    @Volatile var punches = 0
+        private set
+
     /** Fois où le sol a disparu sous le joueur. */
     @Volatile var chasms = 0
         private set
@@ -51,6 +56,10 @@ class SpleefGame(private val world: WorldServer, private val player: EntityPlaye
 
     fun onBroken(shooter: EntityLivingBase?) {
         if (shooter === rival) rivalBroken++ else broken++
+    }
+
+    fun onPunch(attacker: EntityPlayer) {
+        if (attacker === player) punches++
     }
 
     fun tick(fightTicks: Int) {

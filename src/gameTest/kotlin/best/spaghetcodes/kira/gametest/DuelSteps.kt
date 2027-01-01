@@ -16,6 +16,7 @@ import kotlin.math.abs
 
 private const val PHOTO_TICK = 120
 private const val MID_FIGHT_TICK = 60
+private const val CLEAR_SCREEN_MS = 1000L
 
 private var played = 0
 
@@ -221,6 +222,7 @@ private fun spleefTools(duel: Duel) {
     )
     Report.check("Bow Spleef : il tire souvent", shots >= duel.seconds * 0.6, "$shots en ${duel.seconds} s")
     Report.check("Bow Spleef : ses flèches enlèvent le sol", game.broken >= shots * 0.6, "${game.broken} blocs pour $shots flèches")
+    Report.check("Bow Spleef : il ne frappe jamais l'adversaire", game.punches == 0, "${game.punches} coups")
     Report.check("Bow Spleef : il bouge sans arrêt", duel.longestStop <= 60, "${duel.longestStop} ticks au même endroit au plus")
 }
 
@@ -240,8 +242,13 @@ private fun acceleration(paces: List<Int>) {
 suspend fun Steps.startBot(mode: BotMode) {
     GameMenuHost.chooseMode(mode)
     if (Bot.isRunning) return
-    // L'écran « Chargement du terrain », en arrivant au lobby, avalerait la touche
-    expect("Rien ne cache le jeu", 5) { mc.currentScreen == null }
+    // L'écran « Chargement du terrain », en arrivant au lobby, avalerait la touche. Il ne s'ouvre qu'un peu après le départ
+    var clearSince = System.currentTimeMillis()
+    expect("Rien ne cache le jeu", 6) {
+        val now = System.currentTimeMillis()
+        if (mc.currentScreen != null) clearSince = now
+        now - clearSince >= CLEAR_SCREEN_MS
+    }
     RealInput.press("semicolon")
     expect("La touche « ; » met le bot en marche", 5) { Bot.isRunning }
 }

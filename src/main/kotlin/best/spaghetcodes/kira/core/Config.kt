@@ -75,6 +75,8 @@ class Config(private val file: File) : Settings {
     override var modeRotationGames by saved(GENERAL, "games_per_mode", defaults.modeRotationGames)
     override var rotationModes by saved(GENERAL, "rotation_modes", oldRotation() ?: defaults.rotationModes)
     override var blitzKits by saved(GENERAL, "blitz_kits", defaults.blitzKits)
+    override var randomBlitzKit by saved(GENERAL, "random_blitz_kit", defaults.randomBlitzKit)
+    override var excludedBlitzKits by saved(GENERAL, "excluded_blitz_kits", defaults.excludedBlitzKits)
 
     // --- Arrêt automatique
     override var disconnectAfterGames by saved(GENERAL, "disconnect_after_x_games", defaults.disconnectAfterGames)

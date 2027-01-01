@@ -64,6 +64,12 @@ interface Settings {
     /** Noms des kits à jouer en Blitz, séparés par des virgules. Vide : le bot garde le kit que le joueur a pris. */
     var blitzKits: String
 
+    /** Kit du Blitz au hasard, parmi [randomKits]. [blitzKits] garde alors sa valeur, pour le jour où le hasard est coupé. */
+    var randomBlitzKit: Boolean
+
+    /** Noms des kits que le hasard ne doit pas donner, séparés par des virgules. */
+    var excludedBlitzKits: String
+
     // --- Arrêt automatique
     var disconnectAfterGames: Int
     var disconnectAfterMinutes: Int
@@ -123,6 +129,16 @@ interface Settings {
         get() = blitzKits.split(",").mapNotNull { BlitzKit.byName(it) }.distinct().sorted()
         set(value) {
             blitzKits = value.distinct().joinToString(",") { it.displayName }
+        }
+
+    /** Les kits que le hasard peut donner. Il y en a toujours au moins un : si tous sont exclus, aucun ne l'est. */
+    var randomKits: List<BlitzKit>
+        get() {
+            val excluded = excludedBlitzKits.split(",").mapNotNull { BlitzKit.byName(it) }.toSet()
+            return BlitzKit.values().filter { it !in excluded }.ifEmpty { BlitzKit.values().toList() }
+        }
+        set(value) {
+            excludedBlitzKits = BlitzKit.values().filter { it !in value }.joinToString(",") { it.displayName }
         }
 
     /** Tous les messages de début, dans l'ordre du menu. Il y en a toujours au moins un, parfois vide. */
@@ -244,6 +260,8 @@ open class DefaultSettings : Settings {
     override var modeRotationGames = 5
     override var rotationModes = "Classic,ClassicV2,OP"
     override var blitzKits = ""
+    override var randomBlitzKit = false
+    override var excludedBlitzKits = ""
 
     override var disconnectAfterGames = 0
     override var disconnectAfterMinutes = 0

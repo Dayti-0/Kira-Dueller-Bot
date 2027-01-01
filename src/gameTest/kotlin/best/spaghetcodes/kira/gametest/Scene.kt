@@ -98,7 +98,10 @@ enum class Scene {
     /** L'adversaire tire du haut de sa tour, et le joueur n'a plus de flèches. Au bout de vingt-cinq secondes, il redescend. */
     TOWER_ARCHER,
 
-    /** L'adversaire attend en haut de sa tour, le joueur n'a plus de flèches, et la bordure du monde se resserre. */
+    /** L'adversaire attend en haut d'une tour deux fois plus haute, et le joueur n'a plus que sa canne pour l'atteindre. */
+    TOWER_HOOK,
+
+    /** L'adversaire attend en haut de sa tour, le joueur n'a plus ni flèches ni canne, et la bordure du monde se resserre. */
     BORDER,
 
     /** L'adversaire se bat comme d'habitude, et la bordure du monde se resserre jusqu'à un carré de seize blocs. */
@@ -109,6 +112,9 @@ enum class Scene {
 
     /** Comme [CHASM], mais seule la plume permet le double saut. */
     CHASM_FEATHER,
+
+    /** En Bow Spleef, l'adversaire reste à deux blocs devant le joueur, et saute sans arrêt. */
+    CLINGY,
 
     /** En Blitz, l'adversaire a le kit Démoniste : il prend de la force une fois près du joueur, pendant sept secondes. */
     FURY,

@@ -564,10 +564,12 @@ object Bot {
         if (phase == Phase.WAITING && !kitPicker.isBusy) LobbyMovement.start(mode.lobbyWalk)
     }
 
-    /** Prend un des kits que le joueur a cochés. Sans kit coché, le bot joue avec celui que le joueur a pris. */
+    /** Prend un kit au hasard, ou un de ceux que le joueur a cochés. Sans kit coché, le bot joue avec celui que le joueur a pris. */
     private fun pickKit() {
+        if (mode != BotMode.BLITZ) return
+        if (settings.randomBlitzKit) return kitPicker.start { settings.randomKits.shuffled() }
         val kits = settings.playedKits
-        if (mode == BotMode.BLITZ && kits.isNotEmpty()) kitPicker.start { KitChoice(Stats.recentGames(), Stats.sessionStart).order(kits) }
+        if (kits.isNotEmpty()) kitPicker.start { KitChoice(Stats.recentGames(), Stats.sessionStart).order(kits) }
     }
 
     private fun onServerMessage(line: ChatEvent) {

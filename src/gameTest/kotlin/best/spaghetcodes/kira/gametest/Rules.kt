@@ -212,16 +212,17 @@ enum class Rules(
         get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + SHELTER_OFFSET + 0.69)
 
     /** Le haut de la tour de [setTower]. */
-    val towerTop: Vec3
-        get() = Vec3(center.x + 0.5, center.y + TOWER_HEIGHT.toDouble(), center.z + TOWER_OFFSET + 0.5)
+    fun towerTop(scene: Scene?): Vec3 = Vec3(center.x + 0.5, center.y + towerHeight(scene).toDouble(), center.z + TOWER_OFFSET + 0.5)
+
+    private fun towerHeight(scene: Scene?) = if (scene == Scene.TOWER_HOOK) HIGH_TOWER_HEIGHT else TOWER_HEIGHT
 
     /** À côté de cette tour, au sol, du côté opposé au joueur. */
     val towerFoot: Vec3
         get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + TOWER_OFFSET + 2.5)
 
     /** Dresse la tour où l'adversaire se réfugie, ou l'enlève. */
-    fun setTower(world: WorldServer, isRaised: Boolean) =
-        fill(world, isRaised, 0..0, 0 until TOWER_HEIGHT, TOWER_OFFSET..TOWER_OFFSET, Blocks.planks)
+    fun setTower(world: WorldServer, isRaised: Boolean, scene: Scene? = null) =
+        fill(world, isRaised, 0..0, 0 until towerHeight(scene), TOWER_OFFSET..TOWER_OFFSET, Blocks.planks)
 
     /** Verse des sources de lave à ces places, comptées depuis le milieu du terrain. Elles s'étalent ensuite toutes seules. */
     fun pourLava(world: WorldServer, vararg places: Pair<Int, Int>) {
@@ -295,6 +296,7 @@ enum class Rules(
         private const val STAIRS_OFFSET = 8
         private const val SHELTER_OFFSET = 8
         private const val TOWER_HEIGHT = 4
+        private const val HIGH_TOWER_HEIGHT = 8
         private const val TOWER_OFFSET = 8
 
         /** Prévient les joueurs, mais pas les blocs voisins. */
