@@ -4,7 +4,7 @@ import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.WorldUtils
-import net.minecraft.entity.EntityLiving
+import net.minecraft.entity.Entity
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
@@ -19,7 +19,7 @@ import kotlin.math.hypot
 class Evasion {
 
     private val flight = Flight()
-    private var threats: List<EntityLiving> = emptyList()
+    private var threats: List<Entity> = emptyList()
     private var space: OpenSpace? = null
     private var seenAt = 0L
     private var isFurious = false
@@ -27,7 +27,7 @@ class Evasion {
     var isRunning = false
         private set
 
-    fun isWanted(player: EntityPlayer, distance: Float, isFurious: Boolean, isWary: Boolean, beasts: List<EntityLiving>): Boolean {
+    fun isWanted(player: EntityPlayer, distance: Float, isFurious: Boolean, isWary: Boolean, beasts: List<Entity>): Boolean {
         this.isFurious = isFurious || isWary
         threats = beasts
         if (isFurious) return distance <= if (isRunning) FURY_CLEAR else FURY_NEAR
@@ -61,7 +61,7 @@ class Evasion {
         Movement.startForward()
     }
 
-    private fun gap(player: EntityPlayer, beast: EntityLiving) = hypot(beast.posX - player.posX, beast.posZ - player.posZ)
+    private fun gap(player: EntityPlayer, beast: Entity) = hypot(beast.posX - player.posX, beast.posZ - player.posZ)
 
     private fun spaceAround(player: EntityPlayer): OpenSpace {
         val now = Clock.now()

@@ -86,6 +86,7 @@ object Scenario {
             Chapter("Enfermé dans la lave") { uhcLavaTrap() },
             Chapter("Lave versée en plein combat") { uhcLavaAssault() }
         ),
+        "canne" to listOf(Chapter("Adversaire agressif à la canne") { rodPressure() }),
         "arc" to listOf(
             Chapter("Mesure des flèches") { arrowMeasures() },
             Chapter("Bow de loin") { bowFromAfar() },
@@ -97,7 +98,9 @@ object Scenario {
             Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Démoniste plein de force") { blitzFury() },
             Chapter("Monstres du Blitz") { blitzMonsters() },
-            Chapter("Potions du Laitier") { blitzMilkman() }
+            Chapter("Lait du Laitier") { blitzMilkman() },
+            Chapter("Faiblesse du Rogue") { blitzRogue() },
+            Chapter("Potions du Paladin") { blitzPaladin() }
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },

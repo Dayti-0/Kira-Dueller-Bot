@@ -11,6 +11,8 @@ public class ItemStack {
     private Item item;
     private int damage;
     private String display;
+    /** Les effets d'une potion : le serveur les écrit sur l'objet, son numéro ne dit que sa couleur. */
+    public List<net.minecraft.potion.PotionEffect> effects = Collections.emptyList();
     public final Map<Integer, Integer> enchantments = new HashMap<>();
 
     public ItemStack(Item i) { this(i, 1, 0); }
@@ -32,6 +34,6 @@ public class ItemStack {
     public int getMaxItemUseDuration() { return item.getMaxItemUseDuration(this); }
     public boolean isItemEnchanted() { return !enchantments.isEmpty(); }
     public List<String> getTooltip(EntityPlayer p, boolean advanced) { return Collections.singletonList(getDisplayName()); }
-    public ItemStack copy() { ItemStack s = new ItemStack(item, stackSize, damage); s.display = display; s.enchantments.putAll(enchantments); return s; }
+    public ItemStack copy() { ItemStack s = new ItemStack(item, stackSize, damage); s.display = display; s.effects = effects; s.enchantments.putAll(enchantments); return s; }
     public static boolean areItemsEqual(ItemStack a, ItemStack b) { return a == null ? b == null : b != null && a.item == b.item && a.damage == b.damage; }
 }

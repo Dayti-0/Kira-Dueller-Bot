@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.features
 
+import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -13,6 +14,7 @@ import best.spaghetcodes.kira.utils.Extensions.rotateLeft
 import best.spaghetcodes.kira.utils.Extensions.yaw
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.ItemStack
 import net.minecraft.potion.Potion
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
@@ -31,8 +33,12 @@ import kotlin.math.sin
  * @param isHasty jette dès que le regard est à peu près posé, sans saut ni détour : la potion rend un peu moins, mais le bot
  * tourne moins longtemps le dos. Avec les trois ou quatre petites potions d'un kit de Blitz, c'est ce qui compte le plus
  * @param far à partir de cette distance, l'adversaire n'arriverait pas à temps pour profiter de la potion : autant continuer vers lui
+ * @param accepts laisse de côté les potions dont le bot ne veut pas maintenant, même si elles ont l'un de ces effets
  */
-class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false, private val far: Float = FAR) {
+class SplashHealing(
+    private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false, private val far: Float = FAR,
+    private val accepts: (ItemStack) -> Boolean = { true }
+) {
 
     private val gesture = Script()
     private var thrownAt = 0L
@@ -49,12 +55,12 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
 
     /** Une potion vient de partir : la vie va remonter d'ici un instant. */
     val isHealing: Boolean
-        get() = Clock.now() - thrownAt < ARRIVAL_MS
+        get() = Clock.now() - thrownAt < ARRIVAL_MS + if (isHasty) Bot.serverDelayMs else 0
 
     fun has(): Boolean = findPotion() >= 0
 
     /** Nombre de ces potions dans la barre. */
-    fun count(): Int = Potions.count(Inventory.HOTBAR, *effects)
+    fun count(): Int = Potions.count(Inventory.HOTBAR, *effects, accepts = accepts)
 
     /** Jette [count] potions d'affilée, s'il y en a assez. [opponent] est null s'il n'est pas encore visible : le bot jette alors droit devant lui. */
     fun start(player: EntityPlayer, opponent: EntityPlayer?, count: Int) = gesture.run {
@@ -139,7 +145,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
             .let { away.rotateLeft(it) }
     }
 
-    private fun findPotion(): Int = Potions.find(*effects, splash = true)
+    private fun findPotion(): Int = Potions.find(*effects, splash = true, accepts = accepts)
 
     private companion object {
         /** Vitesse de course au sol, en blocs par tick. */

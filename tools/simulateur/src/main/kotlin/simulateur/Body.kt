@@ -3,6 +3,7 @@ package simulateur
 import net.minecraft.entity.Entity
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.potion.Potion
 import net.minecraft.util.AxisAlignedBB
 import net.minecraft.util.MovementInput
 import net.minecraft.util.MovingObjectPosition
@@ -22,7 +23,7 @@ fun EntityPlayer.live(input: MovementInput, holdsSprint: Boolean, readKeys: Move
         input.moveStrafe *= 0.2f
         input.moveForward *= 0.2f
     }
-    val canSprint = input.moveForward >= 0.8f && !isUsingItem
+    val canSprint = input.moveForward >= 0.8f && !isUsingItem && !isPotionActive(Potion.blindness) && foodStats.foodLevel > 6
     if (!isSprinting && canSprint && holdsSprint) isSprinting = true
     if (isSprinting && (input.moveForward < 0.8f || isCollidedHorizontally)) isSprinting = false
     isSneaking = input.sneak
@@ -56,7 +57,9 @@ fun EntityLivingBase.age() {
 
 private fun EntityPlayer.walk(strafe: Double, forward: Double) {
     val friction = if (onGround) 0.546 else 0.91
-    val push = if (onGround) (if (isSprinting) 0.13 else 0.1) * (1 + 0.2 * Kit.speed) else if (isSprinting) 0.026 else 0.02
+    fun level(potion: Potion) = (getActivePotionEffect(potion)?.amplifier ?: -1) + 1
+    val pace = (1 + 0.2 * maxOf(level(Potion.moveSpeed), Kit.speed)) * (1 - 0.15 * level(Potion.moveSlowdown)).coerceAtLeast(0.0)
+    val push = if (onGround) pace * (if (isSprinting) 0.13 else 0.1) else if (isSprinting) 0.026 else 0.02
     val length = sqrt(strafe * strafe + forward * forward)
     if (length >= 0.01) {
         val scale = push / maxOf(length, 1.0)

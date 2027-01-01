@@ -23,12 +23,12 @@ object Potions {
      * Case d'une potion qui a l'un de ces [effects], ou -1. [splash] : à jeter ou à boire, peu importe si null.
      * [slots] : la barre, ou une autre partie de l'inventaire.
      */
-    fun find(vararg effects: Potion, splash: Boolean? = null, slots: IntRange = Inventory.HOTBAR): Int = Inventory.find(slots) { stack ->
-        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) && hasOne(stack, effects)
+    fun find(vararg effects: Potion, splash: Boolean? = null, slots: IntRange = Inventory.HOTBAR, accepts: (ItemStack) -> Boolean = { true }): Int = Inventory.find(slots) { stack ->
+        (splash == null || ItemPotion.isSplash(stack.itemDamage) == splash) && hasOne(stack, effects) && accepts(stack)
     }
 
     /** Nombre de potions de [slots] qui ont l'un de ces [effects]. */
-    fun count(slots: IntRange, vararg effects: Potion): Int = Inventory.count(slots) { hasOne(it, effects) }
+    fun count(slots: IntRange, vararg effects: Potion, accepts: (ItemStack) -> Boolean = { true }): Int = Inventory.count(slots) { hasOne(it, effects) && accepts(it) }
 
     /** Une potion peut mêler le bon et le mauvais. Celle qui donne de la force et ralentit se garde, et ne se jette jamais sur l'adversaire. */
     private fun hasOne(stack: ItemStack, wanted: Array<out Potion>): Boolean {

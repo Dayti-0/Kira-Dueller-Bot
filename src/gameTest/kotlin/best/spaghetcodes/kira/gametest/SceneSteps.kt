@@ -245,6 +245,29 @@ suspend fun Steps.evaders() {
     }
 }
 
+/** Retard du serveur pour Nix, à l'aller comme au retour : 200 à 250 ms en tout. */
+private const val REAL_LAG_MS = 100L
+
+/** Un adversaire qui avance en lançant sa canne sans arrêt, avec le retard d'une vraie connexion. */
+suspend fun Steps.rodPressure() {
+    for (mode in listOf(BotMode.UHC, BotMode.CLASSIC)) {
+        val name = mode.displayName
+        Lag.set(REAL_LAG_MS)
+        val duel = scene(mode, Scene.RODDER, seconds = 60) { false }
+        val delay = Bot.serverDelayMs
+        Lag.set(0)
+        if (duel == null) continue
+        val taken = duel.hitsTaken + duel.comboHitsTaken
+        val detail = "${duel.swordHits} coups donnés contre $taken reçus, dont ${duel.comboHitsTaken} juste après un hameçon"
+        Report.note("$name : retard mesuré par le bot $delay ms, canne de Kira ${duel.rodHits} sur ${duel.rods}, ${duel.blocks} parades, ${duel.hooksFaced * 60 / duel.seconds.coerceAtLeast(1)} lancers adverses par minute")
+        explain(
+            Report.check("$name : l'adversaire presse vraiment à la canne", duel.hooksFaced >= 30 && duel.hooksTaken * 4 >= duel.hooksFaced, "${duel.hooksTaken} hameçons sur ${duel.hooksFaced} ont touché"),
+            // Mesuré : 49 à 17, puis 51 à 41 en UHC. Sur une minute, le hasard pèse : on ne signale que s'il perd nettement
+            Report.check("$name : il tient tête à un adversaire agressif à la canne", duel.swordHits >= 10 && duel.swordHits * 4 >= taken * 3, detail)
+        )
+    }
+}
+
 /** Presque mort, il tient l'adversaire à distance avec sa canne le temps de reprendre des forces, puis y retourne. */
 suspend fun Steps.recovery() {
     var seconds = 0
@@ -536,18 +559,38 @@ suspend fun Steps.blitzMonsters() {
     )
 }
 
-/** Le Laitier n'a que quatre petites potions : il les jette toutes, et elles éclatent sur lui. */
+/** Le lait du Laitier ne soigne pas : il le garde, même blessé, jusqu'à ce qu'un effet le gêne. */
 suspend fun Steps.blitzMilkman() {
+    val duel = scene(BotMode.BLITZ, Scene.MILKMAN, seconds = 20) { it.isCured } ?: return
+    val detail = "${duel.potionsBeforePoison} potions avant le poison, ${duel.potions} en tout, ${duel.poisonTicks} ticks empoisonné"
+    explain(
+        Report.check("Blitz : le Laitier ne jette pas son lait pour rien", duel.potionsBeforePoison == 0, detail),
+        Report.check("Blitz : le Laitier se lave du poison avec une seule potion", duel.isCured && duel.potions == 1, detail)
+    )
+}
+
+/** La faiblesse du Rogue est pour l'adversaire : elle doit tomber sur lui, et jamais sur le bot. */
+suspend fun Steps.blitzRogue() {
+    val duel = scene(BotMode.BLITZ, Scene.ROGUE, seconds = 40) { it.weakRivalTicks > 20 } ?: return
+    val detail = "${duel.potions} potions en ${duel.seconds} s, adversaire affaibli ${duel.weakRivalTicks} ticks, bot ${duel.weakPlayerTicks}"
+    explain(
+        Report.check("Blitz : la faiblesse du Rogue tombe sur l'adversaire", duel.weakRivalTicks > 20, detail),
+        Report.check("Blitz : elle ne tombe pas sur lui", duel.weakPlayerTicks == 0, detail)
+    )
+}
+
+/** Le Paladin n'a que trois petites potions : il les jette toutes, et elles éclatent sur lui. */
+suspend fun Steps.blitzPaladin() {
     var ticksSinceLast = 0
-    val duel = scene(BotMode.BLITZ, Scene.MILKMAN, seconds = 45) {
+    val duel = scene(BotMode.BLITZ, Scene.PALADIN, seconds = 45) {
         // Le temps que la dernière éclate
-        if (it.potions == 4) ticksSinceLast++
+        if (it.potions == 3) ticksSinceLast++
         ticksSinceLast > 30
     } ?: return
     val average = duel.healed / duel.potions.coerceAtLeast(1)
     val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 4".format(average)
     explain(
-        Report.check("Blitz : le Laitier se sert de ses quatre potions", duel.potions == 4, detail),
+        Report.check("Blitz : le Paladin se sert de ses trois potions", duel.potions == 3, detail),
         Report.check("Blitz : ses potions éclatent sur lui", average >= 2.5, detail)
     )
 }

@@ -4,12 +4,19 @@ import com.mojang.authlib.GameProfile
 import net.minecraft.client.entity.EntityPlayerSP
 import net.minecraft.client.multiplayer.WorldClient
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.entity.item.EntityTNTPrimed
 import net.minecraft.entity.projectile.EntityArrow
 import net.minecraft.entity.projectile.EntityFishHook
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.Item
+import net.minecraft.item.ItemFood
+import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
+import net.minecraft.item.ItemSword
 import net.minecraft.potion.PotionEffect
 import net.minecraft.util.MovementInput
+import net.minecraft.util.MovingObjectPosition
 import java.util.UUID
 
 /** L'écran d'un joueur : son propre corps, qu'il déplace lui-même, et tout le reste tel que le serveur le lui a dit. */
@@ -27,6 +34,7 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
 
     private val hooks = HashMap<Int, EntityFishHook>()
     private val arrows = HashMap<Int, EntityArrow>()
+    private val blasts = HashMap<Blast, EntityTNTPrimed>()
     private var sentSlot = 0
     private var sentSprint = false
     private var rightClickPause = 0
@@ -38,8 +46,10 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         him.setPosition(self.other.x, self.other.y, self.other.z)
         glide.to(him.posX, him.posY, him.posZ, 0f, 0f, true)
         for (i in 0 until 36) me.inventory.mainInventory[i] = self.items[i]?.copy()
-        him.inventory.mainInventory[0] = self.other.items[0]?.copy()
-        for (body in listOf(me, him)) for (i in 0..3) body.inventory.armorInventory[i] = ItemStack(Items.diamond_helmet)
+        for ((body, name) in listOf(me to self.name, him to self.other.name)) for (i in 0..3) {
+            body.inventory.armorInventory[i] = if (Kit.isBlitz) BlitzStock.worn(name).getOrNull(i) else ItemStack(Items.diamond_helmet)
+        }
+        him.inventory.mainInventory[0] = self.other.held?.copy()
         world.playerEntities += me
         world.playerEntities += him
     }
@@ -95,10 +105,20 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         sendSlot()
         send { rightClicks(self) }
         when (stack.item) {
-            Items.diamond_sword, Items.golden_apple -> me.setItemInUse(stack, stack.maxItemUseDuration)
-            Items.bow -> if (me.inventory.mainInventory[Kit.ARROWS] != null) me.setItemInUse(stack, stack.maxItemUseDuration)
+            is ItemSword, is ItemFood, Items.milk_bucket -> me.setItemInUse(stack, stack.maxItemUseDuration)
+            is ItemPotion -> if (!ItemPotion.isSplash(stack.itemDamage)) me.setItemInUse(stack, stack.maxItemUseDuration)
+            Items.flint_and_steel, Items.fire_charge, Item.getItemFromBlock(Blocks.tnt) -> useOnBlock(stack)
+            Items.bow -> if (Kit.arrowSlot(me.inventory.mainInventory) >= 0) me.setItemInUse(stack, stack.maxItemUseDuration)
             Items.fishing_rod -> me.swingItem()
         }
+    }
+
+    /** Un briquet, une boule de feu ou de la TNT ne sert que sur un bloc : un joueur devant le cache. */
+    private fun useOnBlock(stack: ItemStack) {
+        val hit = lookedAt(me, him, 1f)?.takeIf { it.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK } ?: return
+        val spot = hit.blockPos.offset(hit.sideHit)
+        me.swingItem()
+        send { places(self, stack.item, spot) }
     }
 
     /** Frapper coupe la course de celui qui frappe, même si l'autre est encore protégé. */
@@ -134,6 +154,17 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
     }
 
     fun regenerates(ticks: Int) = me.addPotionEffect(PotionEffect(10, ticks, 2))
+
+    /** Les effets d'un joueur viennent de changer : les siens avec leur durée, ceux de l'autre à la seule couleur de ses volutes. */
+    fun effects(who: ServerPlayer, effects: List<PotionEffect>, color: Int, maxHealth: Float, food: Int) {
+        val body = if (who === self) me else him
+        body.maxHealth = maxHealth
+        body.dataWatcher.setWatchableObjectInt(SWIRLS, color)
+        if (who !== self) return
+        me.clearActivePotions()
+        effects.forEach(me::addPotionEffect)
+        me.foodStats.foodLevel = food
+    }
 
     fun otherHolds(stack: ItemStack?) {
         him.inventory.mainInventory[0] = stack
@@ -182,5 +213,24 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         world.loadedEntityList -= arrow
     }
 
-    private companion object { fun profile(name: String) = GameProfile(UUID.nameUUIDFromBytes(name.toByteArray()), name) }
+    /** Une TNT s'allume, puis explose. */
+    fun lit(tnt: Blast, x: Double, y: Double, z: Double) {
+        val body = EntityTNTPrimed(world)
+        body.setPosition(x, y, z)
+        blasts[tnt] = body
+        world.loadedEntityList += body
+    }
+
+    fun exploded(tnt: Blast) {
+        world.loadedEntityList -= blasts.remove(tnt) ?: return
+    }
+
+    fun burns(who: ServerPlayer, isOnFire: Boolean) {
+        (if (who === self) me else him).isBurning = isOnFire
+    }
+
+    private companion object {
+        const val SWIRLS = 7
+        fun profile(name: String) = GameProfile(UUID.nameUUIDFromBytes(name.toByteArray()), name)
+    }
 }

@@ -7,10 +7,12 @@ import net.minecraft.item.ItemStack
 /**
  * Les affaires du mode simulé. Le kit d'UHC est rangé comme dans les duels enregistrés, sans les seaux ni les planches :
  * le terrain reste plat. Celui d'OP n'a pas ses potions, et celui de Classic n'a que l'épée, la canne et l'arc. En Combo, il
- * reste l'épée et les pommes ; en NoDebuff, en Blitz et en Boxing, l'épée seule ; en Sumo, rien. « -Drod=true » y ajoute une canne.
+ * reste l'épée et les pommes ; en NoDebuff et en Boxing, l'épée seule ; en Sumo, rien ;
+ * en Blitz, les objets du kit choisi, voir [BlitzStock]. « -Drod=true » y ajoute une canne.
  */
 object Kit {
     val mode = BotMode.valueOf(System.getProperty("mode") ?: "UHC")
+    val isBlitz = mode == BotMode.BLITZ
     private val isUhc = mode == BotMode.UHC
     private val isPlain = mode in setOf(BotMode.BOXING, BotMode.NODEBUFF, BotMode.BLITZ, BotMode.SUMO, BotMode.COMBO)
     private val hasApples = isUhc || mode == BotMode.OP || mode == BotMode.COMBO
@@ -38,7 +40,7 @@ object Kit {
     const val BOW = 8
     const val ARROWS = 9
 
-    fun items(): Array<ItemStack?> = arrayOfNulls<ItemStack>(36).also {
+    fun items(name: String): Array<ItemStack?> = if (isBlitz) BlitzStock.items(name) else arrayOfNulls<ItemStack>(36).also {
         if (!isPlatform) it[SWORD] = ItemStack(Items.diamond_sword)
         if (!isPlain || System.getProperty("rod") == "true") it[ROD] = ItemStack(Items.fishing_rod)
         if (isUhc) it[HEADS] = ItemStack(Items.skull, 3, 3)
@@ -46,4 +48,7 @@ object Kit {
         if (!isPlain) it[BOW] = ItemStack(Items.bow)
         if (arrows > 0) it[ARROWS] = ItemStack(Items.arrow, arrows)
     }
+
+    /** Case des flèches, ou -1 : chaque kit du Blitz range les siennes où il veut. */
+    fun arrowSlot(items: Array<ItemStack?>): Int = items.indexOfFirst { it?.item === Items.arrow }
 }
