@@ -171,7 +171,7 @@ object DuelRecorder {
     private fun hotbar(player: EntityPlayer): String =
         (0 until HOTBAR).joinToString(" ") { slot ->
             player.inventory.getStackInSlot(slot)?.let { "${nameOf(it)}:${it.itemDamage}x${it.stackSize}" } ?: "-"
-        } + " | " + player.activePotionEffects.joinToString(" ") { "${it.potionID}:${it.amplifier}" }
+        } + " | " + player.activePotionEffects.joinToString(" ") { "${it.potionID}:${it.amplifier}:${it.duration / 20}" }
 
     /**
      * Le terrain vu de dessus autour du joueur : d'abord le coin nord-ouest et la hauteur, puis une rangée par ligne

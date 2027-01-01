@@ -47,7 +47,8 @@ object Scenario {
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },
             Chapter("Flèches à esquiver") { arrowsToDodge() },
-            Chapter("Pomme ou potion") { appleOrPotion() }
+            Chapter("Pomme ou potion") { appleOrPotion() },
+            Chapter("Secondes potions en OP") { spareFlasks() }
         ),
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },

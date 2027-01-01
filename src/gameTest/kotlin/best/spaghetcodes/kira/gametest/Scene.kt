@@ -38,6 +38,9 @@ enum class Scene {
     /** Comme [RUNNER], mais le joueur reste blessé, et une potion le soigne depuis le début. */
     POTION,
 
+    /** L'adversaire reste au loin sans rien faire. Au bout de dix secondes, le joueur perd sa régénération et presque toute sa vitesse. */
+    FLASKS,
+
     /** L'adversaire se bat comme d'habitude, et le joueur perd deux cœurs toutes les deux secondes. */
     DRAINED,
 
