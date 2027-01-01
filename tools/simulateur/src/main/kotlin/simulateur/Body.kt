@@ -1,0 +1,136 @@
+package simulateur
+
+import net.minecraft.entity.Entity
+import net.minecraft.entity.EntityLivingBase
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.util.AxisAlignedBB
+import net.minecraft.util.MovementInput
+import net.minecraft.util.MovingObjectPosition
+import net.minecraft.util.Vec3
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Un tick de la vie d'un joueur sur son propre écran, recopié du jeu : le même calcul pour Kira et pour son adversaire. */
+fun EntityPlayer.live(input: MovementInput, holdsSprint: Boolean, readKeys: MovementInput.() -> Unit) {
+    age()
+    if (itemInUse != null) if (heldItem === itemInUse) tickItemInUse() else clearItemInUse()
+
+    input.readKeys()
+    if (isUsingItem) {
+        input.moveStrafe *= 0.2f
+        input.moveForward *= 0.2f
+    }
+    val canSprint = input.moveForward >= 0.8f && !isUsingItem
+    if (!isSprinting && canSprint && holdsSprint) isSprinting = true
+    if (isSprinting && (input.moveForward < 0.8f || isCollidedHorizontally)) isSprinting = false
+    isSneaking = input.sneak
+
+    if (jumpTicks > 0) jumpTicks--
+    if (abs(motionX) < 0.005) motionX = 0.0
+    if (abs(motionY) < 0.005) motionY = 0.0
+    if (abs(motionZ) < 0.005) motionZ = 0.0
+    if (!input.jump) jumpTicks = 0 else if (onGround && jumpTicks == 0) {
+        motionY = 0.42
+        if (isSprinting) {
+            motionX -= sin(Math.toRadians(rotationYaw.toDouble())) * 0.2
+            motionZ += cos(Math.toRadians(rotationYaw.toDouble())) * 0.2
+        }
+        jumpTicks = 10
+    }
+    walk(input.moveStrafe * 0.98, input.moveForward * 0.98)
+}
+
+/** Ce qui change tout seul à chaque tick : places précédentes, rougeur, bras. */
+fun EntityLivingBase.age() {
+    ticksExisted++
+    lastTickPosX = posX; lastTickPosY = posY; lastTickPosZ = posZ
+    prevPosX = posX; prevPosY = posY; prevPosZ = posZ
+    prevRotationYaw = rotationYaw; prevRotationPitch = rotationPitch
+    if (hurtTime > 0) hurtTime--
+    if (hurtResistantTime > 0) hurtResistantTime--
+    if (isSwingInProgress && ++swingProgressInt >= 6) { swingProgressInt = 0; isSwingInProgress = false }
+    for (effect in activePotionEffects.toList()) { effect.tick(); if (effect.duration <= 0) removePotionEffect(effect.potionID) }
+}
+
+private fun EntityPlayer.walk(strafe: Double, forward: Double) {
+    val friction = if (onGround) 0.546 else 0.91
+    val push = if (onGround) (if (isSprinting) 0.13 else 0.1) else if (isSprinting) 0.026 else 0.02
+    val length = sqrt(strafe * strafe + forward * forward)
+    if (length >= 0.01) {
+        val scale = push / maxOf(length, 1.0)
+        val s = sin(Math.toRadians(rotationYaw.toDouble()))
+        val c = cos(Math.toRadians(rotationYaw.toDouble()))
+        motionX += (strafe * c - forward * s) * scale
+        motionZ += (forward * c + strafe * s) * scale
+    }
+    push(motionX, motionY, motionZ)
+    motionY = (motionY - 0.08) * 0.98
+    motionX *= friction
+    motionZ *= friction
+}
+
+/** Avance en s'arrêtant contre les blocs : d'abord la hauteur, puis les deux côtés. */
+fun Entity.push(dx: Double, dy: Double, dz: Double) {
+    val blocks = worldObj.getCollidingBoundingBoxes(this, entityBoundingBox.addCoord(dx, dy, dz))
+    var box: AxisAlignedBB = entityBoundingBox
+    var y = dy
+    for (b in blocks) y = b.calculateYOffset(box, y)
+    box = box.offset(0.0, y, 0.0)
+    var x = dx
+    for (b in blocks) x = b.calculateXOffset(box, x)
+    box = box.offset(x, 0.0, 0.0)
+    var z = dz
+    for (b in blocks) z = b.calculateZOffset(box, z)
+    setPosition(posX + x, posY + y, posZ + z)
+    isCollidedHorizontally = x != dx || z != dz
+    isCollidedVertically = y != dy
+    onGround = y != dy && dy < 0
+    if (onGround) fallDistance = 0f else if (y < 0) fallDistance -= y.toFloat()
+    if (x != dx) motionX = 0.0
+    if (z != dz) motionZ = 0.0
+    if (y != dy) motionY = 0.0
+}
+
+/** L'autre joueur à l'écran : le jeu le fait glisser en trois ticks vers la dernière place donnée par le serveur. */
+class Glide(private val body: EntityPlayer) {
+    private var x = 0.0
+    private var y = 0.0
+    private var z = 0.0
+    private var yaw = 0f
+    private var pitch = 0f
+    private var steps = 0
+
+    fun to(x: Double, y: Double, z: Double, yaw: Float, pitch: Float, onGround: Boolean) {
+        this.x = Math.round(x * 32) / 32.0; this.y = Math.round(y * 32) / 32.0; this.z = Math.round(z * 32) / 32.0
+        this.yaw = yaw; this.pitch = pitch
+        steps = 3
+        body.onGround = onGround
+    }
+
+    fun tick() {
+        body.age()
+        if (steps == 0) return
+        var turn = (yaw - body.rotationYaw) % 360
+        if (turn >= 180) turn -= 360 else if (turn < -180) turn += 360
+        body.rotationYaw += turn / steps
+        body.rotationPitch += (pitch - body.rotationPitch) / steps
+        body.setPosition(body.posX + (x - body.posX) / steps, body.posY + (y - body.posY) / steps, body.posZ + (z - body.posZ) / steps)
+        steps--
+    }
+}
+
+/** Ce que vise le joueur : l'autre à moins de trois blocs des yeux, sinon un bloc à moins de quatre et demi. */
+fun lookedAt(me: EntityPlayer, other: EntityPlayer, partial: Float): MovingObjectPosition? {
+    val eyes = me.getPositionEyes(partial)
+    val look = me.getLook(partial)
+    val end = eyes.addVector(look.xCoord * 4.5, look.yCoord * 4.5, look.zCoord * 4.5)
+    val block = me.worldObj.rayTraceBlocks(eyes, end, false, false, true)
+    val limit = block?.hitVec?.distanceTo(eyes) ?: 4.5
+    if (!other.isEntityAlive) return block
+    val box = other.entityBoundingBox.expand(0.1, 0.1, 0.1)
+    val hit: Vec3? = if (box.isVecInside(eyes)) eyes else box.calculateIntercept(eyes, end)?.hitVec
+    val distance = hit?.distanceTo(eyes) ?: return block
+    return if (distance <= 3.0 && distance < limit) MovingObjectPosition(other, hit) else block
+}

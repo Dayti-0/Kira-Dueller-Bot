@@ -1,0 +1,135 @@
+package simulateur
+
+import best.spaghetcodes.kira.Kira
+import best.spaghetcodes.kira.bot.Bot
+import best.spaghetcodes.kira.core.DefaultSettings
+import best.spaghetcodes.kira.monitor.DuelRecorder
+import best.spaghetcodes.kira.stats.Stats
+import best.spaghetcodes.kira.utils.Background
+import best.spaghetcodes.kira.utils.Clock
+import net.minecraft.client.multiplayer.WorldClient
+import net.minecraft.init.Blocks
+import net.minecraft.world.World
+import net.minecraft.world.border.WorldBorder
+import java.io.File
+import java.util.Locale
+import java.util.function.LongSupplier
+
+private const val TICK = 50.0
+private const val FLOOR = 72
+private const val HALF = 40
+private const val MAX_MINUTES = 8
+
+private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer)
+
+/** Un terrain plat de 80 blocs de côté, entouré de murs. */
+private fun arena(world: World) {
+    for (x in -HALF..HALF) for (z in -HALF..HALF) {
+        world.setBlock(x, FLOOR - 1, z, Blocks.stone)
+        if (x == -HALF || x == HALF || z == -HALF || z == HALF) for (y in FLOOR..FLOOR + 6) world.setBlock(x, y, z, Blocks.stone)
+    }
+}
+
+/** Une tour de planches de trois blocs de côté, au milieu. */
+private fun tower(world: World, height: Int) {
+    for (x in -1..1) for (z in -1..1) for (y in FLOOR until FLOOR + height) world.setBlock(x, y, z, Blocks.planks)
+}
+
+/** « début,fin,départ,durée » : largeurs de la bordure en blocs, puis secondes. */
+private val border = System.getProperty("border")?.split(",")?.map { it.toDouble() }
+
+/** L'heure ne recule jamais d'un duel à l'autre : le bot garde des dates. */
+private var startsAt = 10_000.0
+
+private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
+    Chance.setSeed(seed)
+    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), 32.0, kiraDelay)
+    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -32.0, style.delayMs)
+    rival.strength = style.strength
+    kira.other = rival
+    rival.other = kira
+    kira.yaw = 180f
+    val world = WorldClient().also(::arena)
+    val otherWorld = WorldClient().also(::arena)
+    val worlds = listOf<World>(world, otherWorld)
+    worlds.forEach { tower(it, style.tower) }
+    val server = Server(world, kira, rival)
+    val eyes = KiraClient(server, kira, world)
+    eyes.me.rotationYaw = 180f
+    val human = Rival(server, rival, otherWorld, style)
+
+    Clock.set(startsAt)
+    if (!Bot.isRunning) Bot.start()
+    eyes.say("                Opponent: Rival")
+
+    val phaseKira = Chance.nextDouble() * TICK
+    val phaseRival = Chance.nextDouble() * TICK
+    var tick = 0
+    val limit = MAX_MINUTES * 60 * 20
+    while (!server.isOver && tick < limit) {
+        val t = startsAt + tick * TICK
+        if (border != null && tick == (border[2] * 20).toInt()) worlds.forEach { it.worldBorder.setTransition(border[0], border[1], (border[3] * 1000).toLong()) }
+        // Chacun a sa propre horloge : les ticks des deux écrans tombent entre deux ticks du serveur
+        server.tick(t)
+        val rivalAt = t + phaseRival
+        val kiraAt = t + phaseKira
+        fun rivalTurn() { human.receive(rivalAt); human.tick() }
+        fun kiraTurn() {
+            Clock.set(kiraAt); eyes.receive(kiraAt); eyes.tick()
+            for (frame in 1..2) { Clock.set(kiraAt + frame * 16.7); eyes.receive(kiraAt + frame * 16.7); eyes.frame() }
+        }
+        if (rivalAt < kiraAt) { rivalTurn(); kiraTurn() } else { kiraTurn(); rivalTurn() }
+        tick++
+    }
+    val won = if (!server.isOver) null else kira.health > 0
+    startsAt += tick * TICK + 1000
+    Clock.set(startsAt)
+    if (won != null) eyes.say(if (won) "     Kira WINNER!  Rival" else "     Rival WINNER!  Kira")
+    eyes.leave()
+    startsAt += 5000
+    return Outcome(won, tick / 20.0, kira, rival)
+}
+
+/** Les réglages des duels enregistrés qui changent le combat. */
+private fun settings() = DefaultSettings().apply {
+    mode = Kit.mode
+    enableTuner = false
+    minCPS = 14; maxCPS = 19; clickStartCPS = 1; wTapChance = 85
+    hitBlock = System.getProperty("block") != "false"; hitBlockMode = 2
+    recoilJump = System.getProperty("recoil") == "true"
+    bowSpin = false; jumpSpin = false; greeting = false; airPunch = false; tauntSneak = false; winSpin = false
+    sendAutoGG = false
+    antiDetection = false
+    recordDuels = System.getProperty("record") != null
+}
+
+fun main(args: Array<String>) {
+    val games = args.getOrNull(0)?.toInt() ?: 20
+    val names = args.getOrNull(1)?.split(",") ?: listOf("canne")
+    val firstSeed = args.getOrNull(2)?.toLong() ?: 1L
+    val delay = System.getProperty("delay")?.toDouble() ?: 100.0
+    WorldBorder.clock = LongSupplier { Clock.now() }
+    Kira.settings = settings()
+    Kira.tunerDir.mkdirs()
+    Stats.load(Kira.folder)
+    System.getProperty("record")?.let { DuelRecorder.folder = File(it).apply { mkdirs() } }
+    for (name in names) {
+        val style = Styles.all.first { it.name == name }.with(System.getProperty("style").orEmpty())
+        val outcomes = (0 until games).map { play(firstSeed + it, style, delay) }
+        fun mean(value: (Outcome) -> Double) = outcomes.map(value).average()
+        val minutes = mean { it.seconds } / 60
+        println(String.format(Locale.ROOT,
+            "%-8s %3d duels, gagnés %5.1f %% (nuls %d), %4.0f s | par minute : cannes lui %4.1f (touchent %3.0f %%) moi %4.1f (%3.0f %%) ; épée lui %4.1f moi %4.1f ; flèches lui %.1f moi %.1f (%3.0f %%) | repas moi %.1f+%.1f lui %.1f+%.1f, soin perdu %.1f | vie restante %+.1f | bordure %.1f",
+            name, games, 100.0 * outcomes.count { it.won == true } / games, outcomes.count { it.won == null }, minutes * 60,
+            mean { it.rival.tally.casts.toDouble() } / minutes, 100 * mean { it.rival.tally.hooked.toDouble() } / maxOf(0.01, mean { it.rival.tally.casts.toDouble() }),
+            mean { it.kira.tally.casts.toDouble() } / minutes, 100 * mean { it.kira.tally.hooked.toDouble() } / maxOf(0.01, mean { it.kira.tally.casts.toDouble() }),
+            mean { it.rival.tally.swordHits.toDouble() } / minutes, mean { it.kira.tally.swordHits.toDouble() } / minutes,
+            mean { it.rival.tally.arrows.toDouble() } / minutes, mean { it.kira.tally.arrows.toDouble() } / minutes, 100 * mean { it.kira.tally.arrowHits.toDouble() } / maxOf(0.01, mean { it.kira.tally.arrows.toDouble() }),
+            mean { it.kira.tally.heads.toDouble() }, mean { it.kira.tally.apples.toDouble() }, mean { it.rival.tally.heads.toDouble() }, mean { it.rival.tally.apples.toDouble() },
+            mean { it.kira.tally.regenLost.toDouble() },
+            mean { it.kira.health - it.rival.health },
+            mean { it.kira.tally.borderDamage }
+        ))
+    }
+    Background.flush()
+}
