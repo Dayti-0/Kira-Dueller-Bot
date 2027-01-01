@@ -852,6 +852,10 @@ class Duel(
         state = State.OVER
         won = isWon
         endedAt = ticks
+        // Avant de refaire le terrain : en Bow Spleef, cela prend deux ou trois secondes, pendant lesquelles le joueur croirait se battre encore
+        val winner = if (isWon) player.name else Rival.NAME
+        title(S45PacketTitle.Type.SUBTITLE, "$winner won the Duel!")
+        title(S45PacketTitle.Type.TITLE, if (isWon) "§6§lVICTORY!" else "§c§lDEFEAT!")
         setTerrain(isChanged = false)
         lastHealths = healths
         rival.target = null
@@ -862,9 +866,6 @@ class Duel(
         spleef?.stop()
         if (scene == Scene.MONSTERS) removeMonsters()
         if (rules == Rules.SUMO || spleef != null) place()
-        val winner = if (isWon) player.name else Rival.NAME
-        title(S45PacketTitle.Type.SUBTITLE, "$winner won the Duel!")
-        title(S45PacketTitle.Type.TITLE, if (isWon) "§6§lVICTORY!" else "§c§lDEFEAT!")
     }
 
     private fun summary() {
