@@ -235,11 +235,11 @@ class SplashHealing(
         const val HASTY_TOLERANCE = 14f
 
         /**
-         * Hauteur du regard, en degrés, et délai entre le lancer et le saut, comme Nix dans ses vidéos. La potion est alors reçue en
+         * Hauteur du regard, en degrés, et délai entre le lancer et le saut, proches de ceux de Nix dans ses vidéos. La potion est alors reçue en
          * entier même si le serveur voit le bot avec un tick d'avance ou de retard.
          */
-        const val LEAP_PITCH = -3f
-        val LEAP_DELAY_MS = 50..100
+        const val LEAP_PITCH = -5f
+        val LEAP_DELAY_MS = 10..40
 
         /** Écart accepté en hauteur et de côté, en degrés, part de la pleine course, et temps avec la potion en main. */
         const val PITCH_TOLERANCE = 3f
