@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.features
 
+import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Script
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
@@ -7,8 +8,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.utils.Clock
 import net.minecraft.entity.player.EntityPlayer
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.abs
 
 /**
  * Le double saut du Bow Spleef : le serveur lance le joueur là où il regarde.
@@ -37,46 +37,12 @@ class DoubleJump {
     var used = 0
         private set
 
-    /**
-     * Le regard qui fait ressortir du trou. Le plus penché va le plus loin, mais, parti d'en dessous, il cognerait le
-     * bord du sol : il faut alors sauter plus droit.
-     *
-     * @param delay ticks avant d'être lancé
-     * @param level hauteur du sol à retrouver
-     */
-    fun pitch(player: EntityPlayer, floor: SpleefFloor, delay: Int, level: Double): Float {
-        var y = player.posY
-        var speed = player.motionY
-        repeat(delay) {
-            y += speed
-            speed = (speed - GRAVITY) * FALL_DRAG
-        }
-        val x = player.posX + player.motionX * delay / 2
-        val z = player.posZ + player.motionZ * delay / 2
-        return PITCHES.firstOrNull { isFree(x, y, z, player.rotationYaw, it, floor, level) } ?: PITCHES.last()
-    }
+    /** Cap du saut en cours : là où le serveur doit lancer le joueur. */
+    var yaw = 0f
+        private set
 
-    private fun isFree(fromX: Double, fromY: Double, fromZ: Double, yaw: Float, pitch: Float, floor: SpleefFloor, level: Double): Boolean {
-        val heading = Math.toRadians(yaw.toDouble())
-        val ahead = cos(Math.toRadians(pitch.toDouble())) * LAUNCH
-        var up = -sin(Math.toRadians(pitch.toDouble())) * LAUNCH
-        var x = fromX
-        var y = fromY
-        var z = fromZ
-        var pace = ahead
-        repeat(CLIMB_TICKS) {
-            if (y >= level) return true
-            x -= sin(heading) * pace
-            y += up
-            z += cos(heading) * pace
-            if (!floor.isClear(x, y, z)) return false
-            pace *= AIR_DRAG
-            up = (up - GRAVITY) * FALL_DRAG
-        }
-        return true
-    }
-
-    fun start(player: EntityPlayer) {
+    /** Saute vers [yaw]. À l'appelant de tourner le regard, vers ce cap et vers le haut, tant que le geste est en cours. */
+    fun start(player: EntityPlayer, yaw: Float) {
         if (isPending) return
         val canFly = player.capabilities.allowFlying
         val hasFeather = Inventory.has(FEATHER)
@@ -84,6 +50,7 @@ class DoubleJump {
         // Sans ce droit, le double saut n'est pas encore rechargé : la plume ne le rendrait pas plus tôt
         if (!canFly && featherWorks == false) return
         val useFeather = hasFeather && (featherWorks ?: (!canFly || wantsFeather))
+        this.yaw = yaw
         gesture.run {
             if (useFeather) click(player) else pressTwice(player)
             askedAt = Clock.now()
@@ -99,13 +66,15 @@ class DoubleJump {
 
     private suspend fun SequenceScope<Long>.pressTwice(player: EntityPlayer) {
         Movement.releaseJump()
+        // Le premier appui n'attend pas le second : le regard doit déjà être presque en place
+        waitUntil(TURN_LIMIT_MS) { isLooking(player, ticksLeft = PRESS_TICKS) }
         waitTicks(player, 1)
         Movement.startJumping()
         waitTicks(player, 1)
         Movement.releaseJump()
         waitTicks(player, 1)
         // Le second appui lance le saut : le regard doit déjà être en l'air
-        waitLook(player)
+        waitLook(player, LOOK_LIMIT_MS)
         Movement.startJumping()
         waitTicks(player, 1)
         Movement.releaseJump()
@@ -115,16 +84,22 @@ class DoubleJump {
         Mouse.releaseRight()
         Inventory.select(FEATHER)
         waitTicks(player, 1)
-        waitLook(player)
+        waitLook(player, TURN_LIMIT_MS)
         Mouse.rightClick(CLICK_MS)
         waitTicks(player, 2)
         Mouse.releaseRight()
         Inventory.select("bow")
     }
 
-    private suspend fun SequenceScope<Long>.waitLook(player: EntityPlayer) {
-        waitUntil(LOOK_LIMIT_MS) { player.rotationPitch < LOOKS_UP }
+    private suspend fun SequenceScope<Long>.waitLook(player: EntityPlayer, limitMs: Int) {
+        waitUntil(limitMs) { isLooking(player) }
         waitTicks(player, 1)
+    }
+
+    /** Le regard est en place, ou le sera dans [ticksLeft] ticks. */
+    private fun isLooking(player: EntityPlayer, ticksLeft: Int = 0): Boolean {
+        val margin = ticksLeft * turnSpeed
+        return player.rotationPitch < LOOKS_UP + margin && abs(SpleefWalk.wrap(yaw - player.rotationYaw)) < ON_COURSE + margin
     }
 
     /** Le jeu lit les touches une fois par tick : une plus courte pression passerait inaperçue. */
@@ -133,29 +108,30 @@ class DoubleJump {
         waitUntil(TICK_LIMIT_MS) { player.ticksExisted >= end }
     }
 
-    private companion object {
-        const val FEATHER = "feather"
-        const val CLICK_MS = 100
-        const val LOOKS_UP = -50f
+    companion object {
+        /** Degrés par tick : le regard tourne au début et à la fin de chacun. */
+        val turnSpeed: Float
+            get() = Kira.settings.lookSpeedHorizontal.coerceAtLeast(1) * 2f
+
+        private const val FEATHER = "feather"
+        private const val CLICK_MS = 100
+        private const val LOOKS_UP = -50f
+        private const val ON_COURSE = 20f
+
+        /** Du premier appui au second. */
+        private const val PRESS_TICKS = 2
+
+        /** Le temps de se retourner les yeux au sol, et un peu de marge. */
+        private const val TURN_LIMIT_MS = 600
 
         /** Au-delà de sept ticks, le second appui ne compterait plus comme un double appui. */
-        const val LOOK_LIMIT_MS = 150
-        const val TICK_LIMIT_MS = 300
+        private const val LOOK_LIMIT_MS = 150
+        private const val TICK_LIMIT_MS = 300
 
         /** Un aller-retour avec le serveur, et un peu de marge. */
-        const val ANSWER_MS = 450
-
-        /** De préférence loin, sinon de plus en plus droit. */
-        val PITCHES = listOf(-60f, -75f, -89f)
-
-        /** L'élan supposé, en blocs par tick : il n'est publié nulle part. */
-        const val LAUNCH = 1.6
-        const val CLIMB_TICKS = 12
-        const val GRAVITY = 0.08
-        const val FALL_DRAG = 0.98
-        const val AIR_DRAG = 0.91
+        private const val ANSWER_MS = 450
 
         /** Un saut ordinaire part à 0,42 bloc par tick. */
-        const val LAUNCHED = 0.45
+        private const val LAUNCHED = 0.45
     }
 }
