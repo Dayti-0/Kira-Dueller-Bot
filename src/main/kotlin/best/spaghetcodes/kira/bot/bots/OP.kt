@@ -14,12 +14,12 @@ import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
+import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.features.lookDown
 import best.spaghetcodes.kira.bot.features.splashAtFeet
-import best.spaghetcodes.kira.bot.features.throwPotion
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -34,14 +34,13 @@ import best.spaghetcodes.kira.utils.RandomUtils
 import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.potion.Potion
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
  * OP : épée, canne, arc, briquet, pommes en or, deux potions de vitesse et deux de régénération.
  *
- * Prend une potion de chaque en courant vers l'adversaire et garde les autres pour la suite, mange
- * dès que la vie baisse, et profite des moments où l'adversaire est occupé pour lui tirer dessus.
+ * Prend une potion de chaque en courant vers l'adversaire, et les autres dès que leur effet manque et que l'adversaire
+ * est loin. Mange dès que la vie baisse, et profite des moments où l'adversaire est occupé pour lui tirer dessus.
  */
 class OP(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -58,6 +57,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
     private val potion = Script()
     private val meal = Script()
+    private val speed = SplashHealing(Potion.moveSpeed, far = AHEAD_DISTANCE)
+    private val regeneration = SplashHealing(Potion.regeneration, far = AHEAD_DISTANCE)
     private var potionAt = 0L
     private var speedAt = 0L
     private var regenAt = 0L
@@ -78,12 +79,16 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Movement.startSprinting()
         potion.run {
             pause(220..380)
-            throwAhead(SPLASH_SPEED)
-            if (distanceToOpponent() >= OPENING_REGEN_DISTANCE) throwAhead(SPLASH_REGENERATION)
+            waitUntil(800) { mc.thePlayer?.let { it.onGround && it.getVelocity().lengthVector() > RUNNING } == true }
+            throwRunning(SPLASH_SPEED)
+            if (distanceToOpponent() >= OPENING_REGEN_DISTANCE) throwRunning(SPLASH_REGENERATION)
         }
     }
 
-    override fun onSearch(player: EntityPlayer) = updateJump(Float.MAX_VALUE)
+    override fun onSearch(player: EntityPlayer) {
+        // Un saut l'emmènerait loin de la potion qu'il vient de jeter
+        if (!potion.isRunning) updateJump(Float.MAX_VALUE)
+    }
 
     override fun onHitLanded() {
         if (Inventory.isHolding("rod")) {
@@ -126,6 +131,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (!areHandsTaken()) {
             if (distance < 1.5f && !Inventory.isHolding("sword")) Inventory.select("sword")
             if (shouldEat(player, distance)) return eat(opponent, distance)
+            if (distance >= SAFE_THROW_DISTANCE) missingFromAfar(player)?.let { return potion.run { throwRunning(it) } }
             if (needsSpeed(player)) return potion.run { throwAtFeet(SPLASH_SPEED) }
             if (needsRegeneration(player)) return potion.run { throwAtFeet(SPLASH_REGENERATION) }
             if (shootBusyOpponent(player, opponent, distance)) return
@@ -171,21 +177,31 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         return sinceMeal >= max(params.secondRegenGapDelayMs, 6000) && !opponentWatch.isBusy
     }
 
+    /**
+     * La potion à jeter quand l'adversaire est trop loin pour en profiter ou frapper, ou null. Elle ne coûte alors presque
+     * rien : inutile d'attendre la fin du dernier effet ou une blessure. Gardée plus longtemps, elle finit souvent inutilisée.
+     */
+    private fun missingFromAfar(player: EntityPlayer): Int? {
+        // Un effet tout juste pris n'est pas encore annoncé par le serveur
+        if (now() - match.startedAt < OPENING_MS || now() - potionAt < POTION_GAP_MS) return null
+        if (ticksLeft(player, Potion.moveSpeed) <= SPEED_ENDING_TICKS && Inventory.hasDamage(SPLASH_SPEED)) return SPLASH_SPEED
+        // La régénération plus forte d'une pomme annulerait celle de la potion
+        val isHealing = (player.getActivePotionEffect(Potion.regeneration)?.amplifier ?: 0) > 0 || now() - mealAt < MEAL_MS
+        val needsIt = !isHealing && ticksLeft(player, Potion.regeneration) <= REGEN_ENDING_TICKS
+        return SPLASH_REGENERATION.takeIf { needsIt && Inventory.hasDamage(it) }
+    }
+
+    private fun ticksLeft(player: EntityPlayer, effect: Potion): Int = player.getActivePotionEffect(effect)?.duration ?: 0
+
     private fun isPotionAllowed(): Boolean = now() - match.startedAt >= OPENING_MS && now() - potionAt > 3500
 
-    /** Jette une potion devant soi sans ralentir, et passe dans le nuage en courant. */
-    private suspend fun ScriptScope.throwAhead(potionId: Int) {
+    /** Jette une potion devant soi sans ralentir, et garde son cap jusqu'à ce qu'elle éclate sur lui. */
+    private suspend fun ScriptScope.throwRunning(potionId: Int) {
         val player = mc.thePlayer ?: return
-        Movement.startForward()
-        Movement.startSprinting()
-        Movement.stopJumping()
-        waitUntil(800) { player.onGround && player.getVelocity().let { abs(it.xCoord) + abs(it.zCoord) } > 0.15 }
-        pause(160..240)
-        Aim.heldPitch = if (RandomUtils.randomBool()) 0f else -RandomUtils.randomIntInRange(6, 12).toFloat()
-        throwPotion { Inventory.selectByDamage(potionId) }
-        Aim.heldPitch = null
+        val splash = if (potionId == SPLASH_SPEED) speed else regeneration
+        splash.start(player, match.opponent, 1)
+        waitUntil(THROW_MAX_MS) { !splash.isActive }
         remember(potionId)
-        Movement.singleJump(RandomUtils.randomIntInRange(180, 240))
     }
 
     /** Jette une potion à ses pieds, à l'écart de l'adversaire. */
@@ -304,6 +320,24 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
         /** En dessous, l'adversaire arriverait pendant le lancer. */
         const val OPENING_REGEN_DISTANCE = 19.5f
+
+        /** L'adversaire ne rejoint pas le bot, qui lui tourne le dos, avant que la potion éclate. */
+        const val SAFE_THROW_DISTANCE = 9f
+
+        /** Assez loin pour jeter la potion en courant vers lui. */
+        const val AHEAD_DISTANCE = 16f
+
+        /** Course lancée, en blocs par tick. */
+        const val RUNNING = 0.15
+
+        /** Ce qui reste d'un effet quand le bot reprend la potion de loin : le reste est perdu, mais il ne manque jamais. */
+        const val SPEED_ENDING_TICKS = 300
+        const val REGEN_ENDING_TICKS = 100
+
+        /** Délai entre deux potions jetées de loin, et le temps de manger une pomme et d'en voir l'effet. */
+        const val POTION_GAP_MS = 1000L
+        const val MEAL_MS = 2500L
+        const val THROW_MAX_MS = 2500
 
         /** Dix secondes : cinq points de vie encore à venir. */
         const val LONG_REGEN_TICKS = 200

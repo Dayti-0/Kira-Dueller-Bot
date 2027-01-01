@@ -33,6 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * Une partie sur le faux Hypixel : l'attente, le combat, puis le récapitulatif, avec les mêmes phrases
@@ -110,6 +111,14 @@ class Duel(
         private set
     @Volatile var potions = 0
         private set
+
+    /** Part reçue, de 0 à 1, de chaque potion de vitesse ou de régénération qui a agi, dans l'ordre. */
+    val splashes = CopyOnWriteArrayList<Splash>()
+    private val effectsLeft = HashMap<Int, Int>()
+
+    class Splash(val potion: Potion, val share: Double) {
+        override fun toString() = "${if (potion === Potion.moveSpeed) "vitesse" else "régénération"} à ${(share * 100).roundToInt()} %"
+    }
 
     /** Points de vie que ses potions lui ont rendus, pendant [Scene.DRAINED]. */
     @Volatile var healed = 0f
@@ -570,6 +579,21 @@ class Duel(
         )
     }
 
+    /** Un effet qui dure soudain plus longtemps vient d'une potion jetée. Plus fort, il vient d'une pomme. */
+    private fun watchEffects() {
+        for ((potion, full) in FULL_TICKS) {
+            val left = player.getActivePotionEffect(potion)?.takeIf { it.amplifier == 0 }?.duration ?: 0
+            if (left > (effectsLeft[potion.id] ?: 0)) splashes += Splash(potion, left / full)
+            effectsLeft[potion.id] = left
+        }
+    }
+
+    private fun endEffects() {
+        player.removePotionEffect(Potion.regeneration.id)
+        player.removePotionEffect(Potion.moveSpeed.id)
+        player.addPotionEffect(PotionEffect(Potion.moveSpeed.id, LAST_SPEED_TICKS, 0))
+    }
+
     /** Ce que ses potions lui rendent se voit d'un tick à l'autre : la faim remplie, elle, rend un point à la fois. */
     private fun drain() {
         val gained = player.health - drainedHealth
@@ -771,6 +795,8 @@ class Duel(
         longestGuard = maxOf(longestGuard, guardTicks)
         followPlayer()
         if (!rules.healsWithTime) stopHealing()
+        if (scene == Scene.FLASKS && fightTicks == EMPTY_TICK) endEffects()
+        if (rules == Rules.OP) watchEffects()
         when (scene) {
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
@@ -1008,6 +1034,13 @@ class Duel(
 
         const val SPLASH_REGENERATION = 16385
         const val POTION_TICKS = 900
+
+        /** Durée de chaque potion jetée, reçue en entier. */
+        val FULL_TICKS = mapOf(Potion.moveSpeed to 2700.0, Potion.regeneration to 675.0)
+
+        /** Pour [Scene.FLASKS] : quand les effets s'arrêtent, et ce qui reste alors de vitesse. */
+        const val EMPTY_TICK = 200
+        const val LAST_SPEED_TICKS = 200
 
         /** Points de vie perdus à chaque fois, et ticks entre deux fois. */
         const val DRAIN = 4f

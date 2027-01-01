@@ -659,6 +659,14 @@ suspend fun Steps.uhcSiege() {
     )
 }
 
+/** Loin de l'adversaire, une potion ne coûte rien : il jette les secondes dès que les premières s'épuisent. */
+suspend fun Steps.spareFlasks() {
+    val duel = scene(BotMode.OP, Scene.FLASKS, seconds = 30) { it.splashes.size >= 4 } ?: return
+    val spare = duel.splashes.drop(2)
+    Report.check("OP : de loin, il jette sa seconde vitesse et sa seconde régénération", spare.map { it.potion }.toSet().size == 2, "${duel.splashes} en ${duel.seconds} s")
+    Report.check("OP : il reçoit ces potions presque en entier", spare.isNotEmpty() && spare.all { it.share >= 0.6 }, spare)
+}
+
 /** Une pomme effacerait ce qui reste d'une potion de régénération : il ne mange avec l'adversaire qu'une fois celle-ci finie. */
 suspend fun Steps.appleOrPotion() {
     var mealsBefore = 0

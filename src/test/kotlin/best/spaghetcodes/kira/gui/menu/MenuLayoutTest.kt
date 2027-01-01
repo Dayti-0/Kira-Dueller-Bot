@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.gui.render.Atlas
 import best.spaghetcodes.kira.gui.render.ScreenScale
 import best.spaghetcodes.kira.stats.GameRecord
 import best.spaghetcodes.kira.stats.Stats
+import best.spaghetcodes.kira.utils.Background
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.BeforeTest
@@ -31,6 +32,8 @@ class MenuLayoutTest {
 
     @BeforeTest
     fun prepare() {
+        // Un autre test a pu laisser des fichiers à écrire, et son dossier n'existe plus : l'erreur doit arriver avant le nettoyage
+        Background.flush()
         Stats.load(folder.root)
         // Les messages des autres tests sortent du journal, que la page « Diagnostic » affiche
         repeat(250) { KiraLog.debug("") }

@@ -16,7 +16,7 @@ Kira joue onze modes, chacun avec sa propre façon de combattre.
 |---|---|
 | **Classic** | Fonce dès le début. Canne à pêche à moyenne distance, arc de loin, épée au contact. |
 | **ClassicV2** | Même équipement, plus prudent : attend que la partie soit bien lancée, et n'approche en sautant que de loin. |
-| **OP** | Jette ses potions en courant, mange dès que sa vie baisse, et tire sur un adversaire occupé à manger ou à boire. |
+| **OP** | Jette ses potions en courant ou quand l'adversaire est loin, mange dès que sa vie baisse, et tire sur un adversaire occupé à manger ou à boire. |
 | **Combo** | Relance sa course à chaque coup pour garder l'adversaire en l'air. Projeté en l'air à son tour, il revient avec une perle. |
 | **Sumo** | Relance son sprint à chaque coup pour projeter plus loin, et revient vers le centre dès que le vide approche. |
 | **Boxing** | Court droit sur l'adversaire, et relance sa course après chaque coup donné, pour le repousser plus loin. |

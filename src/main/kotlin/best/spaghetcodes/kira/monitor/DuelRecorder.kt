@@ -176,7 +176,7 @@ object DuelRecorder {
     private fun hotbar(player: EntityPlayer): String =
         (0 until HOTBAR).joinToString(" ") { slot ->
             player.inventory.getStackInSlot(slot)?.let { "${nameOf(it)}:${it.itemDamage}x${it.stackSize}" } ?: "-"
-        } + " | " + player.activePotionEffects.joinToString(" ") { "${it.potionID}:${it.amplifier}" }
+        } + " | " + player.activePotionEffects.joinToString(" ") { "${it.potionID}:${it.amplifier}:${it.duration / 20}" }
 
     /** Tout l'inventaire une fois pour toutes, avec le nom et les effets des potions : un objet mal compris se retrouve ainsi. */
     private fun items(player: EntityPlayer): String =
