@@ -190,6 +190,21 @@ suspend fun Steps.idleGuard() {
         Report.check("« Parer sans frapper » : il lève l'épée sans l'option « Hit & Block »", it.blocks >= 3, detail)
     }
     Kira.settings.idleGuard = false
+    guardAfterHit()
+}
+
+/**
+ * Un serveur en ligne retire l'élan de la course au coup donné dans le tick où l'épée monte. Celui de l'essai ne le fait
+ * pas, mais il voit dans quel ordre les deux arrivent. Un tick d'écart peut s'y perdre quand la machine ralentit.
+ */
+private suspend fun Steps.guardAfterHit() {
+    Kira.settings.hitBlock = true
+    Kira.settings.hitBlockMode = HitBlockMode.PREDICTION.ordinal
+    scene(BotMode.CLASSIC, Scene.SPARRING, seconds = 40) { it.blocks >= 10 }?.let {
+        val detail = "${it.hastyBlocks} fois en même temps sur ${it.blocks}"
+        Report.check("« Prédiction » : l'épée monte après son coup, pas en même temps", it.blocks >= 3 && it.hastyBlocks * 2 <= it.blocks, detail)
+    }
+    Kira.settings.hitBlock = false
 }
 
 /** Le chat s'ouvre alors que l'épée est levée : le jeu ne voit plus le bouton se relâcher, mais il doit continuer à frapper. */

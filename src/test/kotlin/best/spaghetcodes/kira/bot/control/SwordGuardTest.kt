@@ -16,21 +16,25 @@ class SwordGuardTest {
 
     private fun isUp(parriesNow: Boolean = false, canStrike: Boolean = false) = guard.update(time, parriesNow, canStrike)
 
+    private fun click(blocksAfter: Boolean = true) = guard.onClick(time, blocksAfter)
+
     /** Un clic qui touche, confirmé par le serveur un aller-retour plus tard. */
-    private fun hit(): Boolean = guard.onClick(time, blocksAfter = true).also {
+    private fun hit() {
+        click()
         pass(100)
         guard.onOpponentHurt(time)
     }
 
     @Test
-    fun `the sword goes up with the click, before the server answers`() {
-        assertTrue(guard.onClick(time, blocksAfter = true))
+    fun `the sword goes up one tick after the click, before the server answers`() {
+        click()
+        pass(50)
         assertTrue(isUp(canStrike = true))
     }
 
     @Test
     fun `it stays up while the opponent can hit back, then comes down`() {
-        assertTrue(hit())
+        hit()
         assertTrue(isUp(canStrike = true))
         pass(100)
         assertTrue(isUp(canStrike = true))
@@ -67,20 +71,24 @@ class SwordGuardTest {
         // La canne vient de le toucher
         guard.onOpponentHurt(time)
         pass(200)
-        assertFalse(guard.onClick(time, blocksAfter = true))
+        click()
+        assertFalse(isUp())
         pass(200)
-        assertFalse(guard.onClick(time, blocksAfter = true))
+        click()
+        assertFalse(isUp())
         pass(50)
-        assertTrue(guard.onClick(time, blocksAfter = true))
+        click()
+        assertTrue(isUp())
     }
 
     @Test
     fun `a click that missed is forgotten`() {
-        assertTrue(guard.onClick(time, blocksAfter = true))
+        click()
         pass(300)
         // Sans réponse du serveur, le bot n'attend pas une demi-seconde avant de frapper
         assertFalse(isUp(parriesNow = true, canStrike = true))
-        assertTrue(guard.onClick(time, blocksAfter = true))
+        click()
+        assertTrue(isUp())
     }
 
     @Test
@@ -118,7 +126,7 @@ class SwordGuardTest {
 
     @Test
     fun `a hit the opponent cannot answer is not followed by a block`() {
-        assertFalse(guard.onClick(time, blocksAfter = false))
+        click(blocksAfter = false)
         pass(100)
         guard.onOpponentHurt(time)
         assertFalse(isUp())

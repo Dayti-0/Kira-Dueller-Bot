@@ -197,9 +197,9 @@ En 1.8, un coup donné en courant repousse presque deux fois plus loin, mais le 
 
 ## Bloquer à l'épée
 
-`HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée avec le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
+`HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée un tick après le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
 
-- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte dans le même tick que le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Elle se baisse au bout de 250 ms (600 ms si l'adversaire a rendu le coup, car il enchaîne), dès que le bot est touché, ou quand c'est de nouveau à lui de frapper. Après un coup reçu, elle peut remonter 100 ms avant la fin de la protection : dans les duels enregistrés sur un vrai serveur, l'adversaire qui enchaîne frappe à ce moment précis, et l'épée levée pile à l'heure arrivait un ou deux ticks trop tard. NoDebuff garde les temps courts : on s'y écarte sans cesse pour se soigner, et bloquer plus longtemps y fait perdre.
+- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte un tick après le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Pas dans le même tick : lever l'épée arrête la course, et le coup y perd son élan. Dans de vrais duels, 10 % des coups le gardaient alors, contre 77 % quand l'épée ne montait pas dans le même tick. Elle se baisse au bout de 250 ms (600 ms si l'adversaire a rendu le coup, car il enchaîne), dès que le bot est touché, ou quand c'est de nouveau à lui de frapper. Après un coup reçu, elle peut remonter 100 ms avant la fin de la protection : dans les duels enregistrés sur un vrai serveur, l'adversaire qui enchaîne frappe à ce moment précis, et l'épée levée pile à l'heure arrivait un ou deux ticks trop tard. NoDebuff garde les temps courts : on s'y écarte sans cesse pour se soigner, et bloquer plus longtemps y fait perdre.
 - **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux. Un coup donné à un adversaire qui ne peut pas riposter n'est pas suivi d'un blocage.
 - **`HitDelay`** mesure le temps que met un coup à revenir du serveur, car tout le reste en dépend.
 
@@ -278,6 +278,21 @@ Les tests vérifient qu'aucune de ces étapes n'est oubliée.
 Les coups et les places se lisent dans le jeu, mais pas les intentions : chaque stratégie donne donc le nom de ses gestes en cours dans `gestures()`. Un nouveau geste de `bot.features` doit y être ajouté, sinon la relecture ne saura pas dire pourquoi le bot regardait ailleurs.
 
 `tools/duels/relire.py` relit ces fichiers : un résumé avec les moments suspects, puis le détail avec `--de` et `--a`.
+
+## Les duels simulés
+
+`tools/simulateur` fait jouer des duels entiers au vrai code du bot, sans Minecraft : environ dix par seconde et par cœur. Il sert à comparer deux façons de jouer, car un vrai duel dépend trop du hasard. Des classes de remplacement imitent la partie du jeu que le bot utilise, sur un terrain plat, avec l'épée, la canne, l'arc, les pommes et les têtes en or. L'eau, la lave, les planches et les potions manquent.
+
+```bash
+tools/simulateur/construire.sh /tmp/sim                      # compile le bot et le simulateur, avec le Kotlin livré dans Gradle
+tools/simulateur/lancer.sh /tmp/sim 100 canne,fonceur,normal  # 100 duels contre chacun de ces adversaires
+```
+
+- **Les adversaires** sont dans `Styles` : `canne`, `normal`, `fuyard`, `fonceur`, `archer` et `tour`. `-Dstyle=strength=1.4` rend leurs coups plus forts. Pour comparer, il faut des duels serrés : quand le bot gagne presque tout, aucune différence ne se voit.
+- **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP et les deux Classic. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
+- **Les mesures** viennent des vrais duels : dégâts, recul, délai. Une règle compte plus que les autres : sur un serveur, un coup d'épée perd l'élan de la course si elle s'arrête dans le même tick. Sans elle, le simulateur ne voyait pas ce que coûte une épée levée en même temps que le coup.
+
+Il faut plusieurs centaines de duels par variante : avec 400, un écart de moins de sept points peut venir du hasard. Le bot y gagne aussi plus souvent qu'en vrai. Seule la comparaison compte, pas le résultat lui-même.
 
 ## Les tests
 

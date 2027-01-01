@@ -264,6 +264,10 @@ class Duel(
     /** Fois où il a bloqué sans avoir donné un coup juste avant. */
     @Volatile var idleBlocks = 0
         private set
+
+    /** Fois où il a bloqué dans le tick même de son coup. */
+    @Volatile var hastyBlocks = 0
+        private set
     private var struckAt = 0
 
     /** Plus longue parade sans relâcher, en ticks. */
@@ -863,6 +867,7 @@ class Duel(
         if (state != State.FIGHTING || entity !== player) return
         blocks++
         if (struckAt == 0 || fightTicks - struckAt > BLOCK_AFTER_HIT_TICKS) idleBlocks++
+        if (struckAt == fightTicks) hastyBlocks++
     }
 
     private fun end(isWon: Boolean) {
