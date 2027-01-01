@@ -75,7 +75,8 @@ object Scenario {
         "uhc-2" to listOf(
             Chapter("Mur de planches et tour") { uhcBlocks() },
             Chapter("Petit mur et escalier") { uhcBuilds() },
-            Chapter("Abri fermé") { uhcShelter() }
+            Chapter("Abri fermé") { uhcShelter() },
+            Chapter("Adversaire qui bloque avec des planches") { uhcHideouts() }
         ),
         "uhc-3" to listOf(
             Chapter("Dos au mur") { uhcPinned() },

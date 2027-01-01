@@ -10,7 +10,9 @@ import net.minecraft.client.network.NetHandlerPlayClient
 import net.minecraft.entity.Entity
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
+import net.minecraft.util.BlockPos
 import net.minecraft.util.ChatComponentText
+import net.minecraft.util.MovingObjectPosition
 import net.minecraftforge.client.event.ClientChatReceivedEvent
 import net.minecraftforge.event.entity.EntityJoinWorldEvent
 import net.minecraftforge.event.entity.player.AttackEntityEvent
@@ -48,6 +50,7 @@ class KiraClient(server: Server, self: ServerPlayer, world: WorldClient) : Clien
     override fun tick() {
         mc.objectMouseOver = lookedAt(me, him, LAST_FRAME)
         Bot.onClientTick(TickEvent.ClientTickEvent(TickEvent.Phase.START))
+        dig()
         val keys = mc.gameSettings
         play(keys.keyBindUseItem.isKeyDown, keys.keyBindSprint.isKeyDown) {
             moveForward = (if (keys.keyBindForward.isKeyDown) 1f else 0f) - (if (keys.keyBindBack.isKeyDown) 1f else 0f)
@@ -57,6 +60,24 @@ class KiraClient(server: Server, self: ServerPlayer, world: WorldClient) : Clien
             if (sneak) { moveForward *= 0.3f; moveStrafe *= 0.3f }
         }
         Bot.onClientTick(TickEvent.ClientTickEvent(TickEvent.Phase.END))
+    }
+
+    private var dug: BlockPos? = null
+    private var progress = 0f
+
+    /** Le bouton gauche tenu sur un bloc le casse, plus vite avec le bon outil, et cinq fois moins vite en l'air. */
+    private fun dig() {
+        val hit = mc.objectMouseOver?.takeIf { mc.gameSettings.keyBindAttack.isKeyDown && it.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK }
+        val block = hit?.blockPos
+        if (block != dug) progress = 0f
+        dug = block
+        if (block == null) return
+        me.swingItem()
+        progress += me.worldObj.getBlockState(block).block.getPlayerRelativeBlockHardness(me, me.worldObj, block)
+        if (progress < 1) return
+        progress = 0f
+        me.worldObj.setBlockToAir(block)
+        send { breaks(block) }
     }
 
     /** Entre deux ticks, le jeu affiche plusieurs images : les gestes du bot avancent à chacune. */

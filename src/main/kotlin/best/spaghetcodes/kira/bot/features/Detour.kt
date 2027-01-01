@@ -68,6 +68,9 @@ class Detour {
         return true
     }
 
+    /** Il suit son chemin sans quitter l'adversaire des yeux : il peut lancer sa canne en marchant. */
+    fun watches(distance: Float): Boolean = isRunning && !isLeaping && distance <= WATCH_DISTANCE
+
     fun stop() {
         jumping = null
         isLeaping = false
@@ -106,10 +109,10 @@ class Detour {
 
     /**
      * Un mur ou un escalier barre la ligne droite : en fait le tour, sans grimper, si ce n'est pas trop long. Casser le
-     * mur ou sauter dessus laisserait frapper l'adversaire.
+     * mur ou sauter dessus laisserait frapper l'adversaire. Même quand il le voit déjà : foncer droit sur lui le ferait
+     * buter contre le coin.
      */
     private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, ground: Double): Boolean {
-        if (distance <= FIGHT_DISTANCE && player.canEntityBeSeen(opponent)) return false
         val map = mapAround(player, ground, STEP)
         if (!map.isWallOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return false
         val around = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
@@ -330,7 +333,7 @@ class Detour {
         const val CLIMB = 1.0
         const val MAX_DROP = 3.0
 
-        /** De plus près, s'il voit l'adversaire, il se bat au lieu de chercher un chemin. */
+        /** De plus près, s'il voit l'adversaire, il se bat au lieu de contourner l'eau. */
         const val FIGHT_DISTANCE = 4f
 
         /** Tour le plus long qu'il accepte de faire pour éviter un mur : au-delà, mieux vaut le casser ou monter dessus. */

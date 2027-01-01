@@ -1,5 +1,6 @@
 package simulateur
 
+import net.minecraft.block.Block
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
@@ -88,6 +89,7 @@ class Tally {
     var fireDamage = 0.0
     var balls = 0
     var falls = 0
+    var planks = 0
 }
 
 abstract class Flying(val owner: ServerPlayer, speed: Double, raised: Double = 0.0) {
@@ -335,6 +337,14 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     /** Un bloc de feu ou de TNT apparaît chez les deux joueurs. */
     fun places(p: ServerPlayer, item: Item, spot: BlockPos) {
         if (world.getBlockState(spot).block !== Blocks.air) return
+        if (item === Item.getItemFromBlock(Blocks.planks)) {
+            // Personne ne peut se trouver dans la case
+            val cell = AxisAlignedBB(spot.x.toDouble(), spot.y.toDouble(), spot.z.toDouble(), spot.x + 1.0, spot.y + 1.0, spot.z + 1.0)
+            if (players.any { it.box.intersectsWith(cell) }) return setsBlock(spot, Blocks.air)
+            p.tally.planks++
+            setsBlock(spot, Blocks.planks)
+            return spend(p)
+        }
         if (item === Item.getItemFromBlock(Blocks.tnt)) {
             val tnt = Blast(p, spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5)
             blasts += tnt
@@ -344,6 +354,13 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
             players.forEach { it.client.world.setBlock(spot.x, spot.y, spot.z, Blocks.fire) }
         }
         if (item !== Items.flint_and_steel) spend(p)
+    }
+
+    fun breaks(spot: BlockPos) = setsBlock(spot, Blocks.air)
+
+    private fun setsBlock(spot: BlockPos, block: Block) {
+        world.setBlock(spot.x, spot.y, spot.z, block)
+        tellBoth { world.setBlock(spot.x, spot.y, spot.z, block) }
     }
 
     fun releases(p: ServerPlayer) {

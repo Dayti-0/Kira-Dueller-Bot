@@ -104,6 +104,12 @@ enum class Scene {
      */
     LAVA_ASSAULT,
 
+    /**
+     * L'adversaire pose sans cesse deux piles de planches entre lui et le joueur, attend derrière, et le reçoit à la canne
+     * et à l'épée dès qu'il en sort.
+     */
+    BUILDER,
+
     /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
     SIEGE,
 

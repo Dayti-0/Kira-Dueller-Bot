@@ -31,5 +31,10 @@ public class Block {
     public double getBlockBoundsMaxY() { return 1; }
     public double getBlockBoundsMinY() { return 0; }
     public float getBlockHardness(World w, BlockPos p) { return 2; }
-    public float getPlayerRelativeBlockHardness(net.minecraft.entity.player.EntityPlayer pl, World w, BlockPos p) { return 0.1f; }
+    public float getPlayerRelativeBlockHardness(net.minecraft.entity.player.EntityPlayer pl, World w, BlockPos p) {
+        if (material != Material.wood) return 0;
+        net.minecraft.item.ItemStack held = pl.getHeldItem();
+        float pace = held != null && held.getItem() == net.minecraft.init.Items.diamond_axe ? 8 : 1;
+        return pace / 2 / 30 / (pl.onGround ? 1 : 5);
+    }
 }

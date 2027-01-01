@@ -174,7 +174,8 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
     override val areHandsFree: Boolean
         get() = !bow.isBusy && !rod.holdsHands && !parry.isActive
 
-    private fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+    /** Lance la canne si la situation s'y prête. */
+    protected fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
         chase.letsRod && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)
 
     // --- Arc
