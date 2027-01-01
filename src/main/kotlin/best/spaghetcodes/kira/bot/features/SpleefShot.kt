@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.bot.features
 
 import best.spaghetcodes.kira.bot.player.ArrowFlight
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -210,6 +211,14 @@ object SpleefShot {
         )
     }
 
+    /** Un clic gauche pourrait toucher [seen] : il est à portée de bras des yeux du joueur, où que celui-ci regarde. */
+    fun couldPunch(eyeX: Double, eyeY: Double, eyeZ: Double, seen: Seen): Boolean {
+        val dx = (abs(eyeX - seen.x) - HALF_WIDTH).coerceAtLeast(0.0)
+        val dz = (abs(eyeZ - seen.z) - HALF_WIDTH).coerceAtLeast(0.0)
+        val dy = maxOf(seen.y - BORDER - eyeY, eyeY - seen.y - HEIGHT, 0.0)
+        return dx * dx + dy * dy + dz * dz <= ARM * ARM
+    }
+
     /** Un arc bandé moins longtemps ne tire pas. */
     const val MIN_DRAW = 3
     private const val MAX_DRAW = 20
@@ -239,6 +248,13 @@ object SpleefShot {
     private const val GRAVITY = 0.08
     private const val FALL_DRAG = 0.98
     private const val EYES = 1.62
+
+    /** Ce que le jeu accepte comme touché : le corps d'un joueur et [BORDER] bloc autour, à trois blocs au plus, et un peu de marge. */
+    private const val BORDER = 0.1
+    private const val HALF_WIDTH = 0.3 + BORDER
+    private const val HEIGHT = 1.8 + BORDER
+    private const val ARM = 3.2
+
     private const val LAUNCH_DROP = 0.1
     private const val LAUNCH_SIDE = 0.16
 }

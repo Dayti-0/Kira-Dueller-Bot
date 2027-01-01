@@ -222,6 +222,7 @@ private fun spleefTools(duel: Duel) {
     )
     Report.check("Bow Spleef : il tire souvent", shots >= duel.seconds * 0.6, "$shots en ${duel.seconds} s")
     Report.check("Bow Spleef : ses flèches enlèvent le sol", game.broken >= shots * 0.6, "${game.broken} blocs pour $shots flèches")
+    Report.check("Bow Spleef : il ne frappe jamais l'adversaire", game.punches == 0, "${game.punches} coups")
     Report.check("Bow Spleef : il bouge sans arrêt", duel.longestStop <= 60, "${duel.longestStop} ticks au même endroit au plus")
 }
 
