@@ -28,6 +28,7 @@ import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
 import net.minecraft.world.WorldServer
 import net.minecraftforge.event.entity.living.LivingHurtEvent
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -129,6 +130,9 @@ class Duel(
 
     /** Chaque clic avec un seau : quand, ce qu'il contenait, et la place du joueur. */
     val bucketUses = CopyOnWriteArrayList<String>()
+
+    /** Chaque clic avec un seau vu par le serveur, réussi ou non. */
+    val bucketClicks = CopyOnWriteArrayList<String>()
 
     /** Seaux pleins que le joueur a sur lui : tous, s'il a repris ce qu'il a versé. */
     val fullBuckets: Int
@@ -833,6 +837,19 @@ class Duel(
         entity.addPotionEffect(PotionEffect(Potion.absorption.id, HEAD_ABSORPTION_TICKS, 0))
         if (entity === player) heads++
         return true
+    }
+
+    /** Un clic avec un seau, même s'il ne verse ni ne prend rien : le regard connu du serveur, et les sources autour. */
+    fun onBucketClick(entity: EntityPlayer) {
+        val bucket = entity.heldItem?.item
+        if (state != State.FIGHTING || entity !== player || bucket !in BUCKETS) return
+        val feet = BlockPos(player)
+        val sources = BlockPos.getAllInBox(feet.add(-5, -1, -5), feet.add(5, 2, 5))
+            .filter { place -> world.getBlockState(place).let { it.block.material.isLiquid && it.block.getMetaFromState(it) == 0 } }
+            .map { "(${it.x}, ${it.y}, ${it.z})" }
+        bucketClicks += "tick $fightTicks, seau ${BUCKETS[bucket]}, place (%.2f, %.2f, %.2f), regard %.0f° et %.0f° vers le bas, sources $sources".format(
+            Locale.ROOT, player.posX, player.posY, player.posZ, MathHelper.wrapAngleTo180_float(player.rotationYaw), player.rotationPitch
+        )
     }
 
     fun onBucket(entity: EntityPlayer, bucket: Item) {
