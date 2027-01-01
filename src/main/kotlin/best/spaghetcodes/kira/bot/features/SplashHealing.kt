@@ -30,8 +30,9 @@ import kotlin.math.sin
  * @param effects ce que doit faire la potion
  * @param isHasty jette dès que le regard est à peu près posé, sans saut ni détour : la potion rend un peu moins, mais le bot
  * tourne moins longtemps le dos. Avec les trois ou quatre petites potions d'un kit de Blitz, c'est ce qui compte le plus
+ * @param far à partir de cette distance, l'adversaire n'arriverait pas à temps pour profiter de la potion : autant continuer vers lui
  */
-class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false) {
+class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), private val isHasty: Boolean = false, private val far: Float = FAR) {
 
     private val gesture = Script()
     private var thrownAt = 0L
@@ -55,8 +56,8 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
     /** Nombre de ces potions dans la barre. */
     fun count(): Int = Potions.count(Inventory.HOTBAR, *effects)
 
-    /** Jette [count] potions d'affilée, s'il y en a assez. */
-    fun start(player: EntityPlayer, opponent: EntityPlayer, count: Int) = gesture.run {
+    /** Jette [count] potions d'affilée, s'il y en a assez. [opponent] est null s'il n'est pas encore visible : le bot jette alors droit devant lui. */
+    fun start(player: EntityPlayer, opponent: EntityPlayer?, count: Int) = gesture.run {
         val direction = wayOut(player, opponent)
         Mouse.stopClicking()
         Mouse.releaseRight()
@@ -88,7 +89,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
         Inventory.select("sword")
     }
 
-    private fun isReady(player: EntityPlayer, opponent: EntityPlayer, direction: Vec3): Boolean {
+    private fun isReady(player: EntityPlayer, opponent: EntityPlayer?, direction: Vec3): Boolean {
         if (player.ticksExisted != seenTick) {
             seenTick = player.ticksExisted
             isReady = aim(player, opponent, direction) && isSteady(player)
@@ -97,7 +98,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
     }
 
     /** Vise le meilleur lancer. Vrai quand celui que donnerait le regard actuel le vaut presque. */
-    private fun aim(player: EntityPlayer, opponent: EntityPlayer, direction: Vec3): Boolean {
+    private fun aim(player: EntityPlayer, opponent: EntityPlayer?, direction: Vec3): Boolean {
         val (way, best) = (if (isHasty) listOf(0.0) else TURNS).map { direction.rotateLeft(it) }.filter { WorldUtils.hasRoom(player, it, STEPS) }.ifEmpty { listOf(direction) }
             .map { it to SplashThrow.best(run(player, it), mayJump = !isHasty) }
             .maxByOrNull { (_, thrown) -> thrown.worth }!!
@@ -111,9 +112,10 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
         val turned = Math.toRadians(player.prevRotationYaw.toDouble())
         val look = Vec3(-sin(turned), 0.0, cos(turned))
         next = SplashThrow.at(player.prevRotationPitch, run(player, look))
-        val away = Vec3(player.posX - opponent.posX, 0.0, player.posZ - opponent.posZ)
-        val isClear = away.lengthVector() > FAR || look.dotProduct(away) > 0
-        return isClear && next.share >= best.share - MISSED_SHARE
+        val away = opponent?.let { Vec3(player.posX - it.posX, 0.0, player.posZ - it.posZ) }?.takeIf { it.lengthVector() <= far }
+        // De loin, rien ne presse : autant attendre le lancer qui la donne en entier
+        return if (away == null) next.share >= best.share - MISSED_SHARE_AFAR
+        else look.dotProduct(away) > 0 && next.share >= best.share - MISSED_SHARE
     }
 
     /** Sa course, vue par quelqu'un qui regarde dans cette direction. */
@@ -129,9 +131,10 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
     private fun isSteady(player: EntityPlayer): Boolean = player.onGround || player.motionY < 0
 
     /** Dos à l'adversaire, sauf s'il y a un mur : là où il y a de la place, en se détournant le moins possible. */
-    private fun wayOut(player: EntityPlayer, opponent: EntityPlayer): Vec3 {
+    private fun wayOut(player: EntityPlayer, opponent: EntityPlayer?): Vec3 {
+        if (opponent == null) return Math.toRadians(player.rotationYaw.toDouble()).let { Vec3(-sin(it), 0.0, cos(it)) }
         val away = Vec3(player.posX - opponent.posX, 0.0, player.posZ - opponent.posZ).normalize()
-        if (EntityUtils.getDistanceNoY(player, opponent) > FAR) return away.rotateLeft(180.0)
+        if (EntityUtils.getDistanceNoY(player, opponent) > far) return away.rotateLeft(180.0)
         return ANGLES.maxByOrNull { WorldUtils.roomTowards(player, away.rotateLeft(it), ROOM) - abs(it) / DEGREES_PER_BLOCK }!!
             .let { away.rotateLeft(it) }
     }
@@ -156,6 +159,7 @@ class SplashHealing(private vararg val effects: Potion = arrayOf(Potion.heal), p
 
         /** Part de potion que le bot accepte de perdre pour la jeter plus tôt. */
         const val MISSED_SHARE = 0.1
+        const val MISSED_SHARE_AFAR = 0.02
         const val JUMP_MS = 60
 
         /** Écart accepté avec le bon regard, en degrés, quand il faut faire vite. */
