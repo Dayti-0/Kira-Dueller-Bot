@@ -651,6 +651,15 @@ suspend fun Steps.uhcWater() {
     )
 }
 
+/** Sans eau, il sort son dernier seau vide de l'inventaire et le remplit à la première source. */
+suspend fun Steps.uhcWaterless() {
+    val duel = scene(BotMode.UHC, Scene.WATERLESS, seconds = 40) { it.wateredAt > 0 && it.swordHits >= 1 } ?: return
+    explain(
+        Report.check("UHC : sans eau, il remplit le seau vide de son inventaire", duel.wateredAt > 0, "après ${duel.wateredAt} ticks, ${duel.bucketUses}"),
+        Report.check("UHC : il repart ensuite à l'attaque", duel.swordHits >= 1, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Enfermé dans une lave et sans eau, il la reprend avec un seau vide au lieu d'y rester jusqu'à en mourir. */
 suspend fun Steps.uhcLavaTrap() {
     val duel = scene(BotMode.UHC, Scene.LAVA_TRAP, seconds = 40) { it.swordHits >= 1 } ?: return

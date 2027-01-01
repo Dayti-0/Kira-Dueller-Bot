@@ -189,9 +189,13 @@ class Buckets {
 
     /**
      * Vrai s'il a un seau vide et la source de lave à portée : la reprendre assèche la flaque où il brûle, et l'adversaire
-     * n'a plus son seau.
+     * n'a plus son seau. Mais s'il y a de l'eau autour, le dernier seau vide est pour elle : rempli de lave, il laisserait
+     * le bot brûler jusqu'à la fin du duel.
      */
-    fun canTakeLava(player: EntityPlayer): Boolean = canTake(player, LAVAS)
+    fun canTakeLava(player: EntityPlayer): Boolean =
+        canTake(player, LAVAS) && (hasWater || Inventory.count(Inventory.HOTBAR) { it.item === Items.bucket } > 1 || !isWaterAround(player))
+
+    private fun isWaterAround(player: EntityPlayer): Boolean = sourcesAround(player, WATER_SEARCH, WATERS).isNotEmpty()
 
     /** Vrai s'il a un seau vide et une source d'eau à portée, la sienne ou celle de l'adversaire. */
     fun canTakeWater(player: EntityPlayer): Boolean = Clock.now() >= soaksUntil && canTake(player, WATERS)
@@ -226,13 +230,17 @@ class Buckets {
         hypot(source.xCoord - player.posX, source.zCoord - player.posZ) < NEXT_TO
 
     private fun nearestSource(player: EntityPlayer, liquid: Set<Block>): Vec3? {
-        val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
-        val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
-        return BlockPos.getAllInBox(feet.add(-SEARCH, -1, -SEARCH), feet.add(SEARCH, 2, SEARCH))
-            .filter { block -> mc.theWorld.getBlockState(block).let { it.block in liquid && it.block.getMetaFromState(it) == 0 } }
+        val eyes = eyesOf(player)
+        return sourcesAround(player, SEARCH, liquid)
             .map { Vec3(it.x + 0.5, it.y + SURFACE, it.z + 0.5) }
             .filter { isInReach(player, it) && WorldUtils.isClear(eyes, it) }
             .minByOrNull { it.squareDistanceTo(eyes) }
+    }
+
+    private fun sourcesAround(player: EntityPlayer, radius: Int, liquid: Set<Block>): List<BlockPos> {
+        val feet = BlockPos(player.posX, player.posY + 0.01, player.posZ)
+        return BlockPos.getAllInBox(feet.add(-radius, -1, -radius), feet.add(radius, 2, radius))
+            .filter { block -> mc.theWorld.getBlockState(block).let { it.block in liquid && it.block.getMetaFromState(it) == 0 } }
     }
 
     private suspend fun ScriptScope.scoop(player: EntityPlayer, liquid: Poured) {
@@ -393,6 +401,9 @@ class Buckets {
 
         /** Rayon, en blocs, où chercher une source à prendre. */
         const val SEARCH = 4
+
+        /** Rayon où l'eau vaut la peine d'y garder son dernier seau vide. */
+        const val WATER_SEARCH = 8
 
         /** Portée d'un seau, avec une petite marge : cinq blocs depuis les yeux. */
         const val REACH = 4.7

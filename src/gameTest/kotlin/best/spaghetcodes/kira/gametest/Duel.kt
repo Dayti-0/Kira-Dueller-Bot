@@ -190,6 +190,10 @@ class Duel(
     @Volatile var waterTicks = 0
         private set
 
+    /** Ticks avant que le joueur de [Scene.WATERLESS] ait de nouveau un seau d'eau, ou 0. */
+    @Volatile var wateredAt = 0
+        private set
+
     /** Ticks avant que la lave de [Scene.LAVA_TRAP] soit reprise, ou 0. */
     @Volatile var trapEmptiedAt = 0
         private set
@@ -525,6 +529,15 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
+            Scene.WATERLESS -> {
+                val inventory = player.inventory
+                for (slot in inventory.mainInventory.indices) {
+                    val item = inventory.getStackInSlot(slot)?.item
+                    if (item === Items.arrow) inventory.setInventorySlotContents(slot, null)
+                    if (item !== Items.water_bucket) continue
+                    inventory.setInventorySlotContents(slot, ItemStack(if (slot < 9) Items.lava_bucket else Items.bucket))
+                }
+            }
             Scene.LAVA_TRAP, Scene.LAVA_ASSAULT -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
@@ -650,6 +663,7 @@ class Duel(
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
             Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
+            Scene.WATERLESS -> rules.setSpring(world, isChanged)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.LAVA_TRAP -> if (isChanged) rules.setLavaTrap(world)
@@ -770,6 +784,7 @@ class Duel(
         if (player.isInWater) waterTicks++
         // Noté pendant le combat : le terrain est nettoyé dès la fin
         if (scene == Scene.WATER_MIDDLE && world.getBlockState(rules.center).block === Blocks.planks) isMiddleDry = true
+        if (scene == Scene.WATERLESS && wateredAt == 0 && player.inventory.mainInventory.any { it?.item === Items.water_bucket }) wateredAt = fightTicks
         if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }

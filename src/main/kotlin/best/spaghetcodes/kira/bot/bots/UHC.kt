@@ -327,6 +327,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             GoldenHeads::isHead,
             { it.item is ItemAppleGold && !GoldenHeads.isHead(it) },
             { it.item === Items.water_bucket },
+            // Sans eau, un seau vide en reprendra : la sienne restée au sol, ou celle de l'adversaire
+            { it.item === Items.bucket && Inventory.count("bucketWater") == 0 },
             { it.item === Items.lava_bucket },
             { it.item is ItemFishingRod },
             { it.item is ItemBow },

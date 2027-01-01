@@ -89,6 +89,9 @@ enum class Scene {
     /** L'adversaire attend derrière une eau versée en plein milieu. */
     WATER_MIDDLE,
 
+    /** Le joueur n'a plus d'eau, et son seul seau vide est dans l'inventaire. Une source affleure dans le sol, près de son chemin. */
+    WATERLESS,
+
     /** Des laves barrent tout le terrain, d'un mur à l'autre : il faut sauter là où elles se touchent à peine. */
     LAVA_WALL,
 
