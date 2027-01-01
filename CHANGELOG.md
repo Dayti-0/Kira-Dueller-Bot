@@ -75,11 +75,12 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Corrigé
 
+- Le bot ne voyait pas la bordure du monde, qui se resserre en fin de duel et enlève un cœur par seconde à celui qui la touche. Face à un adversaire perché, il reculait jusqu'à elle et s'y vidait de sa vie. Il la traite maintenant comme un mur, dans tous les modes, et s'en écarte quand elle avance.
+- En UHC, le bot enchaînait parfois deux repas en deux secondes, et perdait presque toute la régénération du premier. Il la laisse maintenant finir, sauf à deux coups de mourir.
 - En UHC, le bot mange toujours ses têtes en or avant ses pommes, car elles se mangent d'un clic. L'apprentissage pouvait inverser cet ordre : le bot reculait pour manger ses pommes, et gardait ses têtes pour la fin.
 - En UHC, un seau vidé trop tôt après avoir baissé les yeux était refusé par le serveur, alors que le jeu le montrait vide : le bot ne s'en servait plus et restait en feu. Il attend maintenant que le serveur connaisse son regard. Ses planches suivent la même règle. Repoussé pendant qu'il reprend son seau, il prend aussi un peu plus de temps pour viser.
 - En UHC, le bot qui contourne une eau va au bout de son détour, au lieu de s'arrêter en route pour la couvrir de planches.
 - En Bow, le bot ne tire plus dans le mur derrière lequel l'adversaire vient de passer : il garde la corde tendue un instant, puis renonce.
-- En Blitz, le bot ne mange plus un aliment enchanté, qui est l'arme du kit.
 - Le bot restait parfois la hache en main devant les planches de l'adversaire sans les casser. Si rien ne bouge en moins d'une seconde, il passe à côté. Il les casse aussi quand la fenêtre du jeu n'est pas au premier plan.
 - En UHC, le bot courait tout droit sur un adversaire qui lance sa canne sans arrêt, et prenait l'hameçon puis le coup d'épée. Il zigzague maintenant dès le premier lancer, sauf tout près.
 - Une pomme en or ou une potion sur vingt ne faisait aucun effet, et bien plus quand la connexion ralentit : le bot reprenait l'épée à l'instant précis où le serveur finissait le repas, et l'annulait parfois. Il garde maintenant l'objet en main jusqu'à voir l'effet, et recommence s'il ne vient pas.
@@ -102,6 +103,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Changé
 
+- Le nom de l'adversaire n'est plus écrit dans `history.csv`. Il reste affiché pendant le duel, et dans la liste des parties tant que le jeu est ouvert.
 - Kira n'affiche plus ses propres messages dans le chat : ils coupaient en deux le récapitulatif du serveur. Seules les commandes `/kira` y répondent encore. Quand le bot s'arrête tout seul, l'affichage en jeu et la page d'accueil disent pourquoi.
 - « Relance de la recherche » et les deux minutes sans adversaire durent le temps annoncé. Avant, ce temps passait deux fois trop vite : 30 secondes en duraient 15.
 - Les limites d'arrêt automatique se comptent depuis la mise en marche du bot.

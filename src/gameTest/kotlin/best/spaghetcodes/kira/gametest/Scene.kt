@@ -98,6 +98,12 @@ enum class Scene {
     /** L'adversaire tire du haut de sa tour, et le joueur n'a plus de flèches. Au bout de vingt-cinq secondes, il redescend. */
     TOWER_ARCHER,
 
+    /** L'adversaire attend en haut de sa tour, le joueur n'a plus de flèches, et la bordure du monde se resserre. */
+    BORDER,
+
+    /** L'adversaire se bat comme d'habitude, et la bordure du monde se resserre jusqu'à un carré de seize blocs. */
+    SMALL_BORDER,
+
     /** En Bow Spleef, l'adversaire attend et le sol disparaît sous le joueur toutes les cinq secondes. */
     CHASM,
 

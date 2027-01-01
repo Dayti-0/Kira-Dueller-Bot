@@ -22,6 +22,7 @@ import best.spaghetcodes.kira.bot.control.Taunt
 import best.spaghetcodes.kira.bot.features.ArrowWatch
 import best.spaghetcodes.kira.bot.features.KitPicker
 import best.spaghetcodes.kira.bot.player.Aim
+import best.spaghetcodes.kira.bot.player.BorderGuard
 import best.spaghetcodes.kira.bot.player.Controls
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Keys
@@ -280,6 +281,7 @@ object Bot {
             }
             if (isEndOfTick) recognizeKit(fight.match, player)
             fight.strategy.avoidFire(player, opponent)
+            BorderGuard.tick(player, opponent)
             StepJump.tick(player, opponent) { top -> opponent == null || fight.strategy.mayClimb(player, opponent, top) }
             LowCeiling.tick(player)
             Movement.keepCourse(player)

@@ -56,7 +56,8 @@ internal class MatchHistory(private val file: File) {
             game.mode,
             if (game.won) WON else LOST,
             game.durationMs?.let { "%d:%02d".format(it / 60_000, it / 1000 % 60) }.orEmpty(),
-            game.opponent.orEmpty(),
+            // Le nom de l'adversaire ne sert qu'à l'affichage. Sa colonne reste, pour relire les parties d'avant
+            "",
             if (game.byBot) BOT else PLAYER,
             game.kit.orEmpty()
         ).joinToString(SEPARATOR) { it.replace(SEPARATOR, " ") }

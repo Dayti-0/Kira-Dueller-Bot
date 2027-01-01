@@ -40,8 +40,21 @@ object WorldUtils {
     /** Vrai s'il y a la place de sauter sur [distance] blocs dans cette direction : ni mur, ni vide. */
     fun hasRoom(player: EntityPlayer, direction: Vec3, distance: Int): Boolean = roomTowards(player, direction, distance) >= distance
 
-    /** Blocs que le joueur peut faire en sautant dans cette direction avant un mur ou le vide, [max] au plus. */
+    /** Blocs que le joueur peut faire en sautant dans cette direction avant un mur, le vide ou la bordure du monde, [max] au plus. */
     fun roomTowards(player: EntityPlayer, direction: Vec3, max: Int): Double {
+        val inBorder = safeZone(BORDER_THICKNESS).room(player.posX, player.posZ, direction.xCoord, direction.zCoord)
+        return minOf(inBorder, roomToWall(player, direction, max))
+    }
+
+    /** Là où le joueur reste à [margin] blocs au moins de la bordure du monde, même si elle se resserre. */
+    fun safeZone(margin: Double): SafeZone {
+        val border = mc.theWorld.worldBorder
+        val left = border.timeUntilTarget
+        val shrinkPerMs = if (left > 0) ((border.diameter - border.targetSize) / left).coerceAtLeast(0.0) else 0.0
+        return SafeZone.inBorder(border.centerX, border.centerZ, border.diameter, shrinkPerMs, margin)
+    }
+
+    private fun roomToWall(player: EntityPlayer, direction: Vec3, max: Int): Double {
         val body = player.entityBoundingBox
         val aboveStep = AxisAlignedBB(body.minX, body.minY + 1.0, body.minZ, body.maxX, body.maxY, body.maxZ)
         // Tous les demi-blocs, à peu près la largeur du joueur
@@ -96,6 +109,9 @@ object WorldUtils {
         block(player.position.add(dx, -0.2 + height, dz))
 
     private fun block(pos: BlockPos): Block = mc.theWorld.getBlockState(pos).block
+
+    /** La bordure compte comme un mur d'un bloc d'épaisseur : le serveur peut blesser celui qui la touche. */
+    private const val BORDER_THICKNESS = 1.0
 
     /** Un saut monte à 1,25 bloc, et certaines plateformes ont des marches. */
     private const val VOID_DEPTH = 4

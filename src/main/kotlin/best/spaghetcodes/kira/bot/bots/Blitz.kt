@@ -349,9 +349,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
 
     private companion object {
-        /** Un aliment enchanté, comme un poisson, sert d'arme dans certains kits : le manger la ferait perdre. */
         fun isFood(stack: ItemStack): Boolean =
-            stack.item is ItemFood && stack.item !is ItemAppleGold && stack.item !== Items.rotten_flesh && !stack.isItemEnchanted
+            stack.item is ItemFood && stack.item !is ItemAppleGold && stack.item !== Items.rotten_flesh
 
         val HEALING = arrayOf(Potion.heal, Potion.regeneration)
         val BOOSTS = arrayOf(Potion.absorption, Potion.damageBoost, Potion.resistance, Potion.moveSpeed)

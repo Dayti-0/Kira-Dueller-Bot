@@ -21,6 +21,7 @@ import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
 import net.minecraft.potion.Potion
 import net.minecraft.potion.PotionEffect
+import net.minecraft.server.MinecraftServer
 import net.minecraft.util.BlockPos
 import net.minecraft.util.ChatComponentText
 import net.minecraft.util.MathHelper
@@ -297,6 +298,12 @@ class Duel(
     @Volatile var corneredTicks = 0
         private set
 
+    /** Ticks passés hors de la bordure du monde, et distance à laquelle il en a été le plus près : négative dehors. */
+    @Volatile var outsideTicks = 0
+        private set
+    @Volatile var nearestBorder = Double.MAX_VALUE
+        private set
+
     /** Blocs parcourus par le joueur, sans la hauteur. */
     @Volatile var walked = 0.0
         private set
@@ -466,7 +473,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
@@ -540,6 +547,11 @@ class Duel(
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
+            Scene.BORDER -> {
+                rules.setTower(world, isChanged)
+                setBorder(if (isChanged) WIDE_BORDER else null)
+            }
+            Scene.SMALL_BORDER -> setBorder(if (isChanged) TIGHT_BORDER else null)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
             Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
@@ -551,6 +563,19 @@ class Duel(
                 fires.clear()
             }
             else -> {}
+        }
+    }
+
+    /** Une bordure centrée sur le terrain, qui se resserre jusqu'à [size] blocs de large, ou plus aucune si elle est nulle. */
+    private fun setBorder(size: Double?) {
+        // Les autres mondes et les joueurs suivent celle du premier
+        val border = MinecraftServer.getServer().worldServers[0].worldBorder
+        if (size == null) {
+            border.setCenter(0.0, 0.0)
+            border.setTransition(NO_BORDER)
+        } else {
+            border.setCenter(rules.center.x + 0.5, rules.center.z + 0.5)
+            border.setTransition(FIRST_BORDER, size, BORDER_MS)
         }
     }
 
@@ -589,6 +614,9 @@ class Duel(
         }
         val walls = rules.wallsWithin(NEAR_WALL, player.posX, player.posZ)
         if (walls > 0) walledTicks++
+        val borderRoom = world.worldBorder.getClosestDistance(player.posX, player.posZ)
+        nearestBorder = minOf(nearestBorder, borderRoom)
+        if (borderRoom < 0) outsideTicks++
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         countBowSpins()
@@ -916,6 +944,13 @@ class Duel(
 
         /** Plus près d'un mur, le joueur n'a plus la place de reculer. */
         const val NEAR_WALL = 4.0
+
+        /** Largeur de la bordure du monde : sans elle, au début, puis à la fin de chaque situation. Et le temps qu'elle met. */
+        const val NO_BORDER = 6.0E7
+        const val FIRST_BORDER = 50.0
+        const val WIDE_BORDER = 24.0
+        const val TIGHT_BORDER = 16.0
+        const val BORDER_MS = 12_000L
 
         /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
         const val AIMED_SPEED = 2.3
