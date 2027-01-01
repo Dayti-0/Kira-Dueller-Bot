@@ -23,6 +23,8 @@ class MessagePicker(private val random: (Int) -> Int = { RandomUtils.randomIntIn
         return message
     }
 
+    fun isSame(first: String, second: String) = key(first.trim()) == key(second.trim())
+
     /** Une majuscule ne suffit pas à rendre un message différent. */
     private fun key(message: String) = message.lowercase()
 }

@@ -14,7 +14,7 @@ import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.HitSelect
 import best.spaghetcodes.kira.bot.control.KitChoice
 import best.spaghetcodes.kira.bot.control.LobbyReturn
-import best.spaghetcodes.kira.bot.control.MessagePicker
+import best.spaghetcodes.kira.bot.control.MessageSender
 import best.spaghetcodes.kira.bot.control.ModeRotation
 import best.spaghetcodes.kira.bot.control.QueueController
 import best.spaghetcodes.kira.bot.control.Reconnector
@@ -128,7 +128,8 @@ object Bot {
     private val queue = QueueController(Tasks.session, Clock::now, QueueGame)
     private val rotation = ModeRotation(Stats::recentGames, Stats::sessionStart, Clock::now)
     private val autoStop = AutoStop(Clock::now)
-    private val messagePicker = MessagePicker()
+    /** Ses messages partent même si le bot s'arrête entre-temps, comme après la dernière partie. */
+    private val messages = MessageSender(Tasks.client, Clock::now) { Chat.send("/ac $it") }
     private val reconnector = Reconnector(onGiveUp = { stop(it) })
     private val lobbyReturn = LobbyReturn(Tasks.client, Clock::now) {
         KiraLog.info("Retour au lobby")
@@ -300,6 +301,7 @@ object Bot {
         when (line) {
             is ChatEvent.Outcome -> onOutcome(line.winner, line.loser)
             is ChatEvent.PlayerMessage -> fight?.antiDetection?.onPlayerMessage(line.author, line.text)
+            is ChatEvent.MessageRefused -> messages.onRefused()
             else -> if (isRunning) onServerMessage(line) else lobbyReturn.onChat(line)
         }
     }
@@ -463,7 +465,7 @@ object Bot {
         queue.onMatchStarted()
         rotation.onMatchStarted(settings.mode)
         Celebration.cancel()
-        if (settings.sendStartMessage) say(settings.startMessages, settings.startMessageDelay)
+        if (settings.sendStartMessage) messages.say(settings.startMessages, settings.startMessageDelay)
         beginFight()
     }
 
@@ -491,7 +493,7 @@ object Bot {
         if (!isRunning) return
         val reason = autoStop.onMatchEnded(match.won, settings)
         if (reason == null && reconnector.isRestartPending) return reconnector.restartConnection()
-        if (settings.sendAutoGG) say(settings.ggMessages, settings.ggDelay)
+        if (settings.sendAutoGG) messages.say(settings.ggMessages, settings.ggDelay)
         if (reason != null) return leaveAndStop(reason)
 
         LobbyMovement.start(match.mode.lobbyWalk)
@@ -538,6 +540,7 @@ object Bot {
     private fun leaveRoom() {
         flow.onWorldChange()?.let(::onFlowChange)
         lobbyReturn.onWorldChange()
+        messages.forget()
         kitPicker.onRoomLeft()
         attackedId = NOBODY
         if (isRunning) Controls.stopAll()
@@ -611,11 +614,5 @@ object Bot {
         val afterMessage = if (settings.sendAutoGG) settings.ggDelay else 0
         Tasks.client.after(afterMessage + RandomUtils.randomIntInRange(900, 1700)) { Chat.send("/l duels") }
         Tasks.client.after(afterMessage + RandomUtils.randomIntInRange(4000, 6000)) { if (!isRunning) Reconnector.quit() }
-    }
-
-    /** Envoie l'un des [messages]. Il part même si le bot s'arrête entre-temps, comme après la dernière partie. */
-    private fun say(messages: List<String>, delayMs: Int) {
-        val message = messagePicker.pick(messages) ?: return
-        Tasks.client.after(delayMs) { Chat.send("/ac $message") }
     }
 }

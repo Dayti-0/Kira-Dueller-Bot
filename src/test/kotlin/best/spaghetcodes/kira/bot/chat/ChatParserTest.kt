@@ -52,6 +52,8 @@ class ChatParserTest {
     fun `server messages are recognised in both languages`() {
         assertEquals(QueueRefused, parse("Something went wrong trying to send you to that server!"))
         assertEquals(QueueRefused, parse("Veuillez ne pas spammer la commande !"))
+        assertEquals(MessageRefused, parse("§cVous ne pouvez pas envoyer le même message deux fois!"))
+        assertEquals(MessageRefused, parse("You cannot say the same message twice!"))
         assertEquals(LobbyNeedsConfirmation, parse("Are you sure? Type /lobby again if you really want to quit."))
         assertEquals(SentToLobby, parse("A disconnect occurred in your connection, so you were put into the Duels Lobby!"))
         assertEquals(ProxyRestart("mc.hypixel.net"), parse("[Important] This proxy is restarting soon!"))
@@ -64,6 +66,7 @@ class ChatParserTest {
             "[MVP+] Rival: Nixou WINNER! Rival",
             "Rival: Please reconnect to mc.hypixel.net",
             "Rival: Opponent: Someone",
+            "Rival: Vous ne pouvez pas envoyer le même message deux fois!",
             "Party > [VIP] Rival: Something went wrong trying to send you",
             "From [MVP+] Rival: this proxy is restarting soon"
         )

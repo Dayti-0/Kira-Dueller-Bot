@@ -39,6 +39,8 @@ object ChatParser {
         "veuillez ne pas spammer la commande"
     )
 
+    private val messageRefused = listOf("the same message twice", "le même message deux fois")
+
     fun parse(raw: String): ChatEvent? {
         val visible = removeFormatting(raw)
         val line = visible.trim().replace(spaces, " ")
@@ -94,6 +96,7 @@ object ChatParser {
         val lower = line.lowercase()
         return when {
             queueRefused.any(lower::contains) -> QueueRefused
+            messageRefused.any(lower::contains) -> MessageRefused
             lower.contains("are you sure? type /lobby again") -> LobbyNeedsConfirmation
             lower.contains("a disconnect occurred in your connection, so you were put") -> SentToLobby
             lower.contains("this proxy is restarting soon") ||

@@ -63,6 +63,9 @@ object FakeHypixel {
     /** Ce qui arrivera aux prochaines demandes, une par une. */
     val troubles = ConcurrentLinkedQueue<Trouble>()
 
+    /** Le prochain message sera refusé, comme si le joueur venait déjà de l'écrire. */
+    @Volatile var refusesNextMessage = false
+
     /** Au prochain départ vers le lobby, il faudra répéter la commande. */
     @Volatile var asksBeforeLeaving = false
 
@@ -94,7 +97,11 @@ object FakeHypixel {
             asksBeforeLeaving = false
             player.addChatMessage(ChatComponentText("§cAre you sure? Type /lobby again if you really want to quit."))
         }
-        command(event, "ac") { _, _ -> }
+        command(event, "ac") { player, _ ->
+            if (!refusesNextMessage) return@command
+            refusesNextMessage = false
+            player.addChatMessage(ChatComponentText("§cVous ne pouvez pas envoyer le même message deux fois!"))
+        }
     }
 
     private fun command(event: FMLServerStartingEvent, name: String, action: (EntityPlayerMP, List<String>) -> Unit) {
