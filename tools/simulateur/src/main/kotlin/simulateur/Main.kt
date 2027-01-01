@@ -24,7 +24,7 @@ private const val PLATFORM = 7
 internal val HALF = System.getProperty("half")?.toInt() ?: 40
 private val MAX_MINUTES = System.getProperty("minutes")?.toDouble() ?: 8.0
 
-private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer)
+private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer, val ghost: Ghost?)
 
 /** Un terrain plat, entouré de murs, ou la plateforme du Sumo. */
 private fun arena(world: World) {
@@ -51,21 +51,23 @@ private var startsAt = 10_000.0
 
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
-    val start = if (Kit.isPlatform) 4.5 else minOf(32.0, HALF - 1.5)
+    val start = if (Kit.isPlatform) 4.5 else minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
     val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), start, kiraDelay)
-    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -start, style.delayMs)
+    val ghost = if (style.isGhost) Ghost.all[if (style.ghost >= 0) style.ghost else (seed % Ghost.all.size).toInt()] else null
+    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -start, ghost?.delayMs ?: style.delayMs)
     rival.strength = style.strength
     kira.other = rival
     rival.other = kira
     kira.yaw = 180f
     val world = WorldClient().also(::arena)
     val otherWorld = WorldClient().also(::arena)
-    val worlds = listOf<World>(world, otherWorld)
+    val ground = World().also(::arena)
+    val worlds = listOf(world, otherWorld, ground)
     worlds.forEach { tower(it, style.tower, style.towerReach) }
-    val server = Server(world, kira, rival)
+    val server = Server(ground, kira, rival)
     val eyes = KiraClient(server, kira, world)
     eyes.me.rotationYaw = 180f
-    val human = Rival(server, rival, otherWorld, style)
+    val human = if (ghost != null) GhostRival(server, rival, otherWorld, style, ghost) else Rival(server, rival, otherWorld, style)
 
     Clock.set(startsAt)
     if (!Bot.isRunning) Bot.start()
@@ -96,7 +98,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     if (won != null) eyes.say(if (won) "     Kira WINNER!  Rival" else "     Rival WINNER!  Kira")
     eyes.leave()
     startsAt += 5000
-    return Outcome(won, tick / 20.0, kira, rival)
+    return Outcome(won, tick / 20.0, kira, rival, ghost)
 }
 
 /** Les réglages des duels enregistrés qui changent le combat. */
@@ -116,7 +118,7 @@ fun main(args: Array<String>) {
     val games = args.getOrNull(0)?.toInt() ?: 20
     val names = args.getOrNull(1)?.split(",") ?: listOf("canne")
     val firstSeed = args.getOrNull(2)?.toLong() ?: 1L
-    val delay = System.getProperty("delay")?.toDouble() ?: 100.0
+    val delay = System.getProperty("delay")?.toDouble() ?: 85.0
     WorldBorder.clock = LongSupplier { Clock.now() }
     Kira.settings = settings()
     Kira.tunerDir.mkdirs()

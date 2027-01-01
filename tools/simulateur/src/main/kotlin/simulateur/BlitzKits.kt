@@ -278,7 +278,7 @@ class Flask(owner: ServerPlayer, private val stack: ItemStack) : Thrown(owner, 0
 
 class Ball(owner: ServerPlayer) : Thrown(owner, 1.5, 0.0, 0.03) {
     override fun lands(server: Server, on: ServerPlayer?) {
-        if (on != null && on !== owner) server.hurt(on, owner, 0.0, isSprinting = false)
+        if (on != null && on !== owner) server.hurt(on, owner, 0.0, Harm.HOOK)
     }
 }
 
@@ -295,7 +295,7 @@ class Blast(private val owner: ServerPlayer, private val x: Double, private val 
             if (distance > 1) continue
             val force = 1 - distance
             val damage = ((force * force + force) / 2 * 64 + 1) * if (p === owner && p.name == "Kira" && System.getProperty("kit") == "CREEPERTAMER") 0.35 else 1.0
-            server.hurt(p, if (p === owner) p.other else owner, damage, isSprinting = false)
+            server.hurt(p, if (p === owner) p.other else owner, damage, Harm.ARROW)
         }
     }
 }

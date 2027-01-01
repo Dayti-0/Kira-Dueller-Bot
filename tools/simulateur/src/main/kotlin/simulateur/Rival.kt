@@ -74,7 +74,11 @@ data class Style(
     val stay: Double = 6.0,
 
     /** Ce que valent ses coups par rapport à ceux de Kira : pour comparer deux façons de jouer, rien ne vaut un duel serré. */
-    val strength: Double = 1.0
+    val strength: Double = 1.0,
+
+    /** Vrai pour rejouer de vrais adversaires, voir [GhostRival]. [ghost] en choisit un seul, ou -1 pour les prendre tous à tour de rôle. */
+    val isGhost: Boolean = false,
+    val ghost: Int = -1
 ) {
     /** Le même, avec d'autres valeurs : « aim=3,advance=0.8 ». */
     fun with(changes: String): Style = changes.split(",").filter { it.isNotBlank() }.fold(this) { style, change ->
@@ -102,6 +106,7 @@ data class Style(
             "bow" -> style.copy(bowFrom = value)
             "flee" -> style.copy(flee = value)
             "strength" -> style.copy(strength = value)
+            "ghost" -> style.copy(ghost = value.toInt())
             else -> error("Réglage inconnu : $key")
         }
     }
@@ -122,7 +127,9 @@ object Styles {
 
     /** Il pose ses planches devant Kira, l'attend au coin et le frappe quand il en sort. Lancer avec « -Dplanks=true ». */
     val builder = Style("planches", rodShare = 0.5, chain = 0.3, castDistance = 3.4..8.5, aim = 3.5, cps = 11.0, advance = 0.6, retreat = 0.2, tap = 0.8, bowFrom = 9.0, planks = 0.5)
-    val all = listOf(builder, rodder, standard, kiter, rusher, archer, dodger, percher)
+    /** Les vrais adversaires des duels d'UHC enregistrés. */
+    val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true)
+    val all = listOf(ghosts, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
@@ -339,7 +346,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private fun lay(cell: BlockPos) {
         if (world.getBlockState(cell).block !== Blocks.air) return
         me.swingItem()
-        send { places(self, Item.getItemFromBlock(Blocks.planks), cell) }
+        lays(Item.getItemFromBlock(Blocks.planks), cell)
     }
 
     private fun strikeIfAimed() {

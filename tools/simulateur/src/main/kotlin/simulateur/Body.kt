@@ -1,5 +1,6 @@
 package simulateur
 
+import net.minecraft.block.material.Material
 import net.minecraft.entity.Entity
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
@@ -32,7 +33,7 @@ fun EntityPlayer.live(input: MovementInput, holdsSprint: Boolean, readKeys: Move
     if (abs(motionX) < 0.005) motionX = 0.0
     if (abs(motionY) < 0.005) motionY = 0.0
     if (abs(motionZ) < 0.005) motionZ = 0.0
-    if (!input.jump) jumpTicks = 0 else if (onGround && jumpTicks == 0) {
+    if (!input.jump) jumpTicks = 0 else if (isInWater || isInLava) motionY += 0.04 else if (onGround && jumpTicks == 0) {
         motionY = 0.42
         if (isSprinting) {
             motionX -= sin(Math.toRadians(rotationYaw.toDouble())) * 0.2
@@ -53,25 +54,49 @@ fun EntityLivingBase.age() {
     if (hurtResistantTime > 0) hurtResistantTime--
     if (isSwingInProgress && ++swingProgressInt >= 6) { swingProgressInt = 0; isSwingInProgress = false }
     for (effect in activePotionEffects.toList()) { effect.tick(); if (effect.duration <= 0) removePotionEffect(effect.potionID) }
+    soak()
+}
+
+/** L'eau pousse celui qui s'y trouve, et le jeu retient s'il est dans un liquide. */
+private fun EntityLivingBase.soak() {
+    val current = Fluids.current(worldObj, entityBoundingBox)
+    isInWater = current != null
+    if (current != null) { motionX += current.xCoord; motionY += current.yCoord; motionZ += current.zCoord; fallDistance = 0f }
+    isInLava = Fluids.isInLava(worldObj, entityBoundingBox)
 }
 
 private fun EntityPlayer.walk(strafe: Double, forward: Double) {
+    if (isInWater || isInLava) return wade(strafe, forward, if (isInWater) 0.8 else 0.5)
     val friction = if (onGround) 0.546 else 0.91
     fun level(potion: Potion) = (getActivePotionEffect(potion)?.amplifier ?: -1) + 1
     val pace = (1 + 0.2 * maxOf(level(Potion.moveSpeed), Kit.speed)) * (1 - 0.15 * level(Potion.moveSlowdown)).coerceAtLeast(0.0)
     val push = if (onGround) pace * (if (isSprinting) 0.13 else 0.1) else if (isSprinting) 0.026 else 0.02
-    val length = sqrt(strafe * strafe + forward * forward)
-    if (length >= 0.01) {
-        val scale = push / maxOf(length, 1.0)
-        val s = sin(Math.toRadians(rotationYaw.toDouble()))
-        val c = cos(Math.toRadians(rotationYaw.toDouble()))
-        motionX += (strafe * c - forward * s) * scale
-        motionZ += (forward * c + strafe * s) * scale
-    }
+    accelerate(strafe, forward, push)
     push(motionX, motionY, motionZ)
     motionY = (motionY - 0.08) * 0.98
     motionX *= friction
     motionZ *= friction
+}
+
+private fun Entity.accelerate(strafe: Double, forward: Double, push: Double) {
+    val length = sqrt(strafe * strafe + forward * forward)
+    if (length < 0.01) return
+    val scale = push / maxOf(length, 1.0)
+    val s = sin(Math.toRadians(rotationYaw.toDouble()))
+    val c = cos(Math.toRadians(rotationYaw.toDouble()))
+    motionX += (strafe * c - forward * s) * scale
+    motionZ += (forward * c + strafe * s) * scale
+}
+
+/** Dans l'eau ou la lave : presque aucune prise, et un petit saut pour sortir au bord. */
+private fun Entity.wade(strafe: Double, forward: Double, drag: Double) {
+    val from = posY
+    accelerate(strafe, forward, 0.02)
+    push(motionX, motionY, motionZ)
+    motionX *= drag; motionY = motionY * drag - 0.02; motionZ *= drag
+    val exit = entityBoundingBox.offset(motionX, motionY + 0.6 - posY + from, motionZ)
+    val isFree = worldObj.getCollidingBoundingBoxes(this, exit).isEmpty() && !worldObj.isMaterialInBB(exit, Material.water) && !worldObj.isMaterialInBB(exit, Material.lava)
+    if (isCollidedHorizontally && isFree) motionY = 0.3
 }
 
 /** Avance en s'arrêtant contre les blocs : d'abord la hauteur, puis les deux côtés. */

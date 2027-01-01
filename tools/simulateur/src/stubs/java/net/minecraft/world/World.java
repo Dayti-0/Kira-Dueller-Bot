@@ -30,6 +30,7 @@ public class World {
     }
 
     public Block blockAt(int x, int y, int z) { int i = index(x, y, z); Block b = i < 0 ? null : blocks[i]; return b == null ? Blocks.air : b; }
+    public int levelAt(int x, int y, int z) { int i = index(x, y, z); return i < 0 ? 0 : levels[i]; }
     public void setBlock(int x, int y, int z, Block b) { setBlock(x, y, z, b, 0); }
     public void setBlock(int x, int y, int z, Block b, int level) { int i = index(x, y, z); if (i >= 0) { blocks[i] = b == Blocks.air ? null : b; levels[i] = (byte) level; } }
     public IBlockState getBlockState(BlockPos p) { int i = index(p.getX(), p.getY(), p.getZ()); return blockAt(p.getX(), p.getY(), p.getZ()).getStateFromMeta(i < 0 ? 0 : levels[i]); }

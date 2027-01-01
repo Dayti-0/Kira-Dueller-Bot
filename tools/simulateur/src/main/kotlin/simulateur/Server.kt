@@ -1,6 +1,7 @@
 package simulateur
 
 import net.minecraft.block.Block
+import net.minecraft.block.material.Material
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
@@ -9,8 +10,10 @@ import net.minecraft.item.ItemStack
 import net.minecraft.item.ItemSword
 import net.minecraft.util.AxisAlignedBB
 import net.minecraft.util.BlockPos
+import net.minecraft.util.EnumFacing
 import net.minecraft.util.Vec3
 import net.minecraft.world.World
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -58,8 +61,19 @@ class ServerPlayer(val name: String, x: Double, y: Double, z: Double, delayMs: D
     var useLeft = 0
     var hook: ServerHook? = null
 
+    /** Ticks pendant lesquels il brûle encore. */
+    var fire = 0
+    var looksOnFire = false
+
     val held: ItemStack? get() = items[slot]
     val isBlocking get() = using?.item is ItemSword
+    val eyes get() = Vec3(x, y + 1.62, z)
+    val look: Vec3
+        get() {
+            val turn = Math.toRadians(yaw.toDouble())
+            val rise = Math.toRadians(pitch.toDouble())
+            return Vec3(-sin(turn) * cos(rise), -sin(rise), cos(turn) * cos(rise))
+        }
     val box get() = AxisAlignedBB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3)
 
     // Pour les mesures
@@ -90,6 +104,17 @@ class Tally {
     var balls = 0
     var falls = 0
     var planks = 0
+    var lavas = 0
+    var waters = 0
+
+    /** Points de vie perdus par le feu et la lave. */
+    var burnt = 0.0
+    var ticksOnFire = 0
+}
+
+/** D'où vient un coup : ce qui passe l'armure, et ce que l'épée levée n'arrête pas. */
+enum class Harm(val ignoresArmor: Boolean = false, val canBeBlocked: Boolean = true) {
+    SWORD, ARROW, HOOK, LAVA, FIRE(ignoresArmor = true, canBeBlocked = false), FALL(ignoresArmor = true, canBeBlocked = false)
 }
 
 abstract class Flying(val owner: ServerPlayer, speed: Double, raised: Double = 0.0) {
@@ -134,7 +159,7 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
         if (inGround) return
         when (val hit = meets(server.world, owner.other)) {
             null -> {}
-            is ServerPlayer -> if (server.hurt(hit, owner, 0.0, isSprinting = false)) { caught = hit; owner.tally.hooked++ }
+            is ServerPlayer -> if (server.hurt(hit, owner, 0.0, Harm.HOOK)) { caught = hit; owner.tally.hooked++ }
             else -> inGround = true
         }
         if (inGround) return
@@ -150,8 +175,12 @@ class ServerArrow(owner: ServerPlayer, private val force: Double) : Flying(owner
             null -> {}
             is ServerPlayer -> {
                 isGone = true
-                val damage = if (owner.blitz != null) Server.BLITZ_ARROW * force else Server.ARROW * force
-                if (server.hurt(hit, owner, damage, isSprinting = false)) { owner.tally.arrowHits++; owner.tally.arrowDamage += damage }
+                val damage = if (owner.blitz != null) Server.BLITZ_ARROW * force else if (!Kit.isUhc) Server.ARROW * force else {
+                    // Arc Puissance I : trois points par bloc de vitesse, et un peu plus quand il était bandé à fond
+                    val raw = ceil(sqrt(mx * mx + my * my + mz * mz) * 3).toInt()
+                    (raw + if (force >= 1) Chance.nextInt(raw / 2 + 2) else 0).toDouble()
+                }
+                if (server.hurt(hit, owner, damage, Harm.ARROW)) owner.tally.arrowHits++
             }
             else -> isGone = true
         }
@@ -161,13 +190,17 @@ class ServerArrow(owner: ServerPlayer, private val force: Double) : Flying(owner
     }
 }
 
-/** Le serveur : il reçoit les gestes des deux joueurs, décide qui est touché, et le leur annonce. */
+/**
+ * Le serveur : il reçoit les gestes des deux joueurs, décide qui est touché, et le leur annonce. [world] est son terrain à
+ * lui : chaque écran a le sien, qui le suit avec du retard.
+ */
 class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     var now = 0.0
     private var ticks = 0
     private val arrows = ArrayList<ServerArrow>()
     private val thrown = ArrayList<Thrown>()
     val blasts = ArrayList<Blast>()
+    private val fluids = Fluids(world)
 
     /**
      * Ceux dont le coup attend la fin des messages de ce tick. Dans de vrais duels, lever l'épée dans le même tick que le
@@ -177,13 +210,17 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     val players = listOf(a, b)
     val isOver get() = hasLost(a) || hasLost(b)
 
-    fun hasLost(p: ServerPlayer): Boolean = p.health <= 0 || p.y < FLOOR - 2 || Kit.hitsToWin in 1..p.other.tally.swordHits
+    fun hasLost(p: ServerPlayer): Boolean = p.health <= 0 || Kit.isPlatform && p.y < FLOOR - 2 || Kit.hitsToWin in 1..p.other.tally.swordHits
 
     fun tell(to: ServerPlayer, news: Client.() -> Unit) = to.down.send(now) { to.client.news() }
     fun tellBoth(news: Client.() -> Unit) = players.forEach { tell(it, news) }
 
     fun tick(now: Double) {
         this.now = now
+        // Les blocs changés par un joueur ne sont annoncés qu'au tick suivant, avec ceux où le liquide a coulé
+        fluids.tick()
+        for (cell in fluids.changed) players.forEach { shows(it, cell) }
+        fluids.changed.clear()
         players.forEach { it.up.deliver(now) }
         attackers.forEach(::strikes)
         attackers.clear()
@@ -205,6 +242,7 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
 
     private fun live(p: ServerPlayer) {
         if (p.protection > 0) p.protection--
+        if (p.blitz == null) burn(p)
         // Dehors, le serveur enlève un cœur par seconde, sans toucher à l'absorption
         if (ticks % 20 == 0 && p.health > 0 && world.worldBorder.getClosestDistance(p.x, p.z) < 0) {
             p.health = maxOf(0.0, p.health - BORDER)
@@ -227,6 +265,22 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
             p.tally.apples++
             finishMeal(p)
         } else if (using.item !== Items.golden_apple) p.useLeft--
+    }
+
+    /** Le feu et la lave, dans l'ordre du jeu : l'eau éteint d'abord, puis le feu brûle, puis la lave. */
+    private fun burn(p: ServerPlayer) {
+        if (Fluids.isInWater(world, p.box)) { p.fire = 0; p.fall = 0.0 }
+        if (p.fire > 0 && p.fire-- % 20 == 0) hurt(p, null, 1.0, Harm.FIRE)
+        if (Fluids.isInLava(world, p.box)) {
+            hurt(p, null, 4.0, Harm.LAVA)
+            p.fire = FIRE_TICKS
+            p.fall *= 0.5
+        }
+        val isOnFire = p.fire > 0
+        if (isOnFire) p.tally.ticksOnFire++
+        if (isOnFire == p.looksOnFire) return
+        p.looksOnFire = isOnFire
+        tellBoth { burns(p, isOnFire) }
     }
 
     private fun finishMeal(p: ServerPlayer) {
@@ -261,19 +315,21 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     fun moved(p: ServerPlayer, x: Double, y: Double, z: Double, yaw: Float, pitch: Float, onGround: Boolean) {
         if (!onGround && y <= p.y) p.fall += p.y - y else {
             // Un point de vie par bloc, à partir du quatrième
-            val harm = if (onGround && y <= p.y) p.fall + p.y - y - 3 else 0.0
+            val harm = if (onGround && y <= p.y) ceil(p.fall + p.y - y - 3) else 0.0
             p.fall = 0.0
-            if (harm > 0) fell(p, harm)
+            if (harm > 0) { p.tally.falls++; hurt(p, null, harm, Harm.FALL) }
         }
         p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.pitch = pitch; p.onGround = onGround
     }
 
-    private fun fell(p: ServerPlayer, harm: Double) {
-        val absorbed = minOf(p.absorption, harm)
-        p.absorption -= absorbed
-        p.health = maxOf(0.0, p.health - (harm - absorbed))
-        p.tally.falls++
-        showLife(p)
+    fun sprints(p: ServerPlayer, isOn: Boolean) {
+        p.isSprinting = isOn
+        tell(p.other) { otherSprints(isOn) }
+    }
+
+    fun swapsSlots(p: ServerPlayer, from: Int, slot: Int) {
+        p.items[slot] = p.items[from].also { p.items[from] = p.items[slot] }
+        if (slot == p.slot) holds(p, slot)
     }
 
     fun holds(p: ServerPlayer, slot: Int) {
@@ -292,10 +348,11 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         if (sqrt((p.x - target.x) * (p.x - target.x) + (p.y - target.y) * (p.y - target.y) + (p.z - target.z) * (p.z - target.z)) >= 6) return
         val isSharp = p.held?.item === Items.diamond_sword || p.blitz != null
         val isCritical = p.fall > 0 && !p.onGround
-        val damage = (p.blitz?.strength() ?: if (isSharp) SWORD else FIST) * if (isCritical) CRITICAL else 1.0
-        if (hurt(target, p, damage, p.isSprinting)) {
+        val damage = p.blitz?.let { it.strength() * if (isCritical) BLITZ_CRITICAL else 1.0 } ?: if (!isSharp) FIST else if (isCritical) CRITICAL else SWORD
+        if (hurt(target, p, damage, Harm.SWORD, p.isSprinting)) {
             if (p.isSprinting) p.isSprinting = false
             p.tally.swordHits++
+            tell(target) { otherSprints(false) }
         }
     }
 
@@ -310,6 +367,7 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
                 val x = hook.x; val y = hook.y; val z = hook.z
                 tellBoth { hookAppears(hook.id, p, x, y, z) }
             }
+            Items.bucket, Items.water_bucket, Items.lava_bucket -> usesBucket(p, stack)
             Items.snowball, Items.egg -> { p.tally.balls++; thrown += Ball(p); spend(p) }
             Items.skull -> { p.tally.heads++; finishMeal(p) }
             else -> if (stack.item is ItemPotion && ItemPotion.isSplash(stack.itemDamage)) {
@@ -325,6 +383,33 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         }
     }
 
+    /**
+     * Le seau part d'où regardait le joueur au dernier tick reçu. S'il ne fait rien, le serveur ne dit rien, comme dans le
+     * jeu : l'écran du joueur peut alors montrer un seau vide qui est encore plein.
+     */
+    private fun usesBucket(p: ServerPlayer, stack: ItemStack) {
+        val pour = Pour.find(world, p.eyes, p.look, stack.item) ?: return
+        if (stack.item === Items.lava_bucket) p.tally.lavas++ else if (stack.item === Items.water_bucket) p.tally.waters++
+        fluids.set(pour.cell, pour.block)
+        val slot = p.slot
+        val left = ItemStack(pour.item)
+        p.items[slot] = left
+        tell(p) { slotIs(slot, left.copy()) }
+        tell(p.other) { otherHolds(left.copy()) }
+    }
+
+    /** Un clic sur un bloc : avant toute chose, le serveur répète au joueur ce qu'il y a là, et devant la face cliquée. */
+    fun clicksBlock(p: ServerPlayer, cell: BlockPos, side: EnumFacing) {
+        shows(p, cell)
+        shows(p, cell.offset(side))
+    }
+
+    private fun shows(p: ServerPlayer, cell: BlockPos) {
+        val block = world.blockAt(cell.x, cell.y, cell.z)
+        val level = world.levelAt(cell.x, cell.y, cell.z)
+        tell(p) { world.setBlock(cell.x, cell.y, cell.z, block, level) }
+    }
+
     /** Un objet de moins dans la main. */
     fun spend(p: ServerPlayer) {
         val slot = p.slot
@@ -334,15 +419,15 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         tell(p) { slotIs(slot, left) }
     }
 
-    /** Un bloc de feu ou de TNT apparaît chez les deux joueurs. */
+    /** Un bloc de feu, de TNT ou de planches apparaît chez les deux joueurs. Il prend la place d'un liquide. */
     fun places(p: ServerPlayer, item: Item, spot: BlockPos) {
-        if (world.getBlockState(spot).block !== Blocks.air) return
+        if (world.getBlockState(spot).block.material.let { it.isSolid || it.isLiquid && item !== Item.getItemFromBlock(Blocks.planks) }) return shows(p, spot)
         if (item === Item.getItemFromBlock(Blocks.planks)) {
             // Personne ne peut se trouver dans la case
             val cell = AxisAlignedBB(spot.x.toDouble(), spot.y.toDouble(), spot.z.toDouble(), spot.x + 1.0, spot.y + 1.0, spot.z + 1.0)
-            if (players.any { it.box.intersectsWith(cell) }) return setsBlock(spot, Blocks.air)
+            if (players.any { it.box.intersectsWith(cell) }) return shows(p, spot)
             p.tally.planks++
-            setsBlock(spot, Blocks.planks)
+            fluids.set(spot, Blocks.planks)
             return spend(p)
         }
         if (item === Item.getItemFromBlock(Blocks.tnt)) {
@@ -351,17 +436,12 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
             tellBoth { lit(tnt, spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5) }
         } else {
             p.tally.fires++
-            players.forEach { it.client.world.setBlock(spot.x, spot.y, spot.z, Blocks.fire) }
+            fluids.set(spot, Blocks.fire)
         }
         if (item !== Items.flint_and_steel) spend(p)
     }
 
-    fun breaks(spot: BlockPos) = setsBlock(spot, Blocks.air)
-
-    private fun setsBlock(spot: BlockPos, block: Block) {
-        world.setBlock(spot.x, spot.y, spot.z, block)
-        tellBoth { world.setBlock(spot.x, spot.y, spot.z, block) }
-    }
+    fun breaks(spot: BlockPos) = fluids.set(spot, Blocks.air)
 
     fun releases(p: ServerPlayer) {
         val using = p.using ?: return
@@ -390,48 +470,79 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         tellBoth { hookGone(hook.id) }
     }
 
-    /** Un joueur touché reste protégé dix ticks : un coup plus fort ne lui fait alors que la différence, sans le repousser. */
-    fun hurt(target: ServerPlayer, from: ServerPlayer, amount: Double, isSprinting: Boolean): Boolean {
+    /**
+     * Un joueur touché reste protégé un moment : un coup plus fort ne lui fait alors que la différence, sans le repousser.
+     * Le feu protège donc aussi un peu celui qui brûle. [from] est null pour ce qui ne vient pas de l'autre joueur.
+     */
+    fun hurt(target: ServerPlayer, from: ServerPlayer?, amount: Double, harm: Harm, isSprinting: Boolean = false): Boolean {
         if (target.health <= 0) return false
         val isProtected = target.protection > PROTECTED_ABOVE
         if (isProtected && amount <= target.lastDamage) return false
         val raw = if (isProtected) amount - target.lastDamage else amount
         target.lastDamage = amount
-        val damage = (if (target.isBlocking) raw * BLOCKED else raw) * from.strength * (target.blitz?.share() ?: Kit.harm)
+        val damage = afterArmor(target, if (target.isBlocking && harm.canBeBlocked && raw > 0) (1 + raw) * BLOCKED else raw, harm) * (from?.strength ?: 1.0)
         val absorbed = minOf(target.absorption, damage)
         target.absorption -= absorbed
         target.health = maxOf(0.0, target.health - (damage - absorbed))
-        if (amount > 0 && amount != ARROW) from.tally.swordDamage += damage
+        when (harm) {
+            Harm.SWORD -> from!!.tally.swordDamage += damage
+            Harm.ARROW -> from!!.tally.arrowDamage += damage
+            Harm.LAVA, Harm.FIRE -> target.tally.burnt += damage
+            else -> {}
+        }
         if (damage > 0) showLife(target)
         if (isProtected) return true
         target.protection = PROTECTED_ABOVE + Kit.protection
         tellBoth { hurt(target) }
-        val dx = from.x - target.x
-        val dz = from.z - target.z
-        val length = hypot(dx, dz).coerceAtLeast(1e-4)
-        var mx = -dx / length * 0.4
-        var my = KNOCK_UP
-        var mz = -dz / length * 0.4
-        if (isSprinting) {
-            mx -= sin(Math.toRadians(from.yaw.toDouble())) * 0.5
-            mz += cos(Math.toRadians(from.yaw.toDouble())) * 0.5
-            my += 0.1
+        // Le feu ne pousse pas, mais le serveur renvoie quand même la vitesse qu'il connaît : il arrête celui qui court
+        var mx = 0.0
+        var my = REST_SPEED
+        var mz = 0.0
+        if (from != null) {
+            val dx = from.x - target.x
+            val dz = from.z - target.z
+            val length = hypot(dx, dz).coerceAtLeast(1e-4)
+            mx = -dx / length * 0.4
+            my = if (target.onGround) KNOCK_UP else KNOCK_UP_IN_AIR
+            mz = -dz / length * 0.4
+            if (isSprinting) {
+                mx -= sin(Math.toRadians(from.yaw.toDouble())) * 0.5
+                mz += cos(Math.toRadians(from.yaw.toDouble())) * 0.5
+                my += SPRINT_UP
+            }
         }
         tell(target) { me.motionX = mx; me.motionY = my; me.motionZ = mz }
         return true
     }
 
+    /** L'armure en diamant en laisse passer un cinquième, puis ses enchantements en retirent 12 à 24 %, au hasard. */
+    private fun afterArmor(target: ServerPlayer, raw: Double, harm: Harm): Double {
+        target.blitz?.let { return raw * it.share() }
+        return raw * (if (harm.ignoresArmor) 1.0 else 0.2) * (1 - 0.04 * (3 + Chance.nextInt(4))) * Kit.harm
+    }
+
     companion object {
-        /** Points de vie perdus avec l'armure du kit, mesurés dans les duels enregistrés. */
-        const val SWORD = 1.9
-        const val CRITICAL = 1.4
-        const val FIST = 0.3
-        const val ARROW = 2.0
+        /** Ce que valent les coups avant l'armure. Retrouvés au centième dans les duels enregistrés. */
+        const val SWORD = 11.75
+        const val CRITICAL = 15.75
+        const val FIST = 1.0
+        const val ARROW = 12.0
         const val BLITZ_ARROW = 8.0
-        const val BLOCKED = 0.56
+        const val BLITZ_CRITICAL = 1.4
+        const val BLOCKED = 0.5
         const val BORDER = 2.0
 
+        /** La lave laisse brûler quinze secondes. */
+        private const val FIRE_TICKS = 300
+
+        /** Recul vers le haut, mesuré dans les duels enregistrés. */
         private const val KNOCK_UP = 0.36
+        private const val KNOCK_UP_IN_AIR = 0.40
+        private const val SPRINT_UP = 0.07
+
+        /** Chute que le serveur garde pour un joueur posé au sol. */
+        private const val REST_SPEED = -0.0784
+
         private const val PROTECTED_ABOVE = 10
 
         /** Une pomme ou une tête rend huit points de vie en cinq secondes, un tous les douze ticks. */
