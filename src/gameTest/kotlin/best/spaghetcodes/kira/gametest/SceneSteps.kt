@@ -696,3 +696,20 @@ suspend fun Steps.spleefChasms() {
         Report.check("Bow Spleef : il ne gaspille pas ses doubles sauts avec $way", game.jumps <= game.chasms + 1, detail)
     }
 }
+
+/** Les coups n'existent pas en Bow Spleef : même collé par l'adversaire, aucun de ses clics ne doit le toucher. */
+suspend fun Steps.spleefContact() {
+    var near = 0
+    var lastTick = 0
+    val duel = scene(BotMode.BOW_SPLEEF, Scene.CLINGY, seconds = 30) {
+        if (it.fightTicks != lastTick) {
+            lastTick = it.fightTicks
+            if (Bot.match?.opponent?.let(mc.thePlayer::getDistanceToEntity)?.let { distance -> distance < 4 } == true) near++
+        }
+        false
+    } ?: return
+    val game = checkNotNull(duel.spleef)
+    val detail = "${game.punches} coups, $near ticks de tout près, ${game.triples} triples tirs et ${game.repulses} répulsions en ${duel.fightTicks / 20} s"
+    Report.note("Bow Spleef, adversaire collé : $detail")
+    Report.check("Bow Spleef : même collé, il ne frappe jamais l'adversaire", near >= 100 && game.punches == 0, detail)
+}

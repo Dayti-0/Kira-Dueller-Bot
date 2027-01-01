@@ -35,6 +35,8 @@ import kotlin.math.hypot
  * Kira tire au coin des blocs où l'adversaire va poser les pieds, le plus souvent possible, et court là où il reste du
  * sol. Il garde ses pouvoirs pour quand ils comptent : le triple tir (clic gauche) là où l'adversaire retombe, la
  * répulsion (s'accroupir) de tout près, et le double saut quand plus rien ne peut le rattraper.
+ *
+ * Les coups n'existent pas dans ce mode : il ne s'approche jamais pour frapper, et aucun de ses clics ne touche l'adversaire.
  */
 class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
 
@@ -253,6 +255,8 @@ class BowSpleef(match: Match, values: ParamValues) : Strategy(match) {
         }
         if (triplesLeft <= 0 || now - tripleAt < POWER_PAUSE_MS || distance > TRIPLE_DISTANCE || player.isUsingItem) return
         if (seen.isOnGround || Aim.error > TRIPLE_ERROR) return
+        // Ce clic deviendrait un coup si l'adversaire était à portée, ou s'il attendait qu'un menu se ferme
+        if (!Mouse.isRightSeen || SpleefShot.couldPunch(player.posX, player.posY + player.eyeHeight, player.posZ, seen)) return
         tripleAt = now
         triplesLeft--
         Mouse.leftClick()
