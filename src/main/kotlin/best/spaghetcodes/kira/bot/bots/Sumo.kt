@@ -112,8 +112,9 @@ class Sumo(match: Match, values: ParamValues) : Strategy(match) {
         val towardsCenter = center?.let { Side.left(WorldUtils.leftOrRightToPoint(player, it)) } ?: side
         if (isFacingVoid) return Strafe.towards(towardsCenter)
 
-        // Pendant l'échange de coups, on reste bien en face
-        if (now < clickUntil || now < pushUntil || distance < 2f) return Strafe.stop()
+        // Pendant l'échange de coups, on reste bien en face, sauf juste après en avoir reçu un
+        val isExchanging = now < clickUntil || now < pushUntil || distance < 2f
+        if (isExchanging && player.hurtTime == 0) return Strafe.stop()
 
         val sinceChange = now - sideChangedAt
         if (side != towardsCenter && sinceChange > params.centerBiasIntervalMs) {

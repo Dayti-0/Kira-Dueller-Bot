@@ -56,7 +56,7 @@ fun EntityLivingBase.age() {
 
 private fun EntityPlayer.walk(strafe: Double, forward: Double) {
     val friction = if (onGround) 0.546 else 0.91
-    val push = if (onGround) (if (isSprinting) 0.13 else 0.1) else if (isSprinting) 0.026 else 0.02
+    val push = if (onGround) (if (isSprinting) 0.13 else 0.1) * (1 + 0.2 * Kit.speed) else if (isSprinting) 0.026 else 0.02
     val length = sqrt(strafe * strafe + forward * forward)
     if (length >= 0.01) {
         val scale = push / maxOf(length, 1.0)
