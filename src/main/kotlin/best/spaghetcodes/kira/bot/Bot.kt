@@ -33,6 +33,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.player.LowCeiling
 import best.spaghetcodes.kira.bot.player.RecoilJump
 import best.spaghetcodes.kira.bot.player.StepJump
+import best.spaghetcodes.kira.bot.player.WaterHop
 import best.spaghetcodes.kira.bot.tuning.Learning
 import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.RequeueMode
@@ -286,6 +287,7 @@ object Bot {
             BorderGuard.tick(player, opponent)
             StepJump.tick(player, opponent) { top -> opponent == null || fight.strategy.mayClimb(player, opponent, top) }
             LowCeiling.tick(player)
+            WaterHop.tick(player)
             Movement.keepCourse(player)
             if (!isEndOfTick && opponent != null && settings.recoilJump) RecoilJump.tick(player, opponent)
             if (isEndOfTick) DuelRecorder.tick(player, opponent, fight.strategy::gestures)

@@ -188,6 +188,16 @@ class Duel(
 
     /** Ticks passés dans l'eau. */
     @Volatile var waterTicks = 0
+
+    /** Ticks passés dans l'eau ou juste à sa surface. */
+    @Volatile var afloatTicks = 0
+
+    /** Ticks avant que le joueur de [Scene.OWN_SOURCE] ait couvert la lave de l'adversaire, ou 0. */
+    @Volatile var coveredAt = 0
+        private set
+
+    /** Ticks avant que le joueur de [Scene.WATERLESS] ait de nouveau un seau d'eau, ou 0. */
+    @Volatile var wateredAt = 0
         private set
 
     /** Ticks avant que la lave de [Scene.LAVA_TRAP] soit reprise, ou 0. */
@@ -525,14 +535,25 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
+            Scene.WATERLESS -> {
+                val inventory = player.inventory
+                for (slot in inventory.mainInventory.indices) {
+                    val item = inventory.getStackInSlot(slot)?.item
+                    if (item === Items.arrow) inventory.setInventorySlotContents(slot, null)
+                    if (item !== Items.water_bucket) continue
+                    inventory.setInventorySlotContents(slot, ItemStack(if (slot < 9) Items.lava_bucket else Items.bucket))
+                }
+            }
             Scene.LAVA_TRAP, Scene.LAVA_ASSAULT -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
+                    val isPlank = item?.item === Item.getItemFromBlock(Blocks.planks)
+                    if (scene == Scene.WATER_WALL && isPlank) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.BORDER && item?.item === Items.fishing_rod) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
                 }
@@ -650,6 +671,8 @@ class Duel(
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
             Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
+            Scene.WATER_WALL -> if (isChanged) rules.pourWater(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
+            Scene.WATERLESS -> rules.setSpring(world, isChanged)
             Scene.LAVA_WALL -> if (isChanged) rules.pourLava(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.LAVA_POOLS -> if (isChanged) rules.pourLava(world, -7 to -7, 7 to -7, -7 to 7, 7 to 7)
             Scene.LAVA_TRAP -> if (isChanged) rules.setLavaTrap(world)
@@ -768,8 +791,10 @@ class Duel(
         lastX = player.posX
         lastZ = player.posZ
         if (player.isInWater) waterTicks++
+        if (world.getBlockState(BlockPos(player.posX, player.posY, player.posZ)).block.let { it === Blocks.water || it === Blocks.flowing_water }) afloatTicks++
         // Noté pendant le combat : le terrain est nettoyé dès la fin
         if (scene == Scene.WATER_MIDDLE && world.getBlockState(rules.center).block === Blocks.planks) isMiddleDry = true
+        if (scene == Scene.WATERLESS && wateredAt == 0 && player.inventory.mainInventory.any { it?.item === Items.water_bucket }) wateredAt = fightTicks
         if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
@@ -860,6 +885,7 @@ class Duel(
             Scene.ABLAZE -> setAlight()
             Scene.LAVA_ASSAULT -> pourOnPlayer()
             Scene.BUILDER -> buildHideout()
+            Scene.OWN_SOURCE -> watchSource()
             Scene.FURY -> furyTick()
             Scene.MONSTERS -> eggsLeft = player.inventory.mainInventory.sumOf { if (it?.item === Items.spawn_egg) it.stackSize else 0 }
             else -> {}
@@ -880,6 +906,17 @@ class Duel(
             rules.hitsToWin in 1..hitsTaken -> end(false)
             fightTicks >= (if (spleef != null) SPLEEF_SECONDS else MAX_SECONDS) * TICKS_PER_SECOND && scene == null -> end(!isRigged && swordHits + arrowHits >= hitsTaken)
         }
+    }
+
+    /** L'adversaire verse sa lave dès le début, puis garde son seau vide en main. */
+    private fun watchSource() {
+        val source = rules.center.add(2, 0, 0)
+        if (fightTicks == SOURCE_TICK) {
+            rival.setPosition(rules.center.x + 0.5, rules.center.y.toDouble(), rules.center.z + 5.0)
+            rival.inventory.setInventorySlotContents(rival.inventory.currentItem, ItemStack(Items.bucket))
+            world.setBlockState(source, Blocks.flowing_lava.defaultState)
+        }
+        if (coveredAt == 0 && world.getBlockState(source).block === Blocks.planks) coveredAt = fightTicks
     }
 
     /** Un des deux joueurs vient de perdre toute sa vie. */
@@ -1121,6 +1158,7 @@ class Duel(
         const val HEAD_REGENERATION_TICKS = 200
         const val HEAD_ABSORPTION_TICKS = 2400
         const val HUNGRY = 17
+        const val SOURCE_TICK = 5
         val BUCKETS = mapOf(Items.lava_bucket to "lave", Items.water_bucket to "eau", Items.bucket to "vide")
 
         const val ALIGHT_PERIOD = 200

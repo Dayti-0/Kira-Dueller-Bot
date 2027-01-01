@@ -83,7 +83,7 @@ class WaterBridge {
     // --- Quelle source
 
     private fun start(player: EntityPlayer, opponent: EntityPlayer, distance: Float, canStart: Boolean, now: Long): BlockPos? {
-        if (!canStart || distance < START_DISTANCE || now < retryAt || now - searchedAt < SEARCH_MS || !player.onGround) return null
+        if (!canStart || distance < START_DISTANCE || now < retryAt || now - searchedAt < SEARCH_MS || !player.onGround && !player.isInWater) return null
         searchedAt = now
         if (planks(MIN_PLANKS) < 0) return null
         val dirX = (opponent.posX - player.posX) / distance

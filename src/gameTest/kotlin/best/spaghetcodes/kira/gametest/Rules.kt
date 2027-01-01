@@ -234,6 +234,12 @@ enum class Rules(
         for ((x, z) in places) world.setBlockState(center.add(x, 0, z), Blocks.flowing_water.defaultState)
     }
 
+    /** Creuse une source d'eau dans le sol, à deux blocs du milieu, ou rebouche le trou. */
+    fun setSpring(world: WorldServer, isOpen: Boolean) {
+        val place = center.add(2, -1, 0)
+        world.setBlockState(place, if (isOpen) Blocks.water.defaultState else world.getBlockState(place.west()))
+    }
+
     /** Enferme le joueur, là où il commence : un mur dans son dos, des planches devant et à gauche, une lave à ses pieds. */
     fun setLavaTrap(world: WorldServer) {
         val feet = BlockPos(start)

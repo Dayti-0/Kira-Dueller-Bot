@@ -84,6 +84,9 @@ object Scenario {
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
+            Chapter("Eau à sauter") { uhcWaterHop() },
+            Chapter("Lave de l'adversaire à couvrir") { uhcOwnSource() },
+            Chapter("Plus d'eau") { uhcWaterless() },
             Chapter("Enfermé dans la lave") { uhcLavaTrap() },
             Chapter("Lave versée en plein combat") { uhcLavaAssault() }
         ),

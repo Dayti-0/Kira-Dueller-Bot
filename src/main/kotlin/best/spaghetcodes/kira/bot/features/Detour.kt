@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.player.Ground
 import best.spaghetcodes.kira.bot.player.LavaMap
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.player.Walk
+import best.spaghetcodes.kira.bot.player.WaterHop
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.Extensions.yaw
@@ -54,8 +55,9 @@ class Detour {
         jumping = null
         isLeaping = false
         // En l'air, il ne peut plus que finir son saut : changer d'avis le ferait retomber dans la lave
-        if (isRunning && !player.onGround) return true
-        if (Clock.now() - searchedAt >= SEARCH_MS && player.onGround) search(player, opponent, distance, isWaterFine)
+        val canTurn = player.onGround || WaterHop.isAfloat(player)
+        if (isRunning && !canTurn) return true
+        if (Clock.now() - searchedAt >= SEARCH_MS && canTurn) search(player, opponent, distance, isWaterFine)
         if (path.isEmpty()) {
             stop()
             return false
