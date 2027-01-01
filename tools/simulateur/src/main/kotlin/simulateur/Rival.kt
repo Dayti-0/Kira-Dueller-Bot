@@ -76,6 +76,9 @@ data class Style(
     /** Ce que valent ses coups par rapport à ceux de Kira : pour comparer deux façons de jouer, rien ne vaut un duel serré. */
     val strength: Double = 1.0,
 
+    /** Et ce qu'il encaisse : 1,2 divise par 1,2 les dégâts que Kira lui fait. */
+    val toughness: Double = 1.0,
+
     /** Vrai pour rejouer de vrais adversaires, voir [GhostRival]. [ghost] en choisit un seul, ou -1 pour les prendre tous à tour de rôle. */
     val isGhost: Boolean = false,
     val ghost: Int = -1
@@ -106,6 +109,7 @@ data class Style(
             "bow" -> style.copy(bowFrom = value)
             "flee" -> style.copy(flee = value)
             "strength" -> style.copy(strength = value)
+            "toughness" -> style.copy(toughness = value)
             "ghost" -> style.copy(ghost = value.toInt())
             else -> error("Réglage inconnu : $key")
         }
@@ -128,7 +132,7 @@ object Styles {
     /** Il pose ses planches devant Kira, l'attend au coin et le frappe quand il en sort. Lancer avec « -Dplanks=true ». */
     val builder = Style("planches", rodShare = 0.5, chain = 0.3, castDistance = 3.4..8.5, aim = 3.5, cps = 11.0, advance = 0.6, retreat = 0.2, tap = 0.8, bowFrom = 9.0, planks = 0.5)
     /** Les vrais adversaires des duels d'UHC enregistrés. */
-    val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true)
+    val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = 1.5, toughness = 1.2)
     val all = listOf(ghosts, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
 }
 

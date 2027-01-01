@@ -30,4 +30,5 @@ unset JAVA_TOOL_OPTIONS
 javac -nowarn -proc:none -encoding UTF-8 -d "$out/classes" $(find "$here/src/stubs/java" -name '*.java')
 java -Xmx2g -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect -jvm-target 17 \
     -cp "$out/classes:$jars" -d "$out/classes" "$out/kira" "$here/src/main/kotlin"
+cp "$here"/src/main/resources/* "$out/classes/"
 echo "$out/classes:$jars" > "$out/classpath"

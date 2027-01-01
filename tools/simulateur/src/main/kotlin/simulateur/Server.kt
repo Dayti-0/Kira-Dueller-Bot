@@ -191,9 +191,9 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
     }
 
     private companion object {
-        val LEAST_REACH = System.getProperty("hookmin", "0.1").toDouble()
-        val MOST_REACH = System.getProperty("hookmax", "1.1").toDouble()
-        val MISSES = System.getProperty("hookmiss", "0.14").toDouble()
+        const val LEAST_REACH = 0.1
+        const val MOST_REACH = 1.1
+        const val MISSES = 0.14
     }
 }
 

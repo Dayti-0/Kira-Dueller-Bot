@@ -35,6 +35,8 @@ LIFTED = 7
 CALM = 0.08
 MY_JUMPS, HIS_JUMPS = 0.16, 0.32    # ceux de Kira, les siens
 FIELDS = 28
+SCRATCH = 0.3      # une baisse de vie plus petite vient de l'arrondi
+DOUBT = 0.5        # minutes de duel moyen ajoutées à chacun, pour juger son niveau
 DIRECTIONS = [(f, s) for f in (-1, 0, 1) for s in (-1, 0, 1)]
 
 
@@ -275,6 +277,23 @@ def jumped(a, b):
     return away(q, b) < away(p, a) - 1.5
 
 
+def skills(duels):
+    """
+    Ce que chacun inflige et encaisse par minute, comparé à la moyenne. Ses gestes, rejoués, ne disent pas tout de son niveau :
+    le simulateur s'en sert pour que les forts restent forts. Un duel court compte moins, d'où la part de moyenne.
+    """
+    def lost(duel, life):
+        ticks = [tick for tick in duel.ticks if tick.him]
+        return sum(max(0, life(a) - life(b)) for a, b in zip(ticks, ticks[1:]) if life(a) - life(b) > SCRATCH)
+    minutes = np.array([(duel.ticks[-1].ms - duel.ticks[0].ms) / 60_000 for duel in duels])
+    found = []
+    for life in (lambda tick: tick.life, lambda tick: tick.his_life):
+        losses = np.array([lost(duel, life) for duel in duels])
+        mean = losses.sum() / minutes.sum()
+        found.append((losses + mean * DOUBT) / (minutes + DOUBT) / mean)
+    return found[0], 1 / found[1]
+
+
 def main():
     found = []
     for path in sorted(sys.argv[2:]):
@@ -287,10 +306,10 @@ def main():
     grounds, maps = terrains.rebuild([duel for duel, _, _ in found])
     with gzip.open(sys.argv[1], 'wb', 9) as out:
         out.write(struct.pack('>iii', len(found), FIELDS, terrains.SIZE))
-        for (duel, table, late), ground in zip(found, grounds):
+        for (duel, table, late), ground, strength, toughness in zip(found, grounds, *skills([duel for duel, _, _ in found])):
             # Aucun nom : seulement l'ordre des duels et leur résultat, vu de Kira
             start = duel.ticks[0].me
-            out.write(struct.pack('>iiiff', duel.result == 'gagne', late, table.shape[1], start.x, start.z))
+            out.write(struct.pack('>iiiffff', duel.result == 'gagne', late, table.shape[1], start.x, start.z, strength, toughness))
             out.write(ground.tobytes())
             out.write(table.tobytes())
     print(f'{len(found)} adversaires, {sum(t.shape[1] for _, t, _ in found) / 1200:.0f} minutes, {maps} terrains')

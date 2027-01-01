@@ -356,7 +356,6 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
             LAVA, WATER, EMPTY -> if (isHolding && done(Ghost.Done.ACT) == Ghost.POUR) rightClick()
             AXE, HEAD -> {}
         }
-        if (DEBUG) { val k = minOf(4, (hypot(him.posX - me.posX, him.posZ - me.posZ) / 3).toInt()); if (kind == SWORD) { N[k]++; if (clicks) C[k]++; if (me.isUsingItem) U[k]++; if (me.isSwingInProgress) S[k]++; if (source === ghost) O[k]++ } }
         dig(kind == AXE && clicks)
         move(uses)
     }
@@ -384,21 +383,6 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
 
     private fun strikes() {
-        if (DEBUG) {
-            val d = hypot(him.posX - me.posX, him.posZ - me.posZ)
-            if (d < 3 && hisHurtAgo >= 6) {
-                val way = Vec3(him.posX - me.posX, him.posY + 1.0 - me.posY - EYES, him.posZ - me.posZ)
-                val y = me.rotationYaw; val p = me.rotationPitch
-                T[0]++
-                if (lookedAt(me, him, 1f)?.entityHit === him) T[1]++
-                me.rotationYaw = straightYaw(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[2]++
-                me.rotationYaw = y; me.rotationPitch = straightPitch(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[3]++
-                me.rotationYaw = straightYaw(way).toFloat(); if (lookedAt(me, him, 1f)?.entityHit === him) T[4]++
-                me.rotationYaw = y; me.rotationPitch = p
-                E1 += abs(MathHelper.wrapAngleTo180_double(y - straightYaw(way))); E2 += p - straightPitch(way); E3 += abs(leftYaw); E4 += him.posY - me.posY
-            }
-        }
-        if (Chance.nextDouble() > CPS / 20) return
         me.swingItem()
         if (lookedAt(me, him, 1f)?.entityHit !== him) return
         // Il relance sa course juste avant ses coups, et la garde : presque tous en ont l'élan dans les vrais duels
@@ -422,7 +406,6 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (me.isSprinting && !sprintsOn && forward > 0) forward = 0
         stuck = if (me.isCollidedHorizontally && (forward != 0 || left != 0)) stuck + 1 else 0
         if (stuck > STUCK_TICKS) { val way = wayOut(); forward = way.first; left = way.second }
-        if (DEBUG && hypot(him.posX - me.posX, him.posZ - me.posZ) < 7) { val k = if (hurtAgo < 12) hurtAgo / 3 else 4; Nh[k]++; F[k] += forward; Sp[k] += if (me.isSprinting) 1 else 0; G[k] += if (me.onGround) 1 else 0; V[k] += ((me.posX - me.prevPosX) * (him.posX - me.posX) + (me.posZ - me.prevPosZ) * (him.posZ - me.posZ)) / hypot(him.posX - me.posX, him.posZ - me.posZ).coerceAtLeast(0.1) }
         play(uses, holdsSprint = sprintsOn) {
             moveForward = forward.toFloat(); moveStrafe = left.toFloat()
             jump = done(Ghost.Done.JUMP) == 1 || stuck > 1 && isStep() || me.isInWater
@@ -445,17 +428,9 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
 
     private companion object {
-        val DEBUG = System.getProperty("debug") != null
-        val T = IntArray(5); var E1 = 0.0; var E2 = 0.0; var E3 = 0.0; var E4 = 0.0
-        init { Runtime.getRuntime().addShutdownHook(Thread { if (DEBUG) println("VISE ${T[0]} touche %.0f lacet droit %.0f hauteur droite %.0f les deux %.0f ; lacet %.1f hauteur %+.1f reste %.1f dy %.2f".format(100.0*T[1]/T[0], 100.0*T[2]/T[0], 100.0*T[3]/T[0], 100.0*T[4]/T[0], E1/T[0], E2/T[0], E3/T[0], E4/T[0])) }) }
-        val N = IntArray(5); val C = IntArray(5); val U = IntArray(5); val S = IntArray(5); val O = IntArray(5)
-        val Nh = IntArray(5); val F = IntArray(5); val Sp = IntArray(5); val G = IntArray(5); val V = DoubleArray(5)
-        init { Runtime.getRuntime().addShutdownHook(Thread { if (DEBUG) for (k in 0..4) println("recul ${k * 3} n ${Nh[k]} avance %.2f course %.2f sol %.2f vitesse %.3f".format(F[k] * 1.0 / Nh[k], Sp[k] * 1.0 / Nh[k], G[k] * 1.0 / Nh[k], V[k] / Nh[k])) }) }
-        init { Runtime.getRuntime().addShutdownHook(Thread { if (DEBUG) for (k in 0..4) println("$k : épée ${N[k]} clics ${100 * C[k] / maxOf(1, N[k])} bloque ${100 * U[k] / maxOf(1, N[k])} bras ${100 * S[k] / maxOf(1, N[k])} son duel ${100 * O[k] / maxOf(1, N[k])}") }) }
         const val SWORD = 0; const val ROD = 1; const val BOW = 2; const val APPLE = 3; const val HEAD = 4; const val PLANKS = 5
         const val LAVA = 6; const val AXE = 7; const val OTHER = 8; const val WATER = 9; const val EMPTY = 10
         val BUCKETS = setOf(LAVA, WATER, EMPTY)
-        val CPS = System.getProperty("gcps", "20").toDouble()
         val MIRRORS = floatArrayOf(1f, -1f)
 
         /** Le tick où un coup vient d'apparaître à l'écran. */
@@ -463,8 +438,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val EYES = 1.62
         const val CHEST = 1.0
         const val CALM = 0.08
-        val HIS_JUMPS = System.getProperty("hj", "0.16").toDouble()
-        val MY_JUMPS = System.getProperty("mj", "0.32").toDouble()
+        const val HIS_JUMPS = 0.16
+        const val MY_JUMPS = 0.32
 
         /** Sa main suit ce qu'il voit avec ce retard, en ticks. */
         const val HAND_TICKS = 1
@@ -476,15 +451,23 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val CAST_TICKS = 3
 
         const val AIM_TICKS = 3
+
+        /** Part gardée de son écart de visée à l'épée. Rejoué devant une Kira placée autrement, l'écart entier le ferait rater trop souvent. */
+        const val AIM = 0.5
+
+        /** Chance de suivre Kira après l'avoir touchée, et pendant combien de ticks. */
+        const val CHASE = 0.8
         const val CHASE_TICKS = 14
-        val AIM = System.getProperty("gaim", "0.5").toDouble()
-        val CHASE = System.getProperty("gchase", "0.8").toDouble()
+
+        /** À l'arc : il ne lâche pas une flèche encochée, sauf si Kira est tout près. */
         const val TOO_CLOSE = 4.0
         const val LONGEST_DRAW = 45
         const val LAG_TICKS = 9
-        val LEAD = System.getProperty("glead", "0.6").toDouble()
-        val MISS_YAW = System.getProperty("gmy", "1.5").toDouble()
-        val MISS_PITCH = System.getProperty("gmp", "0.8").toDouble()
+
+        /** Part de la course de Kira qu'il devance à l'arc, et ses erreurs de visée, en degrés : de quoi toucher une flèche sur deux de près, une sur trois de loin. */
+        const val LEAD = 0.6
+        const val MISS_YAW = 1.5
+        const val MISS_PITCH = 0.8
 
         /** Écart au-delà duquel le moment rejoué ne ressemble plus à ce qu'il voit. */
         const val STRANGER = 6f
@@ -505,8 +488,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val WOUNDED = 3f
 
         /** Chance, à chaque tick, de penser à s'éteindre. */
-        const val DOUSE = 0.06
-        const val DOUSE_DISTANCE = 4.5
+        const val DOUSE = 0.15
+        const val DOUSE_DISTANCE = 3.5
         const val DOUSE_TICKS = 7
         const val MEAL_TICKS = 45
         const val STUCK_TICKS = 6

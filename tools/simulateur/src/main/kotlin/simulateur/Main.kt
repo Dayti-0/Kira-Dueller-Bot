@@ -80,7 +80,8 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     val rivalX = 1 - startX
     val rivalZ = if (style.tower > 0) 0.5 else if (real != null) 1 - startZ else -start
     val rival = ServerPlayer("Rival", rivalX, topAt(rivalX, rivalZ) + style.tower, rivalZ, ghost?.delayMs ?: style.delayMs)
-    rival.strength = style.strength
+    rival.strength = style.strength * (ghost?.strength ?: 1.0)
+    kira.strength = 1 / (style.toughness * (ghost?.toughness ?: 1.0))
     kira.other = rival
     rival.other = kira
     kira.yaw = (Math.toDegrees(atan2(rivalZ - startZ, rivalX - startX)) - 90).toFloat()
