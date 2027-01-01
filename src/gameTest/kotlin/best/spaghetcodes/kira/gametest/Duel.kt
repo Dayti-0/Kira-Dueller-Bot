@@ -466,7 +466,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)

@@ -153,7 +153,7 @@ class Buckets {
         poured = null
         // À la place de l'eau, au même endroit : à la nage, il sortirait par le haut
         Inventory.selectSlot(Inventory.find { Cover.isPlank(it) })
-        yield(SERVER_TICK_MS)
+        waitForServer(player)
         Mouse.rightClick(MAX_CLICK_MS)
         waitUntil(MAX_CLICK_MS) { corner.isCapped }
     }
@@ -243,7 +243,7 @@ class Buckets {
             Strafe.stop()
             Movement.stopForward()
         }
-        val isAimed = holdAim(MAX_AIM_MS) { source(liquid)?.let { visiblePart(player, it) } ?: player.positionVector }
+        val isAimed = holdAim(SCOOP_AIM_MS) { source(liquid)?.let { visiblePart(player, it) } ?: player.positionVector }
         val isDone = isAimed && source(liquid) != null && click(slot)
         if (!isDone && ++liquid.failures >= MAX_FAILURES) poured = null
     }
@@ -285,7 +285,7 @@ class Buckets {
         Movement.stopForward()
         Movement.stopBackward()
         lookDown(88..90)
-        yield(SERVER_TICK_MS)
+        waitForServer(player)
         if (click(slot)) {
             remember(WATERS, player.positionVector, 0)
             waitUntil(MAX_SOAK_MS) { !player.isBurning }
@@ -327,14 +327,24 @@ class Buckets {
 
     private fun itemIn(slot: Int) = mc.thePlayer?.inventory?.getStackInSlot(slot)?.item
 
+    /**
+     * Attend que le regard soit parti au serveur : le jeu l'envoie une fois par tick, et un tick peut durer plus de 50 ms.
+     * Un clic parti avant verserait le seau selon l'ancien regard. Le serveur le refuserait, mais le jeu montrerait un seau
+     * vide, et le bot n'oserait plus s'en servir.
+     */
+    private suspend fun ScriptScope.waitForServer(player: EntityPlayer) {
+        val tick = player.ticksExisted
+        waitUntil(MAX_TICK_MS) { player.ticksExisted > tick }
+    }
+
     /** Suit [point] des yeux jusqu'à le tenir depuis un tick : le serveur se sert du dernier regard reçu. */
     private suspend fun ScriptScope.holdAim(maxMs: Int, point: () -> Vec3?): Boolean {
         val player = mc.thePlayer ?: return false
-        var since = 0L
+        var since = NEVER
         return waitUntil(maxMs) {
             val isOn = point()?.let { lookAt(player, it) <= TOLERANCE } == true
-            if (!isOn) since = 0L else if (since == 0L) since = Clock.now()
-            isOn && Clock.now() - since >= SERVER_TICK_MS
+            if (!isOn) since = NEVER else if (since == NEVER) since = player.ticksExisted
+            isOn && player.ticksExisted > since
         }
     }
 
@@ -403,8 +413,14 @@ class Buckets {
         const val LOW_EDGE = 0.4
 
         const val TOLERANCE = 4f
-        const val SERVER_TICK_MS = 50L
+        const val NEVER = -1
+
+        /** Un jeu qui rame met plus longtemps à finir un tick, mais pas au point d'attendre sans fin. */
+        const val MAX_TICK_MS = 250
         const val MAX_AIM_MS = 350
+
+        /** Un coup reçu pendant le geste éloigne la source : il faut relever les yeux avant de la viser. */
+        const val SCOOP_AIM_MS = 500
 
         /** Le temps de baisser les yeux jusqu'à ses pieds : manquer ce geste coûte une seconde de plus dans la lave. */
         const val URGENT_AIM_MS = 700

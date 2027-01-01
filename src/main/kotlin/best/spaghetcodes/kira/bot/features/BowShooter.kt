@@ -26,8 +26,11 @@ class BowShooter {
     val isBusy: Boolean
         get() = gesture.isRunning
 
-    /** Bande l'arc pendant [holdMs] : il faut une seconde pour la pleine charge. */
-    fun shoot(holdMs: IntRange = FULL_DRAW_MS, onDone: () -> Unit = {}) {
+    /**
+     * Bande l'arc pendant [holdMs] : il faut une seconde pour la pleine charge. Un mur peut cacher l'adversaire entre-temps :
+     * tant que [isClear] est faux, le bot garde la corde tendue, puis renonce sans tirer.
+     */
+    fun shoot(holdMs: IntRange = FULL_DRAW_MS, isClear: () -> Boolean = { true }, onDone: () -> Unit = {}) {
         if (isBusy || !Inventory.select("bow")) return
         this.onDone = onDone
         gesture.run {
@@ -41,9 +44,18 @@ class BowShooter {
                 val startedAt = Clock.now()
                 readyAt = startedAt + hold
                 Mouse.releaseRight()
-                Mouse.rightClick(hold + EXTRA_AIM_MS)
+                Mouse.rightClick(hold + EXTRA_AIM_MS + HIDDEN_MS)
             } while (waitUntil(hold) { Inventory.takenBackAt > startedAt })
             waitUntil(EXTRA_AIM_MS) { Aim.error <= AIM_TOLERANCE }
+            if (!waitUntil(HIDDEN_MS, isClear)) {
+                isDrawing = false
+                Aim.projectile = null
+                // Changer d'objet détend la corde sans tirer
+                Inventory.selectIdleSlot()
+                yield(RELEASE_MS)
+                Mouse.releaseRight()
+                return@run
+            }
             Mouse.releaseRight()
             Aim.arrowShot()
             isDrawing = false
@@ -102,6 +114,9 @@ class BowShooter {
         /** Un tour complet à chaque tir lasserait vite. En pour cent, parmi les tirs de loin. */
         const val SPIN_CHANCE = 30
         const val EXTRA_AIM_MS = 200
+
+        /** Temps laissé à l'adversaire, ou au bot, pour sortir de derrière un mur. */
+        const val HIDDEN_MS = 600
         const val AIM_TOLERANCE = 1.5f
         const val RELEASE_MS = 100L
     }

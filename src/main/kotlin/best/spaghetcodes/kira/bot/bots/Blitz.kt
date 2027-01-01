@@ -305,7 +305,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         Inventory.select("sword")
     }
 
-    private fun foodSlot(): Int = Inventory.find { it.item is ItemFood && it.item !is ItemAppleGold && it.item !== Items.rotten_flesh }
+    private fun foodSlot(): Int = Inventory.find { isFood(it) }
 
     /** À moins de 18 points de faim, la vie ne remonte plus. À 6, le bot ne peut plus courir : il mange dès qu'il peut. */
     private fun isSteakTime(player: EntityPlayer, distance: Float): Boolean {
@@ -349,6 +349,10 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun jumpToClose(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {}
 
     private companion object {
+        /** Un aliment enchanté, comme un poisson, sert d'arme dans certains kits : le manger la ferait perdre. */
+        fun isFood(stack: ItemStack): Boolean =
+            stack.item is ItemFood && stack.item !is ItemAppleGold && stack.item !== Items.rotten_flesh && !stack.isItemEnchanted
+
         val HEALING = arrayOf(Potion.heal, Potion.regeneration)
         val BOOSTS = arrayOf(Potion.absorption, Potion.damageBoost, Potion.resistance, Potion.moveSpeed)
         val HARMFUL = arrayOf(Potion.poison, Potion.wither, Potion.harm, Potion.weakness, Potion.moveSlowdown)
@@ -422,7 +426,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
         /** Le Train de la Hype a sa canne dans son inventaire, pas dans sa barre. */
         val NEEDED = listOf<(ItemStack) -> Boolean>(
-            { it.item is ItemSword }, { it.item is ItemFishingRod }, { "hatchet" in it.unlocalizedName }, { it.item is ItemFood }
+            { it.item is ItemSword }, { it.item is ItemFishingRod }, { "hatchet" in it.unlocalizedName }, { isFood(it) }
         )
         const val SETUP_DISTANCE = 13f
         const val SETUP_CLOSE_DISTANCE = 8f

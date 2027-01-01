@@ -214,11 +214,12 @@ class Cover(private val watch: OpponentWatch) {
     private suspend fun ScriptScope.place(
         player: EntityPlayer, cell: BlockPos, top: Vec3 = Vec3(cell.x + 0.5, cell.y.toDouble(), cell.z + 0.5), tolerance: Float = TOLERANCE
     ): Boolean {
-        var since = 0L
+        // Le regard part au serveur une fois par tick : un clic envoyé avant compterait avec l'ancien
+        var since = NEVER
         val isAimed = waitUntil(MAX_AIM_MS) {
             val isOn = lookAt(player, top) <= tolerance
-            if (!isOn) since = 0L else if (since == 0L) since = Clock.now()
-            isOn && Clock.now() - since >= SERVER_TICK_MS
+            if (!isOn) since = NEVER else if (since == NEVER) since = player.ticksExisted
+            isOn && player.ticksExisted > since
         }
         if (!isAimed) return false
         Mouse.rightClick(MAX_CLICK_MS)
@@ -364,7 +365,7 @@ class Cover(private val watch: OpponentWatch) {
         private val WALL_DISTANCE = 0.9..2.4
 
         private const val TOLERANCE = 5f
-        private const val SERVER_TICK_MS = 50L
+        private const val NEVER = -1
         private const val MAX_AIM_MS = 400
         private const val MAX_CLICK_MS = 400
 

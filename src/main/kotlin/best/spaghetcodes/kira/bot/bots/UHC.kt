@@ -117,9 +117,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         super.onTick(player, opponent, distance)
     }
 
-    /** L'eau versée en plein milieu : la couvrir d'une planche. Sous ses flèches, il vaut mieux l'esquiver. */
+    /**
+     * L'eau versée en plein milieu : la couvrir d'une planche. Sous ses flèches, il vaut mieux l'esquiver. Déjà en train
+     * d'en faire le tour, le bot continue : le détour l'amène devant la source, et il s'y arrêterait pour rien.
+     */
     private fun crossWater(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        val canStart = !cover.isHiding && !opponentWatch.isDrawingBow && !detour.isLeaping
+        val canStart = !cover.isHiding && !opponentWatch.isDrawingBow && !detour.isLeaping && !detour.isRunning
         if (!bridge.tick(player, opponent, distance, canStart)) return false
         breach.stop()
         detour.stop()
@@ -147,7 +150,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
                 begin { buckets.takeWater(player) }
             distance >= SETUP_DISTANCE && !opponentWatch.isDrawingBow && setup.isIncomplete() ->
                 begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
-            canEat && health <= params.headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
+            canEat && health <= headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
             canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             isTrapWorthIt(player, opponent, distance) -> {
@@ -184,6 +187,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         val left = player.getActivePotionEffect(Potion.regeneration)?.duration ?: 0
         return left <= ENDING_TICKS || health <= params.dangerHealth && player.absorptionAmount == 0f
     }
+
+    /**
+     * Les têtes passent toujours avant les pommes. Dans les duels enregistrés, une tête coûte 0,4 point de vie à manger, une
+     * pomme 2. Quand l'apprentissage mettait le seuil des pommes plus haut, les têtes restaient en réserve jusqu'à la fin.
+     */
+    private val headHealth = maxOf(params.headHealth, params.appleHealth)
 
     /** Une tête se mange d'un clic : pas besoin de s'écarter. */
     private fun eatHead() = meal.run {
