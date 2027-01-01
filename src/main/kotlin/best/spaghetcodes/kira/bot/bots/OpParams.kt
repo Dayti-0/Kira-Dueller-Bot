@@ -6,8 +6,6 @@ import best.spaghetcodes.kira.bot.tuning.paramSpace
 
 /** Réglages propres au mode OP, à part ceux de la canne. Distances en blocs, durées en millisecondes. */
 class OpParams(v: ParamValues) {
-    val feetSplashSafeDistance by v.float
-    val feetSplashRetreatMaxMs by v.int
     val secondRegenGapDelayMs by v.int
 
     companion object {
@@ -27,8 +25,6 @@ class OpParams(v: ParamValues) {
             param("stillFramesNeeded", 6, 14, 2, 10)
             param("bowSlowThreshold", 0.04, 0.12, 0.005, 0.08)
             param("bowSlowFramesNeeded", 2, 6, 1, 3)
-            param("feetSplashSafeDistance", 4.5, 6.5, 0.1, 5.8)
-            param("feetSplashRetreatMaxMs", 500, 1100, 40, 800)
             param("secondRegenGapDelayMs", 20000, 45000, 1000, 25000)
 
             fixedRodTimings()

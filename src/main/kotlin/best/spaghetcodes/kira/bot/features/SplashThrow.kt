@@ -53,6 +53,9 @@ object SplashThrow {
         blend(middle, down, up)
     }.maxByOrNull { it.worth }!!
 
+    /** Ce que donne le geste d'un joueur : jeter la potion devant lui, puis sauter dedans. */
+    fun leap(pitch: Float, run: Run): Throw = expected(pitch, run.isGrounded, run)
+
     private fun jumps(run: Run) = if (run.isGrounded) listOf(false, true) else listOf(false)
 
     private fun blend(middle: Throw, down: Throw, up: Throw) =

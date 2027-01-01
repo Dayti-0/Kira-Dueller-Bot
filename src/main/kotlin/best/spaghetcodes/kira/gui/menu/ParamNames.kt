@@ -18,5 +18,5 @@ object ParamNames {
     }
 
     /** Réglages dont le nom finit par « Min » ou « Max » sans que l'autre existe. */
-    val WITHOUT_PAIR = setOf("rodCdBiasMax", "targetDistNeutralMin", "quickPearlDistanceMin", "feetSplashRetreatMaxMs")
+    val WITHOUT_PAIR = setOf("rodCdBiasMax", "targetDistNeutralMin", "quickPearlDistanceMin")
 }
