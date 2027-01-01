@@ -4,7 +4,6 @@ package best.spaghetcodes.kira.stats
  * Une partie terminée.
  *
  * @property mode nom du mode, « Classic » par exemple
- * @property opponent connu tant que le jeu est ouvert : il n'est écrit dans aucun fichier de résultats
  * @property byBot faux pour une partie jouée par le joueur lui-même
  * @property kit nom du kit, en Blitz
  */

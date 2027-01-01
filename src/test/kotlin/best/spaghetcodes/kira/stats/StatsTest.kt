@@ -44,9 +44,6 @@ class StatsTest {
         assertEquals(WinLoss(1, 0), StatsStore(File(folder.root, "stats.json")).load()["Sumo"])
         assertEquals("Sumo", MatchHistory(File(folder.root, "history.csv")).load().single().mode)
         assertEquals("Sumo", Stats.recentGames().last().mode)
-        // Le menu affiche le nom de l'adversaire, mais aucun fichier ne le garde
-        assertEquals("Rival", Stats.recentGames().last().opponent)
-        assertTrue(folder.root.walk().filter(File::isFile).none { "Rival" in it.readText() })
     }
 
     @Test

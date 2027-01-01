@@ -146,7 +146,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         val canShoot = canShoot(player, opponent)
-        if (canShoot && chase.isKeptAway && tryBow(player, distance, turnsAway)) return
+        // Tenu à distance, il n'a pas l'épée à portée : ses flèches et son hameçon passent avant la poursuite
+        if (chase.isKeptAway && canShoot && tryBow(player, distance, turnsAway)) return
+        if (chase.isKeptAway && tryRod(player, opponent, distance)) return
         if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return
 
         updateJump(player, distance)
@@ -155,8 +157,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         if (bow.isDrawing && distance < params.bowCancelCloseDist) bow.cancel()
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
-        // La canne repousserait un peu plus celui qui refuse déjà le contact
-        if (!chase.isKeptAway && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)) return
+        if (tryRod(player, opponent, distance)) return
         if (canShoot && tryBow(player, distance, turnsAway)) return
         if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, distance, turnsAway)
     }
@@ -172,6 +173,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
 
     override val areHandsFree: Boolean
         get() = !bow.isBusy && !rod.holdsHands && !parry.isActive
+
+    private fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
+        chase.letsRod && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)
 
     // --- Arc
 

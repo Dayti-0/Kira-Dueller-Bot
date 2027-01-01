@@ -29,9 +29,9 @@ class MatchHistoryTest {
         assertEquals(
             listOf(
                 "\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit",
-                "2026-12-24;21:05:09;Sumo;victoire;1:23;;bot;",
+                "2026-12-24;21:05:09;Sumo;victoire;1:23;Rival;bot;",
                 "2026-12-24;21:05:09;Classic;défaite;;;moi;",
-                "2026-12-24;21:05:09;Blitz;victoire;1:23;;bot;Shadow Knight",
+                "2026-12-24;21:05:09;Blitz;victoire;1:23;Rival;bot;Shadow Knight",
             ),
             file.readLines()
         )
@@ -42,19 +42,7 @@ class MatchHistoryTest {
         val games = listOf(game("OP"), game("Blitz").copy(kit = "Rogue"), GameRecord(evening, "Bow", won = false, durationMs = null, opponent = null, byBot = false))
         games.forEach(MatchHistory(file)::add)
 
-        assertEquals(games.map { it.copy(opponent = null) }, MatchHistory(file).load())
-    }
-
-    @Test
-    fun `the opponent is never written, but the games of before keep theirs`() {
-        file.parentFile.mkdirs()
-        file.writeText("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit\r\n2026-12-24;21:05:09;OP;victoire;1:23;Ancien;bot;\r\n")
-
-        val history = MatchHistory(file)
-        history.add(game("OP"))
-
-        assertTrue("Rival" !in file.readText())
-        assertEquals(listOf("Ancien", null), history.load().map { it.opponent })
+        assertEquals(games, MatchHistory(file).load())
     }
 
     @Test
@@ -70,7 +58,7 @@ class MatchHistoryTest {
             val lines = file.readLines()
             assertEquals("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit", lines[0])
             assertEquals("2026-12-24;21:05:09;Sumo;victoire", lines[1])
-            assertTrue(lines[2].endsWith("OP;victoire;1:23;;bot;"))
+            assertTrue(lines[2].endsWith("OP;victoire;1:23;Rival;bot;"))
         }
     }
 

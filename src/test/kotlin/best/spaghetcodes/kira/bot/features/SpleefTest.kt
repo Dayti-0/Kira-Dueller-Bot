@@ -122,6 +122,21 @@ class SpleefTest {
         assertTrue(best(start, floor, bowTicks = 40).cost > best(start, floor).cost)
     }
 
+    // --- Les coups, qui n'existent pas dans ce mode
+
+    @Test
+    fun `a left click never goes off within arm's reach of the opponent`() {
+        fun couldPunch(x: Double, y: Double, z: Double) = SpleefShot.couldPunch(0.0, TOP + EYES, 0.0, SpleefShot.Seen(x, y, z, 0.0, 0.0, 0.0, isOnGround = false))
+
+        assertTrue(couldPunch(0.0, TOP, 0.0))
+        assertTrue(couldPunch(0.0, TOP, 3.4))
+        assertTrue(couldPunch(-2.0, TOP + 1, 2.0))
+        assertTrue(couldPunch(0.0, TOP + 4.5, 0.0), "juste au-dessus")
+        assertFalse(couldPunch(0.0, TOP, 3.8))
+        assertFalse(couldPunch(0.0, TOP + 6, 0.0))
+        assertFalse(couldPunch(3.0, TOP, 3.0))
+    }
+
     // --- Le retard du serveur
 
     @Test
