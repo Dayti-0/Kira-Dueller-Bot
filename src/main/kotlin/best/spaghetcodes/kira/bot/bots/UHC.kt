@@ -182,10 +182,13 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     // --- Manger
 
-    /** Manger pendant qu'une régénération agit encore ne rendrait que l'absorption : seulement en danger. */
+    /**
+     * Manger pendant qu'une régénération agit efface ce qu'il en reste, jusqu'à quatre cœurs : mieux vaut la laisser finir,
+     * sauf à deux coups de mourir. Plus haut, ce seuil fait perdre plus de duels simulés.
+     */
     private fun canHeal(player: EntityPlayer, health: Float): Boolean {
         val left = player.getActivePotionEffect(Potion.regeneration)?.duration ?: 0
-        return left <= ENDING_TICKS || health <= params.dangerHealth && player.absorptionAmount == 0f
+        return left <= ENDING_TICKS || health <= LAST_HEALTH && player.absorptionAmount == 0f
     }
 
     /**
@@ -364,6 +367,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
         /** Une régénération presque finie n'empêche pas de manger. */
         const val ENDING_TICKS = 10
+
+        /** Deux coups d'épée, et il serait mort. */
+        const val LAST_HEALTH = 4f
         const val RETRY_MS = 1000L
     }
 }

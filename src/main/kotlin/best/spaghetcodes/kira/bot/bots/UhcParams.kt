@@ -8,7 +8,6 @@ import best.spaghetcodes.kira.bot.tuning.paramSpace
 class UhcParams(v: ParamValues) {
     val headHealth by v.float
     val appleHealth by v.float
-    val dangerHealth by v.float
     val appleDistance by v.float
 
     companion object {
@@ -17,7 +16,6 @@ class UhcParams(v: ParamValues) {
             // Tôt : chaque repas ne soigne qu'en plusieurs secondes, et rien ne sert de mourir avec des pommes en réserve
             param("headHealth", 11, 17, 1, 14)
             param("appleHealth", 10, 16, 1, 13)
-            param("dangerHealth", 4, 10, 1, 7)
             param("appleDistance", 4, 9, 0.5, 5.5)
 
             param("openShotMinDist", 7, 11, 0.1, 9)
