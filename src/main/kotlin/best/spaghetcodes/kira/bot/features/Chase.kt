@@ -54,6 +54,13 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS) {
     var isKeptAway = false
         private set
 
+    /**
+     * Vrai si sa propre canne peut ramener le bot au contact. Celui qui n'y vient plus depuis un moment ne veut pas se
+     * battre : l'hameçon le repousserait encore plus loin, et mieux vaut le rattraper.
+     */
+    val letsRod: Boolean
+        get() = !isKeptAway || Clock.now() - contactAt < ROD_MS
+
     /** La poursuite tient le regard et les touches de déplacement. */
     var isRunning = false
         private set
@@ -222,6 +229,9 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS) {
         /** Temps sans contact après lequel l'adversaire ne cherche plus à frapper, tant qu'il reste assez loin. */
         private const val ELUSIVE_MS = 3000L
         private const val ELUSIVE_DISTANCE = 4.5f
+
+        /** Temps sans contact pendant lequel la canne sert encore. */
+        private const val ROD_MS = 4000L
 
         private const val HOOK_RANGE = 10f
 
