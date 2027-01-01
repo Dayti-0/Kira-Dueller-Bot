@@ -72,6 +72,9 @@ object Aim {
     /** Comme [heldPitch], mais pour un salut : le regard y va vite, même de loin, et tout autre geste passe avant. */
     var nodPitch: Float? = null
 
+    /** Lancer imposé, à la place de celui calculé pour [projectile] : il passe par-dessus un bloc que le regard ne voit pas. */
+    var heldShot: Projectile.Shot? = null
+
     /** Cap imposé, comme l'angle de Minecraft : le temps de courir ailleurs que vers l'adversaire. */
     var heldYaw: Float? = null
 
@@ -125,6 +128,7 @@ object Aim {
         slowTurn.reset()
         heldPitch = null
         nodPitch = null
+        heldShot = null
         heldYaw = null
         isHurried = false
         isPitchHurried = false
@@ -273,7 +277,7 @@ object Aim {
             val dz = target.posZ + velocity.zCoord * lead - player.posZ
             distance = hypot(dx, dz)
             if (projectile.isArrow && Kira.settings.enableTuner) correction = Learning.bow.at(distance)
-            val shot = projectile.aimAt(distance, height + correction.height) ?: return null
+            val shot = heldShot ?: projectile.aimAt(distance, height + correction.height) ?: return null
             ticks = shot.ticks
             flightMs = (ticks * 50).toInt()
             val offset = asin((LAUNCH_SIDE / distance).coerceAtMost(1.0))
@@ -356,6 +360,6 @@ object Aim {
     private const val HIT_HEIGHT = 0.7
 
     /** Un projectile part 10 cm sous les yeux, et 16 cm à droite. */
-    private const val LAUNCH_DROP = 0.1
+    const val LAUNCH_DROP = 0.1
     private const val LAUNCH_SIDE = 0.16
 }

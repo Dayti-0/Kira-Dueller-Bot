@@ -473,6 +473,12 @@ suspend fun Steps.uhcBlocks() {
     scene(BotMode.UHC, Scene.PERCHED, seconds = 50) { it.arrowHits >= 5 }?.let {
         explain(Report.check("UHC : il tire sur un adversaire perché", it.arrowHits >= 5, "${it.arrowHits} sur ${it.arrows} en ${it.seconds} s"))
     }
+    scene(BotMode.UHC, Scene.TOWER_HOOK, seconds = 40) { it.swordHits >= 3 }?.let {
+        explain(
+            Report.check("UHC : sans flèches, il fait tomber à la canne l'adversaire perché", it.swordHits >= 1, "en ${it.seconds} s"),
+            Report.check("UHC : il le frappe une fois tombé", it.swordHits >= 3, "${it.swordHits} coups")
+        )
+    }
     scene(BotMode.UHC, Scene.TOWER_ARCHER, seconds = 60) { it.swordHits >= 3 }?.let {
         val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
         val hits = arrows.count { arrow -> arrow.isHit }

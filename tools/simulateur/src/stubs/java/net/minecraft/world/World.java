@@ -20,6 +20,7 @@ public class World {
     public final List<Entity> loadedEntityList = new ArrayList<>();
     public boolean isRemote = true;
     private final Block[] blocks = new Block[SIZE * SIZE * TALL];
+    private final byte[] levels = new byte[SIZE * SIZE * TALL];
     private final Scoreboard scoreboard = new Scoreboard();
     private final WorldBorder worldBorder = new WorldBorder();
 
@@ -29,9 +30,10 @@ public class World {
     }
 
     public Block blockAt(int x, int y, int z) { int i = index(x, y, z); Block b = i < 0 ? null : blocks[i]; return b == null ? Blocks.air : b; }
-    public void setBlock(int x, int y, int z, Block b) { int i = index(x, y, z); if (i >= 0) blocks[i] = b == Blocks.air ? null : b; }
-    public IBlockState getBlockState(BlockPos p) { return blockAt(p.getX(), p.getY(), p.getZ()).getDefaultState(); }
-    public boolean setBlockState(BlockPos p, IBlockState s) { setBlock(p.getX(), p.getY(), p.getZ(), s.getBlock()); return true; }
+    public void setBlock(int x, int y, int z, Block b) { setBlock(x, y, z, b, 0); }
+    public void setBlock(int x, int y, int z, Block b, int level) { int i = index(x, y, z); if (i >= 0) { blocks[i] = b == Blocks.air ? null : b; levels[i] = (byte) level; } }
+    public IBlockState getBlockState(BlockPos p) { int i = index(p.getX(), p.getY(), p.getZ()); return blockAt(p.getX(), p.getY(), p.getZ()).getStateFromMeta(i < 0 ? 0 : levels[i]); }
+    public boolean setBlockState(BlockPos p, IBlockState s) { setBlock(p.getX(), p.getY(), p.getZ(), s.getBlock(), s.level); return true; }
     public boolean setBlockToAir(BlockPos p) { return setBlockState(p, Blocks.air.getDefaultState()); }
     public boolean isAirBlock(BlockPos p) { return getBlockState(p).getBlock() == Blocks.air; }
     public Scoreboard getScoreboard() { return scoreboard; }
@@ -68,7 +70,7 @@ public class World {
         double stepX = dx == 0 ? 9 : Math.abs(1 / dx), stepY = dy == 0 ? 9 : Math.abs(1 / dy), stepZ = dz == 0 ? 9 : Math.abs(1 / dz);
         for (int n = 0; n < 300; n++) {
             Block block = blockAt(x, y, z);
-            if (block.getMaterial().isSolid() || stopOnLiquid && block.getMaterial().isLiquid()) {
+            if (block.getMaterial().isSolid() || stopOnLiquid && block.getMaterial().isLiquid() && levels[index(x, y, z)] == 0) {
                 MovingObjectPosition hit = new AxisAlignedBB(x, y, z, x + 1, y + 1, z + 1).calculateIntercept(a, b);
                 if (hit != null) return new MovingObjectPosition(hit.hitVec, hit.sideHit, new BlockPos(x, y, z));
             }
@@ -84,7 +86,11 @@ public class World {
         for (Entity e : loadedEntityList) if (type.isInstance(e) && e.getEntityBoundingBox().intersectsWith(box)) found.add(type.cast(e));
         return found;
     }
-    public boolean isMaterialInBB(AxisAlignedBB box, net.minecraft.block.material.Material m) { return false; }
+    public boolean isMaterialInBB(AxisAlignedBB box, net.minecraft.block.material.Material m) {
+        for (int x = (int) Math.floor(box.minX); x < Math.ceil(box.maxX); x++) for (int y = (int) Math.floor(box.minY); y < Math.ceil(box.maxY); y++) for (int z = (int) Math.floor(box.minZ); z < Math.ceil(box.maxZ); z++)
+            if (blockAt(x, y, z).getMaterial() == m) return true;
+        return false;
+    }
     public boolean isFlammableWithin(AxisAlignedBB box) { return false; }
     public void sendQuittingDisconnectingPacket() { }
 }

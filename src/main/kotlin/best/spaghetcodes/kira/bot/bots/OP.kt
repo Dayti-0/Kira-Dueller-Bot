@@ -145,7 +145,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
         if (tryRod(player, opponent, distance)) return
         if (!areHandsTaken() && tryBow(distance, turnsAway)) return
-        if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, distance, turnsAway)
+        if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, opponent, distance, turnsAway)
     }
 
     /** Un lancer ou un tir est en cours. */
@@ -299,12 +299,11 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (distance < 1.4f && now() >= pushForwardUntil) Movement.stopForward() else Movement.startForward()
     }
 
-    private fun strafe(player: EntityPlayer, distance: Float, turnsAway: Boolean) {
+    private fun strafe(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean) {
         when {
             !canStrafe -> Strafe.stop()
             turnsAway -> Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
-            distance < Strafe.MIN_DISTANCE -> Strafe.stop()
-            else -> Strafe.wander()
+            else -> Strafe.around(opponent, distance)
         }
     }
 
