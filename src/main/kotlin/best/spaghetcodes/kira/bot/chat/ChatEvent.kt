@@ -26,6 +26,9 @@ sealed class ChatEvent {
     /** Hypixel n'a pas pu lancer la partie, ou trouve les commandes trop rapprochées. */
     object QueueRefused : ChatEvent()
 
+    /** « Vous ne pouvez pas envoyer le même message deux fois! » */
+    object MessageRefused : ChatEvent()
+
     /** « Are you sure? Type /lobby again… » */
     object LobbyNeedsConfirmation : ChatEvent()
 

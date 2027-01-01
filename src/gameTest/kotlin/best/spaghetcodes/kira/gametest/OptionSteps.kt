@@ -26,6 +26,7 @@ suspend fun Steps.duelOptions() {
     settings.hitBlockMinHits = 2
     settings.hitBlockMaxHits = 2
 
+    FakeHypixel.refusesNextMessage = true
     startBot(BotMode.CLASSIC)
     val duels = HitBlockMode.values().mapNotNull { kind ->
         settings.hitBlockMode = kind.ordinal
@@ -53,7 +54,7 @@ suspend fun Steps.duelOptions() {
     pause(2000)
     Report.check("Il bouge dans la salle d'attente", duels.all { it.wandered > 3 }, duels.map { "%.1f blocs".format(it.wandered) })
     val starts = FakeHypixel.commands.filter { it == "/ac bonne chance" || it == "/ac bon duel" }
-    Report.check("Il envoie un message de début par duel, jamais deux fois le même de suite", starts.size == duels.size && starts.zipWithNext().none { (a, b) -> a == b }, starts)
+    Report.check("Il envoie un message de début par duel, un autre quand le serveur refuse le premier, et jamais deux fois le même de suite", starts.size == duels.size + 1 && starts.zipWithNext().none { (a, b) -> a == b }, starts)
     val victories = duels.filter { it.won == true }
     Report.check("Il fête ses victoires accroupi", victories.isNotEmpty() && victories.all { it.sneaks >= 3 }, victories.map { "${it.sneaks} fois" })
     settings.sendStartMessage = false
