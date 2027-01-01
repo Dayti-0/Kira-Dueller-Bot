@@ -73,9 +73,9 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
         val canDraw = !player.onGround && !isHidden && canShoot(distance)
         when {
             // L'esquive garde le regard et les touches, mais son saut suffit pour rebander l'arc resté en main
-            isDodging -> if (canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) bow.shoot()
+            isDodging -> if (canDraw && dash.hasTakenOff && Inventory.isHolding("bow")) draw(player, opponent)
             bow.isDrawing -> Strafe.towards(openSide(player))
-            canDraw -> shoot()
+            canDraw -> shoot(player, opponent)
             dash.isActive && !dash.hasLanded(player) -> dash.tick(player)
             player.onGround -> move(player, opponent, distance, isHidden)
         }
@@ -95,10 +95,13 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
 
     private fun canShoot(distance: Float): Boolean = distance <= MAX_SHOT_DISTANCE && Inventory.count("arrow") > 0
 
-    private fun shoot() {
+    private fun shoot(player: EntityPlayer, opponent: EntityPlayer) {
         dash.stop()
-        bow.shoot()
+        draw(player, opponent)
     }
+
+    private fun draw(player: EntityPlayer, opponent: EntityPlayer) =
+        bow.shoot(isClear = { player.canEntityBeSeen(opponent) })
 
     /** Le côté du dernier élan, ou l'autre s'il mène dans un mur ou dans le vide : bander l'arc prend une seconde. */
     private fun openSide(player: EntityPlayer): Side {
@@ -114,7 +117,7 @@ class BowDuel(match: Match, values: ParamValues) : Strategy(match) {
     private fun move(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isHidden: Boolean) {
         val towards = Vec3(opponent.posX - player.posX, 0.0, opponent.posZ - player.posZ).normalize()
         val direction = if (isHidden) wayAround(player, opponent, towards) else circle(player, towards, distance)
-        if (direction != null) dash.start(player, direction) else shoot()
+        if (direction != null) dash.start(player, direction) else shoot(player, opponent)
     }
 
     /** De côté à la bonne distance, plutôt en avant de loin, plutôt en arrière de près. */
