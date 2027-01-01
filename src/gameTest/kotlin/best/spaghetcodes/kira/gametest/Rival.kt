@@ -61,6 +61,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private val random = Random()
     private val fighter = Fighter(random)
     private val evader = Evader(random) { from, heading -> rules.roomFrom(from.x, from.z, heading) }
+    private val rodder = Rodder(random)
     private var drawIn = 0
     private val spleefWalk = SpleefWalk(fightDistance = 9.0)
     private var spleefWhim = 0.0
@@ -111,6 +112,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
+            scene == Scene.RODDER -> press(target)
             else -> fight(target)
         }
         onUpdateEntity()
@@ -268,11 +270,45 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         moveStrafing = evader.strafe
         isSprinting = moveForward > 0
         setJumping(!isKiting)
-        if (!isKiting || !evader.isCasting) return
+        if (isKiting && evader.isCasting) castRod()
+    }
+
+    private fun castRod() {
         if (heldItem?.item !== Items.fishing_rod) hold(Items.fishing_rod)
         fishEntity?.setDead()
         worldObj.spawnEntityInWorld(EntityFishHook(worldObj, this))
         swingItem()
+    }
+
+    /** Presse le joueur à la canne, et finit à l'épée. */
+    private fun press(target: EntityPlayerMP) {
+        val me = Point(posX, posY, posZ)
+        fighter.tick(me, Point(target.posX, target.posY, target.posZ))
+        rodder.tick(fighter.distance)
+        if (rodder.isCasting) {
+            val distance = fighter.distance
+            fighter.aimArrow(me, distance / Rodder.HOOK_SPEED, Rodder.HOOK_DROP * distance * distance)
+        }
+        rotationYaw = fighter.yaw
+        rotationYawHead = fighter.yaw
+        rotationPitch = fighter.pitch
+        // Après un coup en courant, [Fighter] lâche un instant « avancer » pour repousser plus fort le suivant
+        moveForward = if (fighter.forward == 0f) 0f else rodder.forward
+        moveStrafing = fighter.strafe
+        isSprinting = fighter.isSprinting && moveForward > 0
+        setJumping(isCollidedHorizontally)
+        if (rodder.isCasting) {
+            rotationYaw += (random.nextGaussian() * Rodder.AIM_ERROR).toFloat()
+            rotationPitch += (random.nextGaussian() * Rodder.AIM_ERROR / 2).toFloat()
+            return castRod()
+        }
+        if (rodder.hasRod) return
+        if (heldItem?.item !== Items.iron_sword) {
+            // Reprendre l'épée fait disparaître l'hameçon
+            fishEntity?.setDead()
+            hold(Items.iron_sword)
+        }
+        if (fighter.isStriking && canEntityBeSeen(target)) strike(target)
     }
 
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
@@ -312,7 +348,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
 
-        if (hasBow || !fighter.isStriking || !canEntityBeSeen(target)) return
+        if (!hasBow && fighter.isStriking && canEntityBeSeen(target)) strike(target)
+    }
+
+    private fun strike(target: EntityPlayerMP) {
         swingItem()
         val wasSprinting = isSprinting
         attackTargetEntityWithCurrentItem(target)

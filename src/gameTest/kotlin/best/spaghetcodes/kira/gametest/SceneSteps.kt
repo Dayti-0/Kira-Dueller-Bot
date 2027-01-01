@@ -245,6 +245,29 @@ suspend fun Steps.evaders() {
     }
 }
 
+/** Retard du serveur pour Nix, à l'aller comme au retour : 200 à 250 ms en tout. */
+private const val REAL_LAG_MS = 100L
+
+/** Un adversaire qui avance en lançant sa canne sans arrêt, avec le retard d'une vraie connexion. */
+suspend fun Steps.rodPressure() {
+    for (mode in listOf(BotMode.UHC, BotMode.CLASSIC)) {
+        val name = mode.displayName
+        Lag.set(REAL_LAG_MS)
+        val duel = scene(mode, Scene.RODDER, seconds = 60) { false }
+        val delay = Bot.serverDelayMs
+        Lag.set(0)
+        if (duel == null) continue
+        val taken = duel.hitsTaken + duel.comboHitsTaken
+        val detail = "${duel.swordHits} coups donnés contre $taken reçus, dont ${duel.comboHitsTaken} juste après un hameçon"
+        Report.note("$name : retard mesuré par le bot $delay ms, canne de Kira ${duel.rodHits} sur ${duel.rods}, ${duel.blocks} parades, ${duel.hooksFaced * 60 / duel.seconds.coerceAtLeast(1)} lancers adverses par minute")
+        explain(
+            Report.check("$name : l'adversaire presse vraiment à la canne", duel.hooksFaced >= 30 && duel.hooksTaken * 4 >= duel.hooksFaced, "${duel.hooksTaken} hameçons sur ${duel.hooksFaced} ont touché"),
+            // Mesuré : 49 à 17, puis 51 à 41 en UHC. Sur une minute, le hasard pèse : on ne signale que s'il perd nettement
+            Report.check("$name : il tient tête à un adversaire agressif à la canne", duel.swordHits >= 10 && duel.swordHits * 4 >= taken * 3, detail)
+        )
+    }
+}
+
 /** Presque mort, il tient l'adversaire à distance avec sa canne le temps de reprendre des forces, puis y retourne. */
 suspend fun Steps.recovery() {
     var seconds = 0
