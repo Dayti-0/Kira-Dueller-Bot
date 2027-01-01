@@ -77,7 +77,7 @@ object Scenario {
         "uhc-3" to listOf(
             Chapter("Dos au mur") { uhcPinned() },
             Chapter("Dans un coin") { uhcCorner() },
-            Chapter("Plafond bas") { failFirst(); uhcTunnel() },
+            Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
             Chapter("Enfermé dans la lave") { uhcLavaTrap() }
@@ -99,7 +99,7 @@ object Scenario {
             Chapter("Salle d'attente") { waitingRoom() },
             Chapter("Gestes pour le style") { flair() },
             Chapter("Options des duels") { duelOptions() },
-            Chapter("Recherche d'une partie", follows = true) { failFirst(); askAgain() },
+            Chapter("Recherche d'une partie", follows = true) { askAgain() },
             Chapter("Partie jouée à la main", follows = true) { ownGame() }
         ),
         // Ces trois parties quittent le monde du faux Hypixel : à garder en dernier
@@ -158,10 +158,6 @@ object Scenario {
         if (Report.hasFailures) KiraLog.recent().forEach { Report.note("%tT %s %s".format(it.time, it.level, it.message)) }
         Report.finish()
         mc.shutdown()
-    }
-
-    private fun failFirst() {
-        Report.check("Échec provoqué au premier passage", replayed != null)
     }
 
     private suspend fun Steps.loading() {
