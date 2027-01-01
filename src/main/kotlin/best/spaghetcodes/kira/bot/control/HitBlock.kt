@@ -17,7 +17,7 @@ import net.minecraft.item.ItemSword
  * « Hit & Block » : bloque à l'épée pour prendre moins de dégâts. Un objet par partie.
  *
  * Au hasard ou par coups, le blocage est bref et suit un coup qui a touché. En mode Prédiction, [SwordGuard] lève l'épée
- * dès le clic et décide quand la baisser.
+ * un tick après le clic et décide quand la baisser.
  *
  * Parer sans avoir frappé est une attitude à part, qui ne dépend pas du « Hit & Block ».
  */
@@ -72,10 +72,14 @@ class HitBlock(private val match: Match, delay: HitDelay) {
         if (wantsGuard && areHandsFree && isHoldingSword(player)) raise() else lower()
     }
 
-    /** Le bot clique sur l'adversaire. S'il doit toucher, l'épée se lève dans le même tick. */
-    fun onAttack(player: EntityPlayer, opponent: EntityPlayer, areHandsFree: Boolean) {
+    /**
+     * Le bot clique sur l'adversaire. S'il doit toucher, [tick] lèvera l'épée au tick suivant, et pas avant : lever l'épée
+     * arrête la course, et un serveur qui reçoit les deux dans le même tick retire son élan au coup. Dans de vrais duels,
+     * un coup sur dix le gardait alors, contre trois sur quatre quand l'épée ne montait pas dans le même tick.
+     */
+    fun onAttack(player: EntityPlayer, opponent: EntityPlayer) {
         if (!predicts && !parries || !isHoldingSword(player)) return
-        if (guard.onClick(Clock.now(), predicts && sight.canHitBack(player, opponent)) && areHandsFree) raise()
+        guard.onClick(Clock.now(), predicts && sight.canHitBack(player, opponent))
     }
 
     fun onOpponentHurt() = guard.onOpponentHurt(Clock.now())

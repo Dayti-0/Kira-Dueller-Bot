@@ -32,7 +32,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - **Salle d'attente.** Avant le combat, le bot court en courbes toujours différentes et son regard tourne en douceur. Avant, il faisait des allers-retours et se retournait d'un coup. Sur un grand terrain, il saute sans arrêt et va vers l'espace libre, loin des murs. Sur la plateforme de Sumo, il saute de temps en temps et reste loin du vide.
 - **Plusieurs messages.** Un bouton « + » ajoute autant de messages de début et de fin que voulu, dix au plus. Le bot en change à chaque fois, car le serveur refuse d'envoyer deux fois de suite le même.
 - **Pause entre deux parties.** Réglable après une victoire et après une défaite.
-- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot lève l'épée en même temps qu'il donne un coup, si l'adversaire peut riposter, et la baisse à temps pour le coup suivant. Pris dans un enchaînement, il la lève deux ticks plus tôt : de vrais duels ont montré qu'elle arrivait souvent juste après le coup. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
+- **Prédiction.** Ce mode du « Hit & Block » est entièrement refait. Le bot lève l'épée juste après avoir donné un coup, si l'adversaire peut riposter, et la baisse à temps pour le coup suivant. Pris dans un enchaînement, il la lève deux ticks plus tôt : de vrais duels ont montré qu'elle arrivait souvent juste après le coup. Il s'adapte au ping et n'a plus rien à régler. En Combo, il ne bloque jamais, car il y perdrait des coups.
 - **Parer sans frapper.** Une attitude à part, coupée au départ : le bot lève aussi l'épée sans avoir donné de coup, dès que l'adversaire peut le toucher.
 - **Épée comme en 1.7.** Le « block hit » est de retour : l'épée finit son coup même en parant, et se tient dans la main comme avant la 1.8. Seule l'image change, et la page « Affichage » permet de revenir à l'épée de la 1.8.
 
@@ -52,7 +52,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - Sous un plafond de deux blocs de haut, le bot saute sans arrêt en courant : il passe plus vite.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
 - En contournant un mur, le bot ne reste plus accroché à son coin.
-- Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, ne lui lance plus la sienne, qui le repoussait encore, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
+- Un adversaire qui refuse le contact est rattrapé, en Classic, OP, Blitz, Boxing et Combo. S'il court, le bot reste entre lui et le centre de l'arène, et le pousse contre un mur puis dans un coin. Avant, il le suivait sans fin. S'il recule en lançant sa canne, le bot avance en zigzag pour éviter l'hameçon, lui lance aussi la sienne, et se sert de ses dernières flèches. Tant que l'adversaire peut frapper, le bot ne le quitte plus des yeux. Tout près, il ne s'écarte pas de la canne : il fonce, au lieu d'offrir le premier coup.
 - La canne ne part plus avant que le regard soit en place. Beaucoup de lancers passaient derrière un adversaire en mouvement.
 - Sous cinq cœurs et demi, et mené, le bot tient l'adversaire à distance à coups de canne, le temps que sa vie remonte, puis retourne se battre. Il ne recule plus jusque dans un coin : il tourne autour de l'adversaire en gardant de la place derrière lui. Contre un adversaire rapide, il relance sa canne plus tôt et frappe à l'épée dès qu'il est rattrapé. Il ne lance plus sa canne sur quelqu'un qui est déjà projeté en arrière. Il ne commence pas à reculer devant quelqu'un qui tire à l'arc. En OP, seulement quand il n'a plus de pommes. Il y renonce si sa vie ne remonte pas, et pendant la dernière minute du duel. Se coupe dans le menu.
 - Le bot ne reste plus bloqué l'épée levée. Cela arrivait quand il mangeait juste après un lancer de canne, ou quand un menu ou le chat s'ouvrait pendant une parade. L'épée ne reste plus levée non plus aux yeux de l'adversaire quand le serveur la renvoie, usée par un coup, juste avant qu'elle se baisse.
@@ -75,6 +75,8 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Corrigé
 
+- Le bot perdait presque tous ses combats contre un adversaire qui lance sa canne sans arrêt en avançant. Il levait l'épée dans le même tick que son coup, et le serveur retirait alors à neuf de ces coups sur dix l'élan de la course : l'adversaire, à peine repoussé, rendait le coup aussitôt. Il la lève maintenant un tick plus tard, et l'élan reste.
+- Tenu à distance par une canne, le bot se contentait d'avancer. Il lance maintenant aussi la sienne.
 - Le bot ne voyait pas la bordure du monde, qui se resserre en fin de duel et enlève un cœur par seconde à celui qui la touche. Face à un adversaire perché, il reculait jusqu'à elle et s'y vidait de sa vie. Il la traite maintenant comme un mur, dans tous les modes, et s'en écarte quand elle avance.
 - En UHC, le bot enchaînait parfois deux repas en deux secondes, et perdait presque toute la régénération du premier. Il la laisse maintenant finir, sauf à deux coups de mourir.
 - En UHC, le bot mange toujours ses têtes en or avant ses pommes, car elles se mangent d'un clic. L'apprentissage pouvait inverser cet ordre : le bot reculait pour manger ses pommes, et gardait ses têtes pour la fin.
@@ -103,7 +105,6 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 
 ### Changé
 
-- Le nom de l'adversaire n'est plus écrit dans `history.csv`. Il reste affiché pendant le duel, et dans la liste des parties tant que le jeu est ouvert.
 - Kira n'affiche plus ses propres messages dans le chat : ils coupaient en deux le récapitulatif du serveur. Seules les commandes `/kira` y répondent encore. Quand le bot s'arrête tout seul, l'affichage en jeu et la page d'accueil disent pourquoi.
 - « Relance de la recherche » et les deux minutes sans adversaire durent le temps annoncé. Avant, ce temps passait deux fois trop vite : 30 secondes en duraient 15.
 - Les limites d'arrêt automatique se comptent depuis la mise en marche du bot.

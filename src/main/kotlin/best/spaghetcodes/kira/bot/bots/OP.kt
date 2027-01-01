@@ -133,10 +133,11 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         // Tant qu'il reste des pommes, manger soigne bien plus vite qu'attendre
         if (!Inventory.has("apple") && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
+        // Tenu à distance, il n'a pas l'épée à portée : ses flèches et son hameçon passent avant la poursuite
         if (chase.isKeptAway && !areHandsTaken() && tryBow(distance, turnsAway)) return
+        if (chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
-        // La canne repousserait un peu plus celui qui refuse déjà le contact
-        if (!chase.isKeptAway && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
+        if (rod.tryCast(player, opponent, distance, opponentWatch.isAiming)) return
         if (!areHandsTaken() && tryBow(distance, turnsAway)) return
         if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, distance, turnsAway)
     }

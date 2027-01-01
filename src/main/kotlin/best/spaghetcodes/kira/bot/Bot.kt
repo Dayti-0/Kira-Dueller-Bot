@@ -315,7 +315,7 @@ object Bot {
         hitDelay.onClick(attackedAt)
         DuelRecorder.note("frappe")
         val losesSprint = fight.hitSelect.onClick(attackedAt, HitSelect.powerOf(mc.thePlayer))
-        fight.hitBlock.onAttack(mc.thePlayer, opponent, fight.strategy.areHandsFree)
+        fight.hitBlock.onAttack(mc.thePlayer, opponent)
         if (losesSprint && !fight.hitBlock.hasResetSprint) guarded(fight) { fight.strategy.onSprintLost() }
     }
 

@@ -25,17 +25,16 @@ class SwordGuard(private val delay: HitDelay, private val expectsChain: Boolean 
         get() = maxOf(after(clickAt, PROTECTION_MS), after(opponentHurtAt, PROTECTION_MS - delay.ms))
 
     /**
-     * Le bot clique sur l'adversaire. Vrai s'il faut lever l'épée tout de suite, sans attendre la réponse du serveur.
+     * Le bot clique sur l'adversaire. Si ce coup doit toucher, [update] lèvera l'épée sans attendre la réponse du serveur.
      *
      * @param blocksAfter ce coup doit être suivi d'un blocage
      */
-    fun onClick(now: Long, blocksAfter: Boolean): Boolean {
+    fun onClick(now: Long, blocksAfter: Boolean) {
         val counts = now >= after(clickAt, PROTECTION_MS) &&
             now >= after(opponentHurtAt, PROTECTION_MS - delay.ms + SURE_MS)
-        if (!counts) return false
+        if (!counts) return
         clickAt = now
         followedAt = if (blocksAfter) now else 0L
-        return blocksAfter && isExposed(now)
     }
 
     /** Le serveur annonce que l'adversaire est blessé, par l'épée ou autre chose. */
