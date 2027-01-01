@@ -114,7 +114,11 @@ class Detour {
      */
     private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, ground: Double): Boolean {
         val map = mapAround(player, ground, STEP)
-        if (!map.isWallOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return false
+        // Le mur auquel l'adversaire est adossé ne barre rien
+        val share = (1 - BEHIND / distance).coerceAtLeast(0.0)
+        val nearX = player.posX + (opponent.posX - player.posX) * share
+        val nearZ = player.posZ + (opponent.posZ - player.posZ) * share
+        if (!map.isWallOnWay(player.posX, player.posZ, nearX, nearZ, 0.0)) return false
         val around = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
         val length = around.sumOf { hypot(it.to.centerX - it.from.centerX, it.to.centerZ - it.from.centerZ) }
         if (around.isEmpty() || length > distance * MAX_STRETCH + MAX_EXTRA) return false
@@ -339,6 +343,9 @@ class Detour {
         /** Tour le plus long qu'il accepte de faire pour éviter un mur : au-delà, mieux vaut le casser ou monter dessus. */
         const val MAX_STRETCH = 1.4f
         const val MAX_EXTRA = 8f
+
+        /** Derniers blocs de la ligne droite où un mur est forcément à côté de l'adversaire, pas devant lui. */
+        const val BEHIND = 0.5
 
         /** Plus loin, l'eau aura le temps d'être reprise, et l'arc sert encore. */
         const val WATER_AHEAD = 7.0

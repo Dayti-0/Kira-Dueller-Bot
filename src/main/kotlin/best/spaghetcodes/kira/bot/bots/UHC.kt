@@ -63,8 +63,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean =
         player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player) && (!isPerched || standoff.isInView(player, opponent))
 
-    /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. */
-    override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+    /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. Arrêté dans un coin, mieux vaut garder les mains libres pour l'y enfermer. */
+    override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        player.canEntityBeSeen(opponent) && !canTrap(player, opponent)
 
     /** Deux flèches ratées de suite : il les esquive, et bander l'arc le laisse prendre de l'écart. */
     override val isBowWorthIt: Boolean
@@ -235,7 +236,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     /** L'adversaire est immobile dans un coin, et le bot a de quoi l'y enfermer. */
     private fun isTrapWorthIt(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        canUseLava(opponent) && distance <= LAVA_DISTANCE.endInclusive && buckets.hasWater && Inventory.find { Cover.isPlank(it) && it.stackSize >= TRAP_PLANKS } >= 0 &&
+        distance <= LAVA_DISTANCE.endInclusive && canTrap(player, opponent)
+
+    private fun canTrap(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        canUseLava(opponent) && buckets.hasWater && Inventory.find { Cover.isPlank(it) && it.stackSize >= TRAP_PLANKS } >= 0 &&
             Corner.around(opponent) != null && opponent.posY - player.posY in -LEVEL..LEVEL
 
     private fun canUseLava(opponent: EntityPlayer): Boolean =
