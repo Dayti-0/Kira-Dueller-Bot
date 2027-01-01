@@ -111,6 +111,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     private fun awaitShot(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
         val now = Clock.now()
         val drawn = watch.drawnMs
+        if (!keepsAway && distance < FAR && watch.usualDrawMs < SHOT_MS) return zigzag(player)
         if (drawn < TURN_FROM_MS) turnAt = now + TURN_FROM_MS - drawn
         if (!keepsAway && drawn < SHOT_MS && canReachBeforeShot(distance, drawn)) return rush()
         if (!keepsAway && drawn >= SHOT_MS && distance < POINT_BLANK && !isRodOut && parry.isPossible) return guard(player)
@@ -126,6 +127,20 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         }
         if (!hasRoom(player, side, keepsAway)) side = side.opposite
         return run(keepsAway)
+    }
+
+    /**
+     * Il enchaîne des flèches à peine bandées : la parade arriverait trop tard, et le saut de côté finit toujours au même
+     * moment. Avancer en changeant de côté sans cesse le fait viser à côté une fois sur deux.
+     */
+    private fun zigzag(player: EntityPlayer): Boolean {
+        val now = Clock.now()
+        sideJump.stop()
+        if (now >= turnAt || !hasRoom(player, side, keepsAway = false)) {
+            side = side.opposite
+            turnAt = now + RandomUtils.randomIntInRange(ZIGZAG_MIN_MS, ZIGZAG_MAX_MS)
+        }
+        return run(keepsAway = false)
     }
 
     /** Il n'aura pas le temps de tirer. */
@@ -205,6 +220,10 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         private const val TURN_FROM_MS = 800L
         private const val TURN_MIN_MS = 200
         private const val TURN_MAX_MS = 300
+
+        /** Temps passé du même côté face à celui qui enchaîne les flèches. */
+        private const val ZIGZAG_MIN_MS = 400
+        private const val ZIGZAG_MAX_MS = 800
 
         /** À partir de là, le tir peut partir à tout moment. À une seconde, il est au plus fort. */
         private const val SHOT_MS = 800L

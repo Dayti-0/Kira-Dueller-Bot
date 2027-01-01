@@ -357,7 +357,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             if (hypot(posX - top.xCoord, posZ - top.zCoord) > 0.4 || posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
         } else if (scene in SHOOTING) {
             moveForward = 0f
-            if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
+            if (scene == Scene.SPAMMER) {
+                if (fighter.distance !in SPAM_DISTANCE && !isUsingItem) rules.near(target, 8.0).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
+            } else if (fighter.distance < 15 && !isUsingItem) rules.farEnd(target).let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
 
         if (!hasBow && fighter.isStriking && canEntityBeSeen(target)) strike(target)
@@ -412,15 +414,16 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             if (--drawIn <= 0) setItemInUse(heldItem, heldItem.maxItemUseDuration)
             return
         }
-        if (itemInUseDuration < FULL_DRAW_TICKS) return
-        val flight = fighter.distance / ARROW_SPEED
+        val isSpamming = scene == Scene.SPAMMER
+        if (itemInUseDuration < if (isSpamming) SPAM_DRAW_TICKS else FULL_DRAW_TICKS) return
+        val flight = fighter.distance / if (isSpamming) SPAM_ARROW_SPEED else ARROW_SPEED
         // Une cible derrière deux planches : raser le haut de sa tête
         val above = if (isTargetHidden) HEAD_AIM else 0.0
         fighter.aimArrow(me, flight, ARROW_DROP * flight * flight + above)
         rotationYaw = fighter.yaw
         rotationPitch = fighter.pitch
         stopUsingItem()
-        drawIn = 10 + random.nextInt(25)
+        drawIn = if (isSpamming) 2 + random.nextInt(7) else 10 + random.nextInt(25)
     }
 
     companion object {
@@ -433,7 +436,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         /** Pour [Scene.FLASKS] : assez loin pour que le joueur jette ses potions. */
         private const val AWAY = 17f
 
-        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
+        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
 
         /** La hauteur d'un saut ordinaire, en une douzaine de ticks. */
         private const val CLING_HEIGHT = 1.2
@@ -444,8 +447,13 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val HEAD_AIM = 0.55
         private const val JUMP_SHOT_TICKS = 5
 
+        /** Comme les adversaires de Nix, qui lâchent la corde au bout de 0,7 s. La flèche part alors moins vite. */
+        private const val SPAM_DRAW_TICKS = 14
+        private const val SPAM_ARROW_SPEED = 1.9
+        private val SPAM_DISTANCE = 5.0..11.0
+
         /** Celles où il ne fait que tirer. */
-        private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE)
+        private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE, Scene.LOW_WALL, Scene.SPAMMER)
 
         /** Temps passé en haut de sa tour avant de redescendre. */
         private const val TOWER_TICKS = 500

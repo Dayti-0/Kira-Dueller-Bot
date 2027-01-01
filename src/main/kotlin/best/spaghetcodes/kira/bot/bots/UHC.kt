@@ -15,6 +15,7 @@ import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
 import best.spaghetcodes.kira.bot.features.OpponentSources
+import best.spaghetcodes.kira.bot.features.SideShot
 import best.spaghetcodes.kira.bot.features.Standoff
 import best.spaghetcodes.kira.bot.features.WaterBridge
 import best.spaghetcodes.kira.bot.features.consume
@@ -25,6 +26,7 @@ import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.bot.waitUntil
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.ItemAppleGold
 import net.minecraft.item.ItemBow
@@ -39,12 +41,12 @@ import net.minecraft.potion.Potion
  * plein combat, et une pomme après un coup de canne. Le bot verse sa lave sous l'adversaire qui mange, éteint avec
  * son eau le feu qu'il a sur lui, et reprend aussitôt ses seaux.
  */
-class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chase(DODGE_ROD_AFTER_MS)) {
+class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chase(DODGE_ROD_AFTER_MS), SideShot.ARCHER_DISTANCE) {
 
     private val params = UhcParams(values)
     private val buckets = Buckets()
     private val sources = OpponentSources()
-    private val breach = Breach()
+    private val breach = Breach(canBreak = { it === Blocks.planks })
     private val legs = LegStrike()
     private val detour = Detour()
     private val bridge = WaterBridge()
@@ -64,7 +66,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     /** Les flèches sont comptées : aucune ne part dans un mur, ni quand il faut d'abord sortir de la lave. */
     override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean =
-        player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player) && (!isPerched || standoff.isInView(player, opponent))
+        player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player) && !detour.isLeaping && (!isPerched || standoff.isInView(player, opponent))
 
     /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. Arrêté dans un coin, mieux vaut garder les mains libres pour l'y enfermer. */
     override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean =
@@ -75,6 +77,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         get() = trust.isWorthIt
 
     override fun onArrowShot() = trust.arrowShot()
+
+    /** Il ne peut pas suivre son chemin et viser en même temps. */
+    override fun onBowDrawn() = detour.stop()
 
     /**
      * Se cacher ou zigzaguer le laisse tirer sans rien risquer. Le bot bande son arc en même temps que lui : plus tard,
@@ -321,7 +326,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     // --- Déplacements
 
     override fun mayClimb(player: EntityPlayer, opponent: EntityPlayer, top: Double): Boolean =
-        lowGround.mayClimb(player, opponent, top, canDig = breach.isActive || breach.canDig(player, opponent))
+        detour.isClimbing || lowGround.mayClimb(player, opponent, top, canDig = breach.isActive || breach.canDig(player, opponent))
 
     override fun updateJump(player: EntityPlayer, distance: Float) {
         if (distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
