@@ -227,11 +227,11 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             player.isBurning && fireproofSlot() >= 0 -> begin { splashDown(::fireproofSlot) }
             isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink { Potions.find(*HEALING, splash = false) } }
             isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
-            wantsBoost(distance) && best.spaghetcodes.kira.bot.Tune.f("nob",0.0)==0.0 && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
+            wantsBoost(distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
             distance >= DRINK_BOOST_DISTANCE && now() >= retryAt && boostToDrink() >= 0 -> begin { drink(::boostToDrink) }
             now() >= throwAgainAt && harmfulSlot() >= 0 && isFreshEffect(opponent) && (!plan.harmsIdleOnly || isIdle) && isGoodThrow(player, opponent, distance) -> begin { throwAtHim(::harmfulSlot) }
             burns(player, opponent, distance) -> begin { burnAt = now() + FIRE_MS; place(::fireSlot) { groundPitch(distanceToOpponent() - AHEAD) } }
-            explodes(player, distance) -> begin { layTnt() }
+            explodes(distance) -> begin { layTnt() }
             distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
             distance in eggDistance && eggFailures < MAX_EGG_FAILURES && eggSlot() >= 0 -> begin { hatch() }
             now() >= retryAt && isSteakTime(player, distance) -> begin { eatSteak() }
@@ -256,7 +256,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private fun isUsefulBoost(stack: ItemStack): Boolean {
         val player = mc.thePlayer ?: return false
         val boosts = BOOSTS.filter { boost -> effectsOf(stack).any { it.potionID == boost.id } }
-        return boosts.isNotEmpty() && boosts.none { best.spaghetcodes.kira.bot.Tune.f("no${it.id}",0.0)>0 } && boosts.none(player::isPotionActive) && (!isFast(stack) || isIdle)
+        return boosts.isNotEmpty() && boosts.none(player::isPotionActive) && (!isFast(stack) || isIdle)
     }
 
     /** Vitesse II et plus : en plein échange elle fait perdre ses distances au bot. Elle sert à rattraper qui ne vient pas. */
@@ -266,7 +266,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     /** Près de l'adversaire, il faudrait lui tourner le dos pour jeter la potion ; trop loin, elle serait finie avant le contact. */
     private fun wantsBoost(distance: Float): Boolean =
-        distance in (if (best.spaghetcodes.kira.bot.Tune.f("bn",0.0)>0) best.spaghetcodes.kira.bot.Tune.f("bn",0.0).toFloat()..best.spaghetcodes.kira.bot.Tune.f("bf",0.0).toFloat() else plan.boostDistance) && !(plan.isArcherFirst && Inventory.count("arrow") > 0)
+        distance in plan.boostDistance && !(plan.isArcherFirst && Inventory.count("arrow") > 0)
 
     private fun boostToDrink(): Int =
         Inventory.find { it.item is ItemPotion && !ItemPotion.isSplash(it.itemDamage) && isUsefulBoost(it) }
@@ -324,8 +324,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
      * endroit quand elle éclatera ; derrière des planches, elle éclaterait dessus.
      */
     private fun isGoodThrow(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        distance >= best.spaghetcodes.kira.bot.Tune.f("near", 6.0) && distance <= best.spaghetcodes.kira.bot.Tune.f("far", 18.0) && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
-            canShoot(player, opponent) && flaskThrow(player, opponent, distance).worth >= best.spaghetcodes.kira.bot.Tune.f("worth", 0.6)
+        distance in HARM_DISTANCE && player.onGround && player.hurtTime == 0 && opponent.hurtTime == 0 &&
+            canShoot(player, opponent) && flaskThrow(player, opponent, distance).worth >= GOOD_THROW
 
     /** Jette la potion sur l'adversaire, sans avancer : de trop près, le bot la prendrait aussi. */
     private fun throwAtHim(slot: () -> Int) = action.run {
@@ -434,6 +434,10 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     // --- Feu et TNT
 
+    /** Arrêté pour de bon, à manger ou derrière ses planches : un simple changement de sens ne dure pas si longtemps. */
+    private val isStopped: Boolean
+        get() = opponentWatch.stillFor >= STOPPED_PASSES
+
     private fun fireSlot(): Int = Inventory.find { it.item === Items.flint_and_steel || it.item === Items.fire_charge }
 
     private fun tntSlot(): Int = Inventory.find { it.item === TNT }
@@ -443,15 +447,15 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
      * adversaire qui se bat, ce geste coûterait un coup pour presque rien.
      */
     private fun burns(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        now() >= burnAt && opponentWatch.isStill && distance in FIRE_DISTANCE && !opponent.isBurning && fireSlot() >= 0 && canShoot(player, opponent)
+        now() >= burnAt && isStopped && distance in FIRE_DISTANCE && !opponent.isBurning && fireSlot() >= 0 && canShoot(player, opponent)
 
     /**
      * Vrai s'il est temps de poser une TNT : devant lui pour un adversaire qui arrive, si le kit protège des explosions, ou
      * au pied de celui qui s'est arrêté ou enfermé.
      */
-    private fun explodes(player: EntityPlayer, distance: Float): Boolean {
-        if (now() - trapAt < (if (plan.trapDistance == null) TNT_MS else TRAP_MS) || tntDuds >= MAX_TNT_DUDS || tntSlot() < 0 || !player.onGround) return false
-        return plan.trapDistance?.contains(distance) == true || opponentWatch.isStill && distance in TNT_DISTANCE
+    private fun explodes(distance: Float): Boolean {
+        if (now() - trapAt < (if (plan.trapDistance == null) TNT_MS else TRAP_MS) || tntDuds >= MAX_TNT_DUDS || tntSlot() < 0) return false
+        return plan.trapDistance?.contains(distance) == true || isStopped && distance in TNT_DISTANCE
     }
 
     private fun layTnt() {
@@ -523,11 +527,14 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         val TNT: Item? by lazy { Item.getItemFromBlock(Blocks.tnt) }
         val MILK = Regex("\\b(milk|lait)\\b")
 
-        /** Lenteur, cécité, faim, faiblesse, poison et wither : ce que le lait enlève au bot. */
-        val SICKNESS = setOf(2, 15, 17, 18, 19, 20)
+        /**
+         * Cécité, faim, faiblesse, poison et wither : ce que le lait enlève au bot. Pas la lenteur : le geste coûte plus cher
+         * qu'elle, surtout que l'adversaire vient de toute façon au contact.
+         */
+        val SICKNESS = setOf(15, 17, 18, 19, 20)
 
         /** Ce qu'il enlève à l'adversaire. */
-        val STRENGTHS = setOf(PotionSwirls.STRENGTH, PotionSwirls.RESISTANCE, PotionSwirls.REGENERATION, PotionSwirls.SPEED)
+        val STRENGTHS = setOf(PotionSwirls.STRENGTH, PotionSwirls.RESISTANCE)
         const val SICK_TICKS = 50
 
         /** Ceux-là font perdre de la vie ou empêchent de courir : même au contact, mieux vaut s'en laver. */
@@ -624,6 +631,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         /** À cette distance seulement le bot sort son briquet : de plus près, il serait pris dans ses propres flammes. */
         val FIRE_DISTANCE = 2.2f..4.2f
         const val FIRE_MS = 4000L
+        const val STOPPED_PASSES = 20
 
         /** Le feu doit toucher le corps de l'adversaire, pas le bloc où il regarde. */
         const val AHEAD = 0.5f

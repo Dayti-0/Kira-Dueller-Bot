@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.Kira
 import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.bot.Match
 import best.spaghetcodes.kira.bot.features.IncomingArrow
+import best.spaghetcodes.kira.bot.features.PotionSwirls
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Key
 import best.spaghetcodes.kira.bot.player.Keys
@@ -19,6 +20,7 @@ import net.minecraft.entity.Entity
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.projectile.EntityArrow
 import net.minecraft.init.Blocks
+import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.util.BlockPos
 import net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK
@@ -30,7 +32,7 @@ import kotlin.math.floor
  * Note chaque duel du bot dans un fichier, de quoi le revoir sans vidéo : ce que font les deux joueurs à chaque tick,
  * ce que le bot est en train de faire, et le terrain autour de lui.
  *
- * Trois sortes de lignes : `#` pour les informations, `=` pour ce qui change peu (terrain, barre d'objets, ping), écrit une
+ * Trois sortes de lignes : `#` pour les informations, `=` pour ce qui change peu (terrain, barre d'objets, effets, ping), écrit une
  * fois par seconde, et une ligne de [COLUMNS] par tick. `tools/duels/relire.py` en tire un résumé.
  *
  * Il regarde seulement : rien ici ne change ce que fait le bot.
@@ -84,10 +86,13 @@ object DuelRecorder {
         if (current.match.won != null) return
         try {
             val time = Clock.now() - current.match.startedAt
+            if (current.ticks == ITEMS_TICK) current.tape.add("=objets;$time;" + items(player))
             if (current.ticks++ % TICKS_PER_SCENE == 0) {
                 current.tape.add("=terrain;$time;" + terrain(player))
                 current.tape.add("=barre;$time;" + hotbar(player))
                 current.tape.add("=ping;$time;${ping(player)};${ping(opponent)}")
+                // Le jeu ne donne pas les effets de l'adversaire : ceux-ci se lisent à la couleur de ses volutes
+                opponent?.let(PotionSwirls::of)?.takeIf { it.isNotEmpty() }?.let { current.tape.add("=effets;$time;" + it.sorted().joinToString(" ")) }
             }
             current.tape.add(line(current, time, player, opponent, gestures()))
         } catch (e: RuntimeException) {
@@ -173,6 +178,13 @@ object DuelRecorder {
             player.inventory.getStackInSlot(slot)?.let { "${nameOf(it)}:${it.itemDamage}x${it.stackSize}" } ?: "-"
         } + " | " + player.activePotionEffects.joinToString(" ") { "${it.potionID}:${it.amplifier}" }
 
+    /** Tout l'inventaire une fois pour toutes, avec le nom et les effets des potions : un objet mal compris se retrouve ainsi. */
+    private fun items(player: EntityPlayer): String =
+        (player.inventory.mainInventory.asList() + player.inventory.armorInventory).filterNotNull().joinToString(" | ") { stack ->
+            val effects = (stack.item as? ItemPotion)?.getEffects(stack).orEmpty().joinToString("") { " ${it.potionID}:${it.amplifier}:${it.duration}" }
+            "${nameOf(stack)}:${stack.itemDamage}x${stack.stackSize} « ${stack.displayName.replace(COLOR, "").replace(';', ',')} »$effects"
+        }
+
     /**
      * Le terrain vu de dessus autour du joueur : d'abord le coin nord-ouest et la hauteur, puis une rangée par ligne
      * de blocs, du nord au sud. `.` sol, `#` obstacle d'un bloc, `H` mur, `L` lave, `E` eau, `F` feu, ` ` vide.
@@ -206,6 +218,10 @@ object DuelRecorder {
     private const val DEPTH = 4
     private const val TICKS_PER_SCENE = 20
     private const val OPPONENT_CELLS = 10
+
+    /** Le serveur donne les objets juste avant le combat : une seconde de plus laisse arriver les derniers. */
+    private const val ITEMS_TICK = 20
+    private val COLOR = Regex("§.")
     private const val LINE_LENGTH = 256
 
     private const val COLUMNS = "ms;x;y;z;regard;hauteur;vie;recul;etat;objet;absorption;touches;gestes;cps;delai;" +

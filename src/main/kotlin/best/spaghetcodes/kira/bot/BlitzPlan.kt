@@ -39,7 +39,7 @@ class BlitzPlan private constructor(
             // --- Ceux qui se renforcent avant le contact
             BlitzKit.WARLOCK -> BlitzPlan("Boit sa force à plus de 14 blocs et fonce : elle ne dure que sept secondes.")
             BlitzKit.ROGUE -> BlitzPlan("Vitesse et invisibilité sur lui de loin, faiblesse en plein sur l'adversaire de 6 à 18 blocs, et ses flèches dans les temps morts.")
-            BlitzKit.SCOUT -> BlitzPlan("Vitesse puis invisibilité sur lui de loin, lenteur sur l'adversaire, et régénération dès qu'il est blessé et hors de portée.")
+            BlitzKit.SCOUT -> BlitzPlan("Invisibilité sur lui de loin, lenteur sur l'adversaire, régénération dès qu'il est blessé et hors de portée, et vitesse pour rattraper un adversaire qui ne vient pas.")
             BlitzKit.WARRIOR -> BlitzPlan("Vitesse et régénération juste avant chaque contact.")
             BlitzKit.ASTRONAUT -> BlitzPlan("Résistance juste avant chaque contact, une potion à la fois.")
             BlitzKit.BAKER -> BlitzPlan("Résistance et régénération juste avant le contact, pomme en or quand la vie baisse.")
@@ -56,13 +56,13 @@ class BlitzPlan private constructor(
             BlitzKit.PIGMAN -> BlitzPlan("Cochon zombie posé d'abord, dégâts instantanés en plein sur l'adversaire pendant l'approche.")
             BlitzKit.TOXICOLOGIST -> BlitzPlan("Poison sur l'adversaire, puis s'éloigne le temps qu'il travaille ; régénération dès qu'il est blessé et hors de portée.")
             BlitzKit.SHADOW_KNIGHT -> BlitzPlan("Cécité sur l'adversaire pendant l'approche : aveugle, il ne peut plus courir. Fonce aussitôt.")
-            BlitzKit.SHARK -> BlitzPlan("Boit sa satiété dès le départ, affame l'adversaire pour l'empêcher de courir, et frappe avec sa dent.", harmsIdleOnly = best.spaghetcodes.kira.bot.Tune.f("idle", 1.0) > 0)
+            BlitzKit.SHARK -> BlitzPlan("Boit sa satiété dès le départ, affame l'adversaire s'il ne vient pas, et frappe avec sa dent le reste du temps.", harmsIdleOnly = true)
             BlitzKit.SLIMEY_SLIME -> BlitzPlan("Slimes posés dès le départ, lenteur sur l'adversaire pendant l'approche.")
 
             // --- Ceux qui tirent
             BlitzKit.RANGER -> BlitzPlan("Vingt-quatre flèches : tire dès 14 blocs, épée seulement au contact.")
             BlitzKit.ARCHER -> BlitzPlan("Tire dès 14 blocs, et dès 9 si l'adversaire s'arrête. Canne pour le tenir loin.")
-            BlitzKit.HUNTER -> BlitzPlan("Vide d'abord son carquois ; sa vitesse ne sert qu'ensuite, pour aller au contact.", isArcherFirst = true)
+            BlitzKit.HUNTER -> BlitzPlan("Vide d'abord son carquois ; sa vitesse ne sert qu'ensuite, pour rattraper un adversaire qui ne vient pas.", isArcherFirst = true)
             BlitzKit.PHOENIX -> BlitzPlan("Quelques flèches pendant l'approche, puis l'épée.")
             BlitzKit.NECROMANCER -> BlitzPlan("Tire d'abord, puis pose squelettes et zombies à moins de 18 blocs, pour que ses flèches ne les touchent pas.")
 
