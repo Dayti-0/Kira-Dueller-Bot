@@ -4,8 +4,10 @@ import net.minecraft.block.Block;
 
 public class IBlockState {
     private final Block block;
-    public IBlockState(Block b) { block = b; }
+    /** Pour un liquide : 0 à la source, puis de plus en plus bas ; 8 et plus quand il tombe. */
+    public final int level;
+    public IBlockState(Block b, int level) { block = b; this.level = level; }
     public Block getBlock() { return block; }
     @SuppressWarnings("unchecked")
-    public <T> T getValue(Object property) { return (T) (Integer) 0; }
+    public <T> T getValue(Object property) { return (T) (Integer) level; }
 }

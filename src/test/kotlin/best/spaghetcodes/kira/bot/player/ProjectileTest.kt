@@ -45,6 +45,16 @@ class ProjectileTest {
     }
 
     @Test
+    fun `the path of a hook passes where it is aimed`() {
+        val distance = 5.0
+        val height = 7.0
+        val shot = assertNotNull(Projectile.FISHING_HOOK.aimAt(distance, height))
+        val (before, after) = Projectile.FISHING_HOOK.path(shot.pitch.toDouble()).take(30).zipWithNext().first { it.second.first >= distance }
+        val part = (distance - before.first) / (after.first - before.first)
+        assertEquals(height, before.second + part * (after.second - before.second), 0.35)
+    }
+
+    @Test
     fun `a full draw arrow hits where it is aimed`() =
         assertHits(Projectile.arrow(1000), 3.0, 0.99, 0.05, listOf(5.0, 15.0, 30.0, 45.0))
 

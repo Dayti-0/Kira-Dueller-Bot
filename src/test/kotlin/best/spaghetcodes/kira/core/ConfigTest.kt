@@ -109,6 +109,8 @@ class ConfigTest {
             startMessages = listOf("go", "", "à \"toi\"")
             rotation = listOf(BotMode.BOW, BotMode.SUMO)
             playedKits = listOf(BlitzKit.SHADOW_KNIGHT, BlitzKit.ROGUE)
+            randomBlitzKit = true
+            randomKits = BlitzKit.values().toList() - BlitzKit.SCOUT - BlitzKit.RED_DRAGON
             interfaceScale = -1
             save()
         }
@@ -124,6 +126,8 @@ class ConfigTest {
         assertEquals(listOf("go", "", "à \"toi\""), config.startMessages)
         assertEquals(listOf(BotMode.SUMO, BotMode.BOW), config.rotation)
         assertEquals(listOf(BlitzKit.ROGUE, BlitzKit.SHADOW_KNIGHT), config.playedKits)
+        assertTrue(config.randomBlitzKit)
+        assertEquals(setOf(BlitzKit.SCOUT, BlitzKit.RED_DRAGON), BlitzKit.values().toSet() - config.randomKits)
         assertEquals(-1, config.interfaceScale)
     }
 

@@ -91,6 +91,43 @@ class MenuTest {
     }
 
     @Test
+    fun `random kits and chosen kits each keep their own list`() {
+        settings.choose(BotMode.BLITZ)
+        menu.click("Chevalier")
+        menu.click("Aléatoire")
+        assertTrue(settings.randomBlitzKit)
+        menu.find(tr("kira.home.kits.exclude"))
+        menu.click("Rogue")
+        menu.click("Requin")
+        menu.find(tr("kira.home.kits.random.count", 40, 42))
+        val excluded = setOf(BlitzKit.ROGUE, BlitzKit.SHARK)
+        assertEquals(excluded, BlitzKit.values().toSet() - settings.randomKits)
+
+        menu.click("Aléatoire")
+        assertFalse(settings.randomBlitzKit)
+        assertEquals(listOf(BlitzKit.KNIGHT), settings.playedKits)
+        menu.click("Rogue")
+        assertEquals(setOf(BlitzKit.ROGUE, BlitzKit.KNIGHT), settings.playedKits.toSet())
+
+        menu.click("Aléatoire")
+        assertEquals(excluded, BlitzKit.values().toSet() - settings.randomKits)
+        assertEquals(setOf(BlitzKit.ROGUE, BlitzKit.KNIGHT), settings.playedKits.toSet())
+        menu.click("Rogue")
+        assertEquals(setOf(BlitzKit.SHARK), BlitzKit.values().toSet() - settings.randomKits)
+        assertEquals(8, settings.saves)
+    }
+
+    @Test
+    fun `the last random kit cannot be turned off`() {
+        settings.choose(BotMode.BLITZ)
+        settings.randomBlitzKit = true
+        settings.randomKits = listOf(BlitzKit.ROGUE)
+        menu.click("Rogue")
+        assertEquals(listOf(BlitzKit.ROGUE), settings.randomKits)
+        assertTrue(tr("kira.home.kits.last") in menu.screen)
+    }
+
+    @Test
     fun `clicks received during a freeze all count, each at its place`() {
         for (mode in listOf("OP", "Classic")) {
             val tile = menu.find(mode)
