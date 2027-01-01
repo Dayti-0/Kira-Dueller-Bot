@@ -40,7 +40,7 @@ class StallDetector(private val step: Float, private val delayMs: Int) {
 
 object Strafe {
 
-    /** En Boxing, Combo et NoDebuff, le bot court tout droit plus près : se décaler ralentit l'approche. */
+    /** À l'épée seule, le bot court tout droit plus près : se décaler ralentit l'approche. */
     const val MIN_DISTANCE = 6.5f
 
     /** Se décale vers [side], sans pas de côté aléatoires. */
@@ -56,7 +56,7 @@ object Strafe {
     fun wander() = Movement.startRandomStrafe(1000, 2000)
 
     /**
-     * En plein duel, à toute distance. Juste après avoir touché, courir droit suit l'adversaire projeté et garde
+     * En plein duel, à toute distance, quand le bot a une canne. Juste après avoir touché, courir droit suit l'adversaire projeté et garde
      * l'élan du coup suivant. Changer de côté plus vite fait perdre : 50 % de duels simulés gagnés au lieu de 61 %.
      */
     fun around(opponent: EntityPlayer, distance: Float) {

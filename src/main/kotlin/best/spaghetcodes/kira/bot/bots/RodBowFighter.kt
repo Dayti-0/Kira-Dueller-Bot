@@ -219,6 +219,8 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
     private fun strafe(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean) {
         when {
             turnsAway -> Strafe.towards(Side.left(WorldUtils.leftOrRightToPoint(player, WorldUtils.CENTER)))
+            // Sans canne, comme avec beaucoup de kits du Blitz, l'épée décide de tout : se décaler fait perdre
+            distance < Strafe.MIN_DISTANCE && !Inventory.has("rod") -> Strafe.stop()
             else -> Strafe.around(opponent, distance)
         }
     }
