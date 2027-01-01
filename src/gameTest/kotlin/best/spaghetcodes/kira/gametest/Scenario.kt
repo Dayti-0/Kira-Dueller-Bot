@@ -47,6 +47,7 @@ object Scenario {
         "situations-1" to listOf(
             Chapter("Marches à sauter") { steps() },
             Chapter("Flèches à esquiver") { arrowsToDodge() },
+            Chapter("Flèches enchaînées de près") { arrowSpam() },
             Chapter("Pomme ou potion") { appleOrPotion() },
             Chapter("Secondes potions en OP") { spareFlasks() }
         ),
@@ -75,6 +76,8 @@ object Scenario {
         "uhc-2" to listOf(
             Chapter("Mur de planches et tour") { uhcBlocks() },
             Chapter("Petit mur et escalier") { uhcBuilds() },
+            Chapter("Blocs sur une marche") { uhcLedge() },
+            Chapter("Tir par-dessus un muret") { uhcLowWall() },
             Chapter("Abri fermé") { uhcShelter() },
             Chapter("Adversaire qui bloque avec des planches") { uhcHideouts() }
         ),

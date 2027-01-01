@@ -10,6 +10,7 @@ import best.spaghetcodes.kira.bot.player.Projectile
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
+import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
 
@@ -72,13 +73,17 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
         yield(CLICK_MS)
         isAiming = false
         // Changer d'objet fait disparaître l'hameçon : on attend qu'il soit arrivé
-        val flight = Aim.flightMs
-        pause(flight..flight + 50)
+        val flight = Aim.flightMs.coerceAtMost(MAX_FLIGHT_MS)
+        waitUntil(RandomUtils.randomIntInRange(flight, flight + 50)) { isInSwordReach(opponent) }
         // Le bot a pu se mettre à manger entre-temps : l'épée lui prendrait la place, et resterait levée
         if (Inventory.hasChosen("rod")) Inventory.select("sword")
         isSwordBack = true
         yield(SWAP_BACK_MS)
     }
+
+    /** L'adversaire est arrivé sur le bot avant l'hameçon : un coup d'épée vaut mieux. */
+    private fun isInSwordReach(opponent: EntityPlayer): Boolean =
+        mc.thePlayer?.let { EntityUtils.getDistanceNoY(it, opponent) < SWORD_REACH } ?: false
 
     /** À appeler à chaque passage : devine si le dernier lancer a touché. */
     fun watch(opponent: EntityPlayer) {
@@ -104,6 +109,12 @@ class RodCaster(private val cooldownMs: Int, private val maxBias: Float) {
     private companion object {
         /** Un adversaire qui change sans cesse de direction ne se laisse jamais viser : au bout d'un moment, on tente. */
         const val MAX_AIM_MS = 150
+
+        /** Un hameçon n'a plus rien à toucher après ça. Un adversaire qui s'enfuit ferait attendre jusqu'à trois secondes. */
+        const val MAX_FLIGHT_MS = 650
+
+        /** Distance à laquelle un coup d'épée porte au clic suivant. */
+        const val SWORD_REACH = 3.3f
 
         /** Le jeu ne lit les clics qu'une fois par tick. */
         const val CLICK_MS = 50L

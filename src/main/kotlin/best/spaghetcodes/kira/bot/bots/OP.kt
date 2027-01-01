@@ -14,6 +14,7 @@ import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
+import best.spaghetcodes.kira.bot.features.SideShot
 import best.spaghetcodes.kira.bot.features.SplashHealing
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.SwordParry
@@ -51,6 +52,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val chase = Chase()
     private val approach = Approach(opponentWatch)
+    private val sideShot = SideShot(bow, opponentWatch)
     private val defence = RodDefence(match, rod, opponentWatch, SWORD_DISTANCE)
 
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
@@ -123,6 +125,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Aim.heldPitch = null
         Aim.isFleeing = false
         Mouse.startClicking()
+        if (sideShot.tick(player)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
 
         updateJump(distance)
@@ -138,27 +141,28 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (!Inventory.has("apple") && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         // Tenu à distance, il n'a pas l'épée à portée : ses flèches et son hameçon passent avant la poursuite
-        if (chase.isKeptAway && !areHandsTaken() && tryBow(distance, turnsAway)) return
+        if (chase.isKeptAway && !areHandsTaken() && tryBow(player, opponent, distance, turnsAway)) return
         if (chase.isKeptAway && tryRod(player, opponent, distance)) return
         if (chase.tick(player, opponent, distance, canRun = !areHandsTaken())) return
         if (tryRod(player, opponent, distance)) return
-        if (!areHandsTaken() && tryBow(distance, turnsAway)) return
+        if (!areHandsTaken() && tryBow(player, opponent, distance, turnsAway)) return
+        if (sideShot.keepsSide()) return
         if (!approach.tick(player, opponent, distance, canLookAway = !areHandsTaken() && !turnsAway)) strafe(player, opponent, distance, turnsAway)
     }
 
     /** Un lancer ou un tir est en cours. */
     private fun areHandsTaken(): Boolean =
-        bow.isBusy || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
+        bow.isBusy || sideShot.isActive || rod.isBusy || (Mouse.isRightDown && !Bot.isBlocking)
 
     override fun gestures() = ongoing(
-        "canne" to rod.isBusy, "arc" to bow.isBusy, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
+        "canne" to rod.isBusy, "arc" to bow.isBusy, "élan-de-côté" to sideShot.isActive, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
         "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway,
         "approche-en-biais" to approach.isRunning, "recul-pour-la-vie" to defence.isHolding,
         "potion" to potion.isRunning, "mange" to meal.isRunning
     )
 
     override val areHandsFree: Boolean
-        get() = !potion.isRunning && !meal.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
+        get() = !potion.isRunning && !meal.isRunning && !bow.isBusy && !sideShot.isActive && !rod.holdsHands && !parry.isActive
 
     // --- Potions
 
@@ -275,10 +279,10 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
         chase.letsRod && rod.tryCast(player, opponent, distance, opponentWatch.isAiming)
 
-    private fun tryBow(distance: Float, turnsAway: Boolean): Boolean {
+    private fun tryBow(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean): Boolean {
         val isInRange = if (turnsAway || chase.isKeptAway) distance in 10f..30f else distance in 28f..33f
         if (!isInRange || !hasArrow() || now() - potionAt <= 5000) return false
-        bow.shoot()
+        sideShot.start(player, opponent, distance) { bow.shoot() }
         return true
     }
 

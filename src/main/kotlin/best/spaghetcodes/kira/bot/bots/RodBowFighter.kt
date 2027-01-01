@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.bot.features.RodDefence
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.RodTactics
 import best.spaghetcodes.kira.bot.features.Side
+import best.spaghetcodes.kira.bot.features.SideShot
 import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.player.Aim
@@ -31,8 +32,14 @@ import net.minecraft.entity.player.EntityPlayer
  * début de partie et leurs sauts.
  *
  * @param chase la poursuite d'un adversaire qui refuse le contact
+ * @param sideShotFrom distance où tirer en saut de côté sur un adversaire sans arc en main
  */
-abstract class RodBowFighter(match: Match, values: ParamValues, private val chase: Chase = Chase()) : Strategy(match) {
+abstract class RodBowFighter(
+    match: Match,
+    values: ParamValues,
+    private val chase: Chase = Chase(),
+    sideShotFrom: Float = SideShot.CALM_DISTANCE
+) : Strategy(match) {
 
     private val params = ClassicParams(values)
     private val rodParams = RodParams(values)
@@ -42,6 +49,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
     protected val rod = RodTactics(rodParams, opponentWatch, bow)
     private val arrows = ArrowDefence(bow, opponentWatch, parry)
     private val approach = Approach(opponentWatch)
+    private val sideShot = SideShot(bow, opponentWatch, sideShotFrom)
     private val defence = RodDefence(match, rod, opponentWatch)
 
     protected var hurtAt = 0L
@@ -106,6 +114,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
 
     /** Rend le regard et les touches avant un autre geste. */
     protected fun standDown() {
+        sideShot.stop()
         chase.stop()
         approach.stop()
         Strafe.stop()
@@ -138,8 +147,9 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         chase.observe(player, opponent, distance)
         parry.update()
         if (chase.isKeptAway && answersArcher(distance) && !isBusy() && !Mouse.isRightDown && Inventory.count("arrow") > 0 && canShoot(player, opponent)) {
-            return shoot {}
+            return shoot(player, opponent, distance) {}
         }
+        if (sideShot.tick(player)) return
         if (avoidHazards(player, opponent, distance)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (waitsForOpponent(player, opponent, distance)) return
@@ -147,7 +157,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
         val canShoot = canShoot(player, opponent)
         // Tenu à distance, il n'a pas l'épée à portée : ses flèches et son hameçon passent avant la poursuite
-        if (chase.isKeptAway && canShoot && tryBow(player, distance, turnsAway)) return
+        if (chase.isKeptAway && canShoot && tryBow(player, opponent, distance, turnsAway)) return
         if (chase.isKeptAway && tryRod(player, opponent, distance)) return
         if (chase.tick(player, opponent, distance, canRun = !isBusy() && !Mouse.isRightDown)) return
 
@@ -158,21 +168,22 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
         if (!isBusy() && !Mouse.isRightDown && now - hurtAt > 260) jumpToClose(player, opponent, distance)
 
         if (tryRod(player, opponent, distance)) return
-        if (canShoot && tryBow(player, distance, turnsAway)) return
+        if (canShoot && tryBow(player, opponent, distance, turnsAway)) return
+        if (sideShot.keepsSide()) return
         if (!approach.tick(player, opponent, distance, canLookAway = !isBusy() && !turnsAway)) strafe(player, opponent, distance, turnsAway)
     }
 
     /** Un projectile est en route : ni canne, ni arc, ni parade pour l'instant. */
-    protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy
+    protected fun isBusy(): Boolean = bow.isBusy || rod.isBusy || sideShot.isActive
 
     override fun gestures() = ongoing(
-        "canne" to rod.isBusy, "arc" to bow.isBusy, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
+        "canne" to rod.isBusy, "arc" to bow.isBusy, "élan-de-côté" to sideShot.isActive, "pare" to parry.isActive, "esquive-flèche" to arrows.isActive,
         "poursuite" to chase.isRunning, "tenu-à-distance" to chase.isKeptAway,
         "approche-en-biais" to approach.isRunning, "recul-pour-la-vie" to defence.isHolding
     )
 
     override val areHandsFree: Boolean
-        get() = !bow.isBusy && !rod.holdsHands && !parry.isActive
+        get() = !bow.isBusy && !sideShot.isActive && !rod.holdsHands && !parry.isActive
 
     /** Lance la canne si la situation s'y prête. */
     protected fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
@@ -180,7 +191,7 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
 
     // --- Arc
 
-    private fun tryBow(player: EntityPlayer, distance: Float, turnsAway: Boolean): Boolean {
+    private fun tryBow(player: EntityPlayer, opponent: EntityPlayer, distance: Float, turnsAway: Boolean): Boolean {
         val now = now()
         if (isBusy() || Mouse.isRightDown || distance < params.bowMinUseDist) return false
 
@@ -193,25 +204,30 @@ abstract class RodBowFighter(match: Match, values: ParamValues, private val chas
             distance >= params.openShotMinDist &&
             now - openShotAt >= RandomUtils.randomIntInRange(params.openSpacing)
         if (isOpening) {
-            shoot { openVolleyShots++; openShotAt = now() }
+            shoot(player, opponent, distance) { openVolleyShots++; openShotAt = now() }
             return true
         }
         val isReply = isBowThreat && distance >= REPLY_DISTANCE && now - reactiveShotAt >= params.reactiveCdMs &&
             WorldUtils.isPathClear(player, distance)
         if (isReply) {
-            shoot { reactiveShotAt = now() }
+            shoot(player, opponent, distance) { reactiveShotAt = now() }
             return true
         }
         val isFreeShot = isBowWorthIt && if (turnsAway || chase.isKeptAway) distance <= 30f else distance in freeShotDistance
-        if (isFreeShot) shoot {}
+        if (isFreeShot) shoot(player, opponent, distance) {}
         return isFreeShot
     }
 
-    private fun shoot(onDone: () -> Unit) {
+    private fun shoot(player: EntityPlayer, opponent: EntityPlayer, distance: Float, onDone: () -> Unit) {
         onBowDrawn()
-        bow.shoot {
-            onArrowShot()
-            onDone()
+        // Un geste qui regardait ailleurs, comme contourner un mur, garderait le regard pendant tout le tir
+        Aim.heldYaw = null
+        Aim.heldPitch = null
+        sideShot.start(player, opponent, distance) {
+            bow.shoot {
+                onArrowShot()
+                onDone()
+            }
         }
     }
 

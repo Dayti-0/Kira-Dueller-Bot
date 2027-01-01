@@ -8,6 +8,7 @@ import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.yaw
+import net.minecraft.block.Block
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
 import net.minecraft.util.BlockPos
@@ -22,8 +23,10 @@ import kotlin.math.hypot
  *
  * Seulement quand un bloc à portée de main lui cache l'adversaire assez longtemps. Un bloc qui ne cède pas dans le temps voulu,
  * ou que le jeu ne frappe même pas, est laissé pour un moment : le bot passe à côté au lieu d'attendre devant.
+ *
+ * @param canBreak vrai pour les blocs qui en valent la peine : ceux du terrain se contournent
  */
-class Breach {
+class Breach(private val canBreak: (Block) -> Boolean = { true }) {
 
     private var blockedSince = 0L
     private var block: BlockPos? = null
@@ -48,7 +51,7 @@ class Breach {
         block?.let { chosen ->
             val current = firstOnTheWay(player, chosen)
             if (current != chosen) aimAt(current, now)
-            val isLeft = !isSolid(current) || !isInReach(player, current) || watch.isRefused(now, current) ||
+            val isLeft = !isWorthIt(current) || !isInReach(player, current) || watch.isRefused(now, current) ||
                 watch.givesUp(now, player.isSwingInProgress, ticksToBreak(player, current))
             if (isLeft) stop() else return dig(player, current)
         }
@@ -122,7 +125,7 @@ class Breach {
         val eyes = Vec3(player.posX, player.posY + player.eyeHeight, player.posZ)
         val chest = Vec3(opponent.posX, opponent.posY + 1.2, opponent.posZ)
         val hidden = mc.theWorld.rayTraceBlocks(eyes, chest, false, true, false)?.blockPos ?: lowBlock(player, opponent)
-        val block = hidden?.takeIf { isInReach(player, it) } ?: return null
+        val block = hidden?.takeIf { isInReach(player, it) && isWorthIt(it) } ?: return null
         return feetBlock(player, opponent, block) ?: block
     }
 
@@ -134,7 +137,7 @@ class Breach {
         val floor = floor(player.posY + 0.01).toInt()
         if (hidden.y != floor + 1 || abs(opponent.posY - player.posY) > SAME_LEVEL) return null
         if (EntityUtils.getDistanceNoY(player, opponent) > THIN_WALL_DISTANCE) return null
-        return BlockPos(hidden.x, floor, hidden.z).takeIf { isSolid(it) && isInReach(player, it) }
+        return BlockPos(hidden.x, floor, hidden.z).takeIf { isWorthIt(it) && isInReach(player, it) }
     }
 
     /** Le bloc que le viseur rencontre en visant [block] : tout contre un mur, c'est souvent son voisin du dessous. */
@@ -160,6 +163,8 @@ class Breach {
     private fun isPlanks(block: BlockPos): Boolean = mc.theWorld.getBlockState(block).block === Blocks.planks
 
     private fun isSolid(block: BlockPos): Boolean = !mc.theWorld.isAirBlock(block)
+
+    private fun isWorthIt(block: BlockPos): Boolean = isSolid(block) && canBreak(mc.theWorld.getBlockState(block).block)
 
     private fun isInReach(player: EntityPlayer, block: BlockPos): Boolean =
         player.getDistance(block.x + 0.5, block.y + 0.5 - player.eyeHeight, block.z + 0.5) <= REACH

@@ -49,6 +49,11 @@ class Detour {
     var isLeaping = false
         private set
 
+    /** Son chemin monte sur le terrain, d'un bloc au plus, pour éviter ce qui est trop haut. */
+    var isClimbing = false
+        get() = field && isRunning
+        private set
+
     /** À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer. [isWaterFine] : l'eau se retire, autant aller tout droit. */
     fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isWaterFine: Boolean = false): Boolean {
         jumping?.let { if (Clock.now() < jumpUntil && !isAcross(player, it)) return true }
@@ -91,9 +96,15 @@ class Detour {
     private fun search(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isWaterFine: Boolean) {
         searchedAt = Clock.now()
         path = emptyList()
+        isClimbing = false
         if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
         val ground = WorldUtils.groundBelow(player)
-        if (searchAroundWall(player, opponent, distance, ground)) return
+        if (searchAroundWall(player, opponent, distance, mapAround(player, ground, STEP))) return
+        // Un bloc posé sur une marche : monter à côté plutôt que de rester devant
+        if (searchAroundWall(player, opponent, distance, mapAround(player, ground, CLIMB, climbsPlanks = false))) {
+            isClimbing = true
+            return
+        }
         val map = mapAround(player, ground, CLIMB)
         this.map = map
         if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) {
@@ -110,12 +121,11 @@ class Detour {
     }
 
     /**
-     * Un mur ou un escalier barre la ligne droite : en fait le tour, sans grimper, si ce n'est pas trop long. Casser le
+     * Un mur ou un escalier barre la ligne droite : en fait le tour, si ce n'est pas trop long. Casser le
      * mur ou sauter dessus laisserait frapper l'adversaire. Même quand il le voit déjà : foncer droit sur lui le ferait
      * buter contre le coin.
      */
-    private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, ground: Double): Boolean {
-        val map = mapAround(player, ground, STEP)
+    private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, map: LavaMap): Boolean {
         // Le mur auquel l'adversaire est adossé ne barre rien
         val share = (1 - BEHIND / distance).coerceAtLeast(0.0)
         val nearX = player.posX + (opponent.posX - player.posX) * share
@@ -142,10 +152,16 @@ class Detour {
         path = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
     }
 
-    /** @param climb hauteur que le bot accepte de monter */
-    private fun mapAround(player: EntityPlayer, ground: Double, climb: Double): LavaMap {
+    /**
+     * @param climb hauteur que le bot accepte de monter
+     * @param climbsPlanks faux si les planches comptent toutes comme des murs : en haut, l'adversaire serait dessous
+     */
+    private fun mapAround(player: EntityPlayer, ground: Double, climb: Double, climbsPlanks: Boolean = true): LavaMap {
         val reaches = HashMap<BlockPos, Int>()
-        return LavaMap { x, z -> groundAt(player, x, z, ground, climb, reaches) }
+        return LavaMap { x, z ->
+            val isPlanks = !climbsPlanks && mc.theWorld.getBlockState(BlockPos(x.toDouble(), ground + 0.01, z.toDouble())).block === Blocks.planks
+            if (isPlanks) Ground.WALL else groundAt(player, x, z, ground, climb, reaches)
+        }
     }
 
     /** Rien à contourner. */
