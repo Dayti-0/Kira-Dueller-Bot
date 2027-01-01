@@ -108,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [menu, epee, camera, duels-1, duels-2, spleef, situations-1, situations-2, situations-3, uhc, arc, enchainement, options, reconnexion, limites]
+        part: [menu, epee, camera, duels-1, duels-2, spleef, situations-1, situations-2, situations-3, uhc-1, uhc-2, uhc-3, arc, blitz, enchainement, options, reconnexion, limites]
 
     steps:
       - name: Récupérer le code
@@ -160,4 +160,9 @@ jobs:
             essai-en-jeu/crash-reports
             essai-en-jeu/config/Kira
             essai-en-jeu/lancement.log
+            essai-en-jeu/deuxieme-passage/essai
+            essai-en-jeu/deuxieme-passage/logs
+            essai-en-jeu/deuxieme-passage/crash-reports
+            essai-en-jeu/deuxieme-passage/config/Kira
+            essai-en-jeu/deuxieme-passage/lancement.log
           if-no-files-found: ignore

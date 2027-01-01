@@ -54,5 +54,5 @@ fun noErrors(moment: String) {
     val count = KiraLog.errorCount - knownErrors
     knownErrors = KiraLog.errorCount
     val last = KiraLog.recent().lastOrNull { it.level == KiraLog.Level.ERROR }?.message
-    Report.check("Aucune erreur de Kira $moment", count == 0, if (count == 0) null else "$count, dont : $last")
+    Report.check("Aucune erreur de Kira $moment", count == 0, if (count == 0) null else "$count, dont : $last", isLuck = false)
 }
