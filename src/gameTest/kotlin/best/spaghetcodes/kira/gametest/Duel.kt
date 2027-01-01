@@ -16,6 +16,7 @@ import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemFishingRod
 import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
@@ -277,6 +278,24 @@ class Duel(
 
     /** Ticks de combat que le joueur a passés sans arc en main. */
     @Volatile var bowlessTicks = 0
+        private set
+
+    /** Ticks passés la hache en main. */
+    @Volatile var axeTicks = 0
+        private set
+
+    /** Ticks passés à bander son arc, et blocs parcourus pendant ce temps. */
+    @Volatile var drawTicks = 0
+        private set
+    @Volatile var drawWalked = 0.0
+        private set
+
+    /** Flèches tirées bien à côté de l'adversaire, sans rapport avec sa course. */
+    @Volatile var strayArrows = 0
+        private set
+
+    /** Coups donnés avec la canne au lieu de l'épée. */
+    @Volatile var rodStrikes = 0
         private set
 
     /** Fois où il a fait un tour complet sur lui-même en bandant son arc. */
@@ -549,7 +568,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     val isPlank = item?.item === Item.getItemFromBlock(Blocks.planks)
@@ -654,6 +673,8 @@ class Duel(
         when (scene) {
             Scene.STEP -> rules.setStep(world, isChanged)
             Scene.WALL -> rules.setWall(world, isChanged)
+            Scene.LEDGE -> rules.setLedge(world, isChanged)
+            Scene.LOW_WALL -> rules.setLowWall(world, isChanged)
             Scene.PLANKS -> rules.setPlanks(world, isChanged)
             Scene.SHIELD -> rules.setShield(world, isChanged)
             Scene.STAIRS -> rules.setStairs(world, isChanged)
@@ -760,6 +781,10 @@ class Duel(
             tunnelTicks++
             tunnelWalked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
         }
+        if (player.isUsingItem && player.heldItem?.item is ItemBow) {
+            drawTicks++
+            drawWalked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
+        }
         lastPlace = place
         if (hypot(place.xCoord - stopPlace.xCoord, place.zCoord - stopPlace.zCoord) > 1) {
             stopPlace = place
@@ -777,6 +802,7 @@ class Duel(
         if (borderRoom < 0) outsideTicks++
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
+        if (player.heldItem?.item === Items.diamond_axe) axeTicks++
         countBowSpins()
         if (player.isInLava) lavaTicks++
         if (rival.isOnTower) {
@@ -976,6 +1002,7 @@ class Duel(
             else -> {
                 if (weapon is EntityArrow) arrowHits++ else {
                     swordHits++
+                    if (player.heldItem?.item is ItemFishingRod) rodStrikes++
                     if (furyTicks > 0 && !isFurious) hitsAfterFury++
                     if (player.isSprinting) sprintHits++
                     struckAt = fightTicks
@@ -1012,6 +1039,7 @@ class Duel(
         }
         arrows++
         if (!player.canEntityBeSeen(rival)) blindArrows++
+        if (angleBetween(player, rival) > STRAY_ANGLE) strayArrows++
         flights[ArrowFlight(arrow.posX, arrow.posY, arrow.posZ, arrow.motionX, arrow.motionY, arrow.motionZ)] = speed
     }
 
@@ -1188,6 +1216,9 @@ class Duel(
 
         /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
         const val AIMED_SPEED = 2.3
+
+        /** Écart, en degrés, qu'aucune course de l'adversaire n'explique. */
+        const val STRAY_ANGLE = 30.0
 
         /** Comme le bot, ne compte pas une flèche qui passe plus loin de l'adversaire. */
         const val MAX_SIDE = 5.0

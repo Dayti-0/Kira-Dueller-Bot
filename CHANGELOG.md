@@ -94,6 +94,11 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - En UHC, le bot pouvait brûler jusqu'à la fin du duel : il remplissait de lave son dernier seau vide, alors que son eau était encore au sol à côté. Il garde maintenant ce seau pour l'eau, et sort de l'inventaire un seau vide quand il n'a plus d'eau.
 - L'eau se saute : le bot s'élance juste avant le bord, puis flotte à la surface au lieu de marcher au fond. À contre-courant, il y avance presque deux fois plus vite.
 - En UHC, le bot pose une planche sur l'eau ou la lave que l'adversaire laisse au sol, quand il en passe assez près et que celui-ci ne peut pas frapper : l'adversaire ne récupère plus son seau. Pour une lave laissée là depuis une seconde, il fait même quelques pas.
+- Une flèche partait parfois loin à côté de l'adversaire : le bot tirait avec le regard encore posé sur le chemin qui contourne un obstacle. L'arc reprend maintenant toujours le regard.
+- En UHC, le bot sortait sa hache contre un bloc du terrain posé sur une marche, alors qu'elle ne le casse presque pas. Il ne casse plus que les planches, et fait le tour du reste, même quand il faut monter pour cela.
+- Le bot frappait parfois avec sa canne quand l'adversaire arrivait sur lui avant l'hameçon. Il reprend maintenant l'épée dès qu'il est à portée, et ne clique jamais la canne en main. Il ne la garde plus trois secondes contre un adversaire qui s'enfuit.
+- Face à un adversaire qui enchaîne des flèches à peine bandées, le bot parait trop tard, et deux flèches sur trois le touchaient de près. Il retient le temps que l'adversaire met à tirer, et avance alors en changeant de côté.
+- En UHC, Classic, OP et Blitz, le bot restait presque sur place en bandant son arc. Il saute maintenant de côté, comme en Bow.
 - En UHC et en Blitz, le bot contourne l'eau versée par l'adversaire, ou en sort au plus court. Avant, il avançait contre le courant, presque sur place.
 - Avec un ping élevé, il mangeait parfois deux pommes de suite en UHC et en Blitz, faute d'avoir vu l'effet de la première.
 - Une victoire sous un pseudo d'emprunt (`/nick`) était comptée comme une défaite.

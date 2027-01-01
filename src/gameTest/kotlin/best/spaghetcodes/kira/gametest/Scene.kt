@@ -86,6 +86,15 @@ enum class Scene {
     /** De l'eau coule sur presque toute la largeur du terrain, et l'adversaire attend derrière. */
     WATER,
 
+    /** Une marche de pierre barre le terrain, avec des blocs posés dessus en plein milieu. L'adversaire attend derrière. */
+    LEDGE,
+
+    /** L'adversaire tire de l'autre côté d'un muret de pierre, par-dessus lequel les deux joueurs se voient. */
+    LOW_WALL,
+
+    /** L'adversaire, à huit blocs, enchaîne les flèches à moitié bandées. */
+    SPAMMER,
+
     /** L'adversaire attend derrière une eau versée en plein milieu. */
     WATER_MIDDLE,
 

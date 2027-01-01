@@ -263,6 +263,7 @@ suspend fun Steps.rodPressure() {
         explain(
             Report.check("$name : l'adversaire presse vraiment à la canne", duel.hooksFaced >= 30 && duel.hooksTaken * 4 >= duel.hooksFaced, "${duel.hooksTaken} hameçons sur ${duel.hooksFaced} ont touché"),
             // Mesuré : 49 à 17, puis 51 à 41 en UHC. Sur une minute, le hasard pèse : on ne signale que s'il perd nettement
+            Report.check("$name : il ne frappe jamais avec sa canne", duel.rodStrikes == 0, "${duel.rodStrikes} coups"),
             Report.check("$name : il tient tête à un adversaire agressif à la canne", duel.swordHits >= 10 && duel.swordHits * 4 >= taken * 3, detail)
         )
     }
@@ -698,6 +699,34 @@ suspend fun Steps.uhcLavaAssault() {
         Report.check("UHC : il sort vite des laves versées sur lui", duel.assaults >= 3 && duel.lavaTicks <= 30 * duel.assaults, "${duel.lavaTicks} ticks dedans pour ${duel.assaults} laves, ${duel.bucketUses}"),
         Report.check("UHC : ces laves ne l'empêchent pas de se battre", duel.swordHits >= 5, "${duel.swordHits} coups en ${duel.seconds} s")
     )
+}
+
+/** Des blocs posés sur une marche se contournent : la hache ne les casse presque pas. */
+suspend fun Steps.uhcLedge() {
+    val duel = scene(BotMode.UHC, Scene.LEDGE, seconds = 30) { it.isAcross && it.swordHits >= 1 } ?: return
+    explain(
+        Report.check("UHC : il rejoint l'adversaire derrière des blocs posés sur une marche", duel.isAcross && duel.swordHits >= 1, "en ${duel.seconds} s, ${duel.swordHits} coups"),
+        Report.check("UHC : il contourne ces blocs au lieu de les casser", duel.axeTicks == 0, "${duel.axeTicks} ticks la hache en main")
+    )
+}
+
+/** Tirer par-dessus un muret, en saut de côté : jamais le regard laissé sur le chemin qui le contourne. */
+suspend fun Steps.uhcLowWall() {
+    val duel = scene(BotMode.UHC, Scene.LOW_WALL, seconds = 45) { it.arrows >= 8 } ?: return
+    val speed = duel.drawWalked * 20 / duel.drawTicks.coerceAtLeast(1)
+    explain(
+        Report.check("UHC : il répond à un archer à l'arc", duel.arrows >= 3, "${duel.arrows} flèches en ${duel.seconds} s, ${duel.arrowHits} touchent"),
+        Report.check("UHC : aucune flèche ne part ailleurs que vers l'adversaire", duel.strayArrows == 0, "${duel.strayArrows} sur ${duel.arrows}"),
+        Report.check("UHC : il bouge en bandant son arc", speed >= 2, "%.1f blocs par seconde".format(speed))
+    )
+}
+
+/** De près, contre des flèches qui s'enchaînent, changer sans cesse de côté en évite la plupart. */
+suspend fun Steps.arrowSpam() {
+    val duel = scene(BotMode.CLASSIC, Scene.SPAMMER, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 24 } ?: return
+    val arrows = duel.arrowsFaced.filter { it.isOver && it.distance >= 4 }
+    val hits = arrows.count { it.isHit }
+    explain(Report.check("Il esquive les flèches enchaînées de près", arrows.size >= 10 && hits * 20 <= arrows.size * 11, "touché $hits fois sur ${arrows.size}"))
 }
 
 /** Un adversaire qui se cache sans cesse derrière des planches : il les contourne, et lance sa canne en chemin. */

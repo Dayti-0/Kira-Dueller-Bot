@@ -58,6 +58,10 @@ class OpponentWatch(
     val drawnMs: Long
         get() = if (isDrawingBow) Clock.now() - drawingSince else 0L
 
+    /** Temps qu'il a bandé son arc pour son dernier tir, en millisecondes. Une seconde tant qu'il n'a pas tiré. */
+    var usualDrawMs = 1000L
+        private set
+
     /** Il tient un arc, et il est arrêté ou ralenti comme quelqu'un qui vise. */
     val isAiming: Boolean
         get() = holdsBow && (isStill || slowFor >= slowCount)
@@ -78,6 +82,7 @@ class OpponentWatch(
         val usesItem = opponent.isUsingItem || opponent.itemInUseCount > 0
         holdsBow = held is ItemBow
         holdsRod = held is ItemFishingRod
+        if (!usesItem && holdsBow && drawnMs >= SHORTEST_DRAW_MS) usualDrawMs = drawnMs
         if (!holdsBow || !usesItem) drawingSince = 0L else if (drawingSince == 0L) drawingSince = Clock.now()
         if (holdsRod) rodSeenAt = Clock.now()
         if (holdsBow) bowSeenAt = Clock.now()
@@ -106,5 +111,8 @@ class OpponentWatch(
     private companion object {
         /** Assez long pour ignorer les coups d'épée bloqués en rythme. */
         const val BUSY_DELAY_MS = 200L
+
+        /** Une corde lâchée plus tôt ne tire presque rien. */
+        const val SHORTEST_DRAW_MS = 300L
     }
 }

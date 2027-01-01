@@ -135,6 +135,10 @@ enum class Rules(
     fun farEnd(player: EntityPlayerMP): Vec3 =
         Vec3(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + if (player.posZ > center.z) -FAR_END else FAR_END)
 
+    /** À [blocks] blocs de ce joueur, du côté où le terrain est le plus long. */
+    fun near(player: EntityPlayerMP, blocks: Double): Vec3 =
+        Vec3(player.posX, center.y.toDouble(), player.posZ + if (player.posZ > center.z) -blocks else blocks)
+
     /** Blocs libres jusqu'au mur depuis cet endroit, dans une direction en radians. */
     fun roomFrom(x: Double, z: Double, heading: Double): Double {
         fun toWall(offset: Double, half: Int, step: Double) = if (step == 0.0) Double.MAX_VALUE else (half - 1 - offset * sign(step)) / abs(step)
@@ -152,6 +156,15 @@ enum class Rules(
     /** Relève le milieu du terrain d'un bloc, ou le remet à plat. */
     fun setStep(world: WorldServer, isRaised: Boolean) =
         fill(world, isRaised, 1 - HALF_WIDTH until HALF_WIDTH, 0..0, -STEP_HALF_LENGTH..STEP_HALF_LENGTH)
+
+    /** La marche de [setStep], et une rangée de blocs sur son bord, en face du joueur. */
+    fun setLedge(world: WorldServer, isRaised: Boolean) {
+        setStep(world, isRaised)
+        fill(world, isRaised, -2..2, 1..1, -STEP_HALF_LENGTH..-STEP_HALF_LENGTH)
+    }
+
+    /** Un muret d'un bloc de haut au milieu du terrain, ou rien. */
+    fun setLowWall(world: WorldServer, isRaised: Boolean) = fill(world, isRaised, -WALL_HALF_WIDTH..WALL_HALF_WIDTH, 0..0, 0..0)
 
     /** Dresse au milieu du terrain un mur à contourner, ou l'enlève. */
     fun setWall(world: WorldServer, isRaised: Boolean) = fill(world, isRaised, -WALL_HALF_WIDTH..WALL_HALF_WIDTH, 0..2, 0..0)
