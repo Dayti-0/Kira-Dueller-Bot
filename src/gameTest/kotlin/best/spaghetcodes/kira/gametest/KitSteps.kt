@@ -15,13 +15,15 @@ suspend fun Steps.blitzKits() {
 
     pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "sur la deuxième page", isFirst = true) { it.chosen == FakeKit.ARMORER.title }
     pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "déjà choisi, sans rien cliquer") { it.timesOpened > 0 && it.chosen == null }
-    pickAndFight(BlitzKit.ROGUE, FakeKit.ROGUE, "sur la première page") { it.chosen == FakeKit.ROGUE.title }
 
     Kira.settings.randomBlitzKit = true
-    Kira.settings.randomKits = listOf(BlitzKit.ARMORER)
-    pickAndFight(BlitzKit.ARMORER, FakeKit.ARMORER, "au hasard parmi les kits permis, même si un autre est coché", checked = BlitzKit.ROGUE) { it.chosen == FakeKit.ARMORER.title }
+    Kira.settings.randomKits = listOf(BlitzKit.MILKMAN)
+    pickAndFight(BlitzKit.MILKMAN, FakeKit.MILKMAN, "au hasard parmi les kits permis, même si un autre est coché", checked = BlitzKit.ARMORER) { it.chosen == FakeKit.MILKMAN.title }
     Kira.settings.randomBlitzKit = false
     Kira.settings.randomKits = BlitzKit.values().toList()
+
+    // En dernier : le serveur garde ce kit pour le duel suivant, qui vérifie aussi le tir à l'arc
+    pickAndFight(BlitzKit.ROGUE, FakeKit.ROGUE, "sur la première page") { it.chosen == FakeKit.ROGUE.title }
 
     Kira.settings.playedKits = emptyList()
     duel(BotMode.BLITZ)
