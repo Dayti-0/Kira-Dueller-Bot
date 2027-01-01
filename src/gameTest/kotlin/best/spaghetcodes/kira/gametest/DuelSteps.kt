@@ -199,6 +199,8 @@ private fun tools(mode: BotMode, duel: Duel) = when (mode) {
         Report.check("OP : il jette ses potions", duel.potions >= 2, duel.potions)
         val first = duel.splashes.take(2)
         Report.check("OP : il reçoit ses deux premières potions en entier", first.size == 2 && first.all { it.share >= 0.8 }, duel.splashes)
+        Report.check("OP : il saute dans ses potions", duel.leaps == duel.potions, "${duel.leaps} sur ${duel.potions}")
+        Report.check("OP : il ne se fait pas frapper en jetant une potion", duel.hitsDuringPotion == 0, duel.hitsDuringPotion)
         rodWear(mode, duel)
     }
     BotMode.COMBO -> Report.check("Combo : il boit sa potion et mange une pomme", duel.consumed >= 2, duel.consumed)

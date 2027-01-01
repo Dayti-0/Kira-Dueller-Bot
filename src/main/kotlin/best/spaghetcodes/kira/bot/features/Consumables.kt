@@ -5,7 +5,6 @@ import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
-import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
@@ -41,42 +40,6 @@ object Potions {
         (stack.item as? ItemPotion)?.getEffects(stack).orEmpty()
 
     private val HELPFUL = arrayOf(Potion.damageBoost, Potion.moveSpeed, Potion.regeneration, Potion.resistance, Potion.heal)
-}
-
-/** Jette dans la direction du regard la potion que [select] met en main, puis reprend l'épée. */
-suspend fun ScriptScope.throwPotion(select: () -> Boolean): Boolean {
-    Mouse.stopClicking()
-    Mouse.releaseRight()
-    if (!select()) return false
-    pause(150..300)
-    select()
-    Mouse.rightClick(RandomUtils.randomIntInRange(80, 120))
-    pause(160..240)
-    Inventory.select("sword")
-    return true
-}
-
-/**
- * Jette à ses pieds la potion que [select] met en main. Si l'adversaire est à moins de
- * [safeDistance] blocs, s'en éloigne d'abord, [retreatMaxMs] millisecondes au plus.
- */
-suspend fun ScriptScope.splashAtFeet(
-    safeDistance: Float, retreatMaxMs: Int, distance: () -> Float, select: () -> Boolean
-): Boolean {
-    Movement.stopJumping()
-    if (distance() < safeDistance) {
-        Aim.isFleeing = true
-        Movement.startForward()
-        waitUntil(retreatMaxMs) { distance() >= safeDistance }
-        Aim.isFleeing = false
-    }
-    Movement.stopForward()
-    waitUntil(420) { mc.thePlayer?.onGround == true }
-    lookDown(70..80)
-    val isThrown = throwPotion(select)
-    Aim.heldPitch = null
-    Movement.startForward()
-    return isThrown
 }
 
 /** Baisse tout de suite la tête, et la garde baissée jusqu'à ce que [Aim.heldPitch] soit rendu. */

@@ -16,6 +16,7 @@ import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.Item
 import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.network.play.server.S38PacketPlayerListItem
 import net.minecraft.network.play.server.S45PacketTitle
@@ -110,6 +111,12 @@ class Duel(
     @Volatile var pearls = 0
         private set
     @Volatile var potions = 0
+
+    /** Potions dans lesquelles il a sauté, et coups d'épée reçus une potion à la main ou pendant que la sienne volait. */
+    @Volatile var leaps = 0
+    @Volatile var hitsDuringPotion = 0
+    private var flaskAt = -FLASK_TICKS
+    private var hasLeapt = true
         private set
 
     /** Part reçue, de 0 à 1, de chaque potion de vitesse ou de régénération qui a agi, dans l'ordre. */
@@ -586,6 +593,10 @@ class Duel(
 
     /** Un effet qui dure soudain plus longtemps vient d'une potion jetée. Plus fort, il vient d'une pomme. */
     private fun watchEffects() {
+        if (!hasLeapt && !player.onGround && fightTicks - flaskAt <= FLASK_TICKS) {
+            hasLeapt = true
+            leaps++
+        }
         for ((potion, full) in FULL_TICKS) {
             val left = player.getActivePotionEffect(potion)?.takeIf { it.amplifier == 0 }?.duration ?: 0
             if (left > (effectsLeft[potion.id] ?: 0)) splashes += Splash(potion, left / full)
@@ -883,6 +894,7 @@ class Duel(
                 if (weapon is EntityFishHook) hooksTaken++ else hitsTaken++
                 if (weapon === rival) {
                     swordHitsTaken++
+                    if (player.heldItem?.item is ItemPotion || fightTicks - flaskAt < FLASK_TICKS) hitsDuringPotion++
                     if (isFurious) furyHits++
                     if (player.isBlocking) parriedHits++
                 }
@@ -908,7 +920,11 @@ class Duel(
             is EntityArrow -> if (entity.shootingEntity === player) onShot(entity) else arrowsFaced += ArrowFaced(entity, distance)
             is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
-            is EntityPotion -> if (entity.thrower === player) potions++
+            is EntityPotion -> if (entity.thrower === player) {
+                potions++
+                flaskAt = fightTicks
+                hasLeapt = false
+            }
             is EntitySnowball -> if (entity.thrower === player) snowballs++
         }
     }
@@ -1020,6 +1036,9 @@ class Duel(
 
     private companion object {
         const val TICKS_PER_SECOND = 20
+        /** Vol d'une potion jetée devant soi, avec un peu de marge. */
+        const val FLASK_TICKS = 7
+
         const val MAX_SECONDS = 75
         const val FALL_HEIGHT = 8
 

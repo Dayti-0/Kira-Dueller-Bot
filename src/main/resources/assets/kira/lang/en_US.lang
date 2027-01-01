@@ -434,8 +434,6 @@ kira.param.antiJumpZoneDist=Distance to stop jumping (blocks)
 kira.param.startupJumpDelayMs=Wait before the first jump (ms)
 kira.param.continuousJumpMinIntervalMs=Time between two jumps (ms)
 
-kira.param.feetSplashSafeDistance=Distance to splash a potion at your feet (blocks)
-kira.param.feetSplashRetreatMaxMs=Longest retreat before splashing a potion (ms)
 kira.param.secondRegenGapDelayMs=Wait before the second regeneration (ms)
 
 kira.param.farJumpCooldownMs=Time between two jumps from afar (ms)

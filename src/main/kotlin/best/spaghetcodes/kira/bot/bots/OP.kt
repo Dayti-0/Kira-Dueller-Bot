@@ -19,7 +19,6 @@ import best.spaghetcodes.kira.bot.features.Strafe
 import best.spaghetcodes.kira.bot.features.SwordParry
 import best.spaghetcodes.kira.bot.features.consume
 import best.spaghetcodes.kira.bot.features.lookDown
-import best.spaghetcodes.kira.bot.features.splashAtFeet
 import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
@@ -57,9 +56,12 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     // Potions et repas : un seul à la fois, et rien d'autre pendant ce temps
     private val potion = Script()
     private val meal = Script()
-    private val speed = SplashHealing(Potion.moveSpeed, far = AHEAD_DISTANCE)
-    private val regeneration = SplashHealing(Potion.regeneration, far = AHEAD_DISTANCE)
+    private val speed = SplashHealing(Potion.moveSpeed, isLeaping = true)
+    private val regeneration = SplashHealing(Potion.regeneration, isLeaping = true)
     private var potionAt = 0L
+
+    /** Dernier lancer commencé, même abandonné. */
+    private var potionTriedAt = 0L
     private var speedAt = 0L
     private var regenAt = 0L
     private var mealAt = 0L
@@ -69,7 +71,6 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
     // Déplacement
     private var pushForwardUntil = 0L
-    private var noJumpUntil = 0L
     private var canStrafe = false
 
     override fun onStart() {
@@ -78,10 +79,9 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         Movement.startForward()
         Movement.startSprinting()
         potion.run {
-            pause(220..380)
             waitUntil(800) { mc.thePlayer?.let { it.onGround && it.getVelocity().lengthVector() > RUNNING } == true }
             throwRunning(SPLASH_SPEED)
-            if (distanceToOpponent() >= OPENING_REGEN_DISTANCE) throwRunning(SPLASH_REGENERATION)
+            throwRunning(SPLASH_REGENERATION)
         }
     }
 
@@ -131,9 +131,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         if (!areHandsTaken()) {
             if (distance < 1.5f && !Inventory.isHolding("sword")) Inventory.select("sword")
             if (shouldEat(player, distance)) return eat(opponent, distance)
-            if (distance >= SAFE_THROW_DISTANCE) missingFromAfar(player)?.let { return potion.run { throwRunning(it) } }
-            if (needsSpeed(player)) return potion.run { throwAtFeet(SPLASH_SPEED) }
-            if (needsRegeneration(player)) return potion.run { throwAtFeet(SPLASH_REGENERATION) }
+            if (speed.isSafe(player, opponent)) neededPotion(player, distance)?.let { return potion.run { throwRunning(it) } }
             if (shootBusyOpponent(player, opponent, distance)) return
         }
         // Tant qu'il reste des pommes, manger soigne bien plus vite qu'attendre
@@ -163,6 +161,14 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         get() = !potion.isRunning && !meal.isRunning && !bow.isBusy && !rod.holdsHands && !parry.isActive
 
     // --- Potions
+
+    private fun neededPotion(player: EntityPlayer, distance: Float): Int? = when {
+        now() - potionTriedAt < POTION_GAP_MS -> null
+        distance >= AFAR -> missingFromAfar(player)
+        needsSpeed(player) -> SPLASH_SPEED
+        needsRegeneration(player) -> SPLASH_REGENERATION
+        else -> null
+    }
 
     private fun needsSpeed(player: EntityPlayer): Boolean =
         isPotionAllowed() && !player.isPotionActive(Potion.moveSpeed) && now() - speedAt > 15_000 &&
@@ -199,18 +205,13 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     private suspend fun ScriptScope.throwRunning(potionId: Int) {
         val player = mc.thePlayer ?: return
         val splash = if (potionId == SPLASH_SPEED) speed else regeneration
+        if (!splash.isSafe(player, match.opponent)) return
+        val before = splash.count()
+        potionTriedAt = now()
         splash.start(player, match.opponent, 1)
         waitUntil(THROW_MAX_MS) { !splash.isActive }
-        remember(potionId)
-    }
-
-    /** Jette une potion à ses pieds, à l'écart de l'adversaire. */
-    private suspend fun ScriptScope.throwAtFeet(potionId: Int) {
-        splashAtFeet(params.feetSplashSafeDistance, params.feetSplashRetreatMaxMs, ::distanceToOpponent) {
-            Inventory.selectByDamage(potionId)
-        }
-        remember(potionId)
-        noJumpUntil = now() + 2000
+        // L'adversaire est arrivé trop vite : la potion attendra
+        if (splash.count() < before) remember(potionId)
     }
 
     private fun remember(potionId: Int) {
@@ -288,7 +289,7 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
     /** Saute pour aller plus vite de loin, sauf si l'adversaire peut viser : en l'air, on ne s'écarte plus. */
     private fun updateJump(distance: Float) {
         val canBeAimedAt = opponentWatch.holdsBow || (opponentWatch.holdsRod && distance < 15f)
-        if (distance > 8.8f && speedAt != 0L && now() >= noJumpUntil && !canBeAimedAt) {
+        if (distance > 8.8f && speedAt != 0L && !canBeAimedAt) {
             Movement.startJumping()
         } else {
             Movement.stopJumping()
@@ -318,14 +319,8 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
         /** Durée de l'approche : pas de seconde potion avant. */
         const val OPENING_MS = 5500L
 
-        /** En dessous, l'adversaire arriverait pendant le lancer. */
-        const val OPENING_REGEN_DISTANCE = 19.5f
-
-        /** L'adversaire ne rejoint pas le bot, qui lui tourne le dos, avant que la potion éclate. */
-        const val SAFE_THROW_DISTANCE = 9f
-
-        /** Assez loin pour jeter la potion en courant vers lui. */
-        const val AHEAD_DISTANCE = 16f
+        /** Assez loin pour reprendre une potion avant que l'effet manque. */
+        const val AFAR = 9f
 
         /** Course lancée, en blocs par tick. */
         const val RUNNING = 0.15

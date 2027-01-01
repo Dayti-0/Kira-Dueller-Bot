@@ -63,4 +63,12 @@ class SplashThrowTest {
             assertTrue(thrown.ticks <= 10, "à $speed bloc par tick : ${thrown.ticks} ticks de vol")
         }
     }
+
+    @Test
+    fun `throwing straight ahead and jumping into the potion gives all of it, with or without speed`() {
+        for (pace in listOf(0.28, 0.34, 0.39)) for (pitch in listOf(-5f, -3f, -1f)) {
+            val thrown = SplashThrow.leap(pitch, SplashThrow.Run(speed = pace, pace = pace))
+            assertTrue(thrown.isJumping && thrown.share > 0.95, "à $pace bloc par tick, regard à $pitch° : ${thrown.share} de la potion")
+        }
+    }
 }
