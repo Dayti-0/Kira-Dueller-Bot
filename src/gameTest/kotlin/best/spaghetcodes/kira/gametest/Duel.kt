@@ -983,8 +983,8 @@ class Duel(
         const val DRAIN = 4f
         const val DRAIN_PERIOD = 40
 
-        /** Au-delà, un blocage ne suit plus le coup donné. */
-        const val BLOCK_AFTER_HIT_TICKS = 8
+        /** Au-delà, un blocage ne suit plus le coup donné : touché à son tour, Kira le fait suivre jusqu'à 600 ms (« SwordGuard »). */
+        const val BLOCK_AFTER_HIT_TICKS = 12
 
         /** Dix secondes de régénération II, deux minutes d'absorption. */
         const val HEAD_REGENERATION_TICKS = 200
