@@ -73,6 +73,7 @@ class Tally {
     var healed = 0.0
     var regenLost = 0
     var borderDamage = 0.0
+    var falls = 0
 }
 
 abstract class Flying(val owner: ServerPlayer, speed: Double) {
@@ -232,8 +233,21 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     // --- Ce que demandent les joueurs
 
     fun moved(p: ServerPlayer, x: Double, y: Double, z: Double, yaw: Float, pitch: Float, onGround: Boolean) {
-        if (onGround || y > p.y) p.fall = 0.0 else p.fall += p.y - y
+        if (!onGround && y <= p.y) p.fall += p.y - y else {
+            // Un point de vie par bloc, à partir du quatrième
+            val harm = if (onGround && y <= p.y) p.fall + p.y - y - 3 else 0.0
+            p.fall = 0.0
+            if (harm > 0) fell(p, harm)
+        }
         p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.pitch = pitch; p.onGround = onGround
+    }
+
+    private fun fell(p: ServerPlayer, harm: Double) {
+        val absorbed = minOf(p.absorption, harm)
+        p.absorption -= absorbed
+        p.health = maxOf(0.0, p.health - (harm - absorbed))
+        p.tally.falls++
+        showLife(p)
     }
 
     fun holds(p: ServerPlayer, slot: Int) {

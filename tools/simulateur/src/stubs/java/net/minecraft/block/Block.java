@@ -10,18 +10,19 @@ public class Block {
     public final String name;
     private final Material material;
     public float slipperiness = 0.6f;
-    private final IBlockState state;
+    private final IBlockState[] states = new IBlockState[16];
 
-    public Block(String name, Material m) { this.name = name; material = m; state = new IBlockState(this); }
+    public Block(String name, Material m) { this.name = name; material = m; for (int i = 0; i < states.length; i++) states[i] = new IBlockState(this, i); }
     public Material getMaterial() { return material; }
-    public IBlockState getDefaultState() { return state; }
+    public IBlockState getDefaultState() { return states[0]; }
+    public IBlockState getStateFromMeta(int level) { return states[level]; }
     public String getUnlocalizedName() { return "tile." + name; }
     public boolean isFullCube() { return material.isSolid(); }
     public boolean isFullBlock() { return material.isSolid(); }
     public boolean isOpaqueCube() { return material.isSolid(); }
     public boolean isNormalCube() { return material.isSolid(); }
     public boolean isCollidable() { return material != Material.air && !material.isLiquid(); }
-    public int getMetaFromState(IBlockState s) { return 0; }
+    public int getMetaFromState(IBlockState s) { return s.level; }
     public boolean isReplaceable(World w, BlockPos p) { return material.isReplaceable(); }
     public boolean canPlaceBlockAt(World w, BlockPos p) { return true; }
     public AxisAlignedBB getCollisionBoundingBox(World w, BlockPos p, IBlockState s) {

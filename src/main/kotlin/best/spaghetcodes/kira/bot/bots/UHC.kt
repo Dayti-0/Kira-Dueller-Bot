@@ -46,7 +46,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val legs = LegStrike()
     private val detour = Detour()
     private val bridge = WaterBridge()
-    private val standoff = Standoff(bow)
+    private val standoff = Standoff(bow, rod, opponentWatch)
     private val cover = Cover(opponentWatch)
     private val lowGround = LowGround()
     private val trust = BowTrust()
@@ -93,7 +93,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
 
     override fun gestures() = super.gestures() + ongoing(
-        "seau" to buckets.isActive, "attend-qu'il-descende" to isPerched, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
+        "seau" to buckets.isActive, "attend-qu'il-descende" to (isPerched && !standoff.isBesieging), "assiège-sa-tour" to standoff.isBesieging, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
         "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
         "range-la-barre" to setup.isActive, "mange" to meal.isRunning
@@ -203,9 +203,13 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
     }
 
-    /** Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter. */
+    /**
+     * Une pomme prend 1,6 s : il faut que l'adversaire soit loin, repoussé, ou qu'on puisse l'arrêter. Quand il s'éloigne
+     * pour se soigner, une vie déjà un peu entamée suffit : courir après lui sans manger fait perdre l'avance du bot.
+     */
     private fun isAppleTime(opponent: EntityPlayer, distance: Float, health: Float): Boolean {
         if (!hasEatenFirst && distance >= OPENING_DISTANCE) return true
+        if (health <= CALM_HEALTH && distance >= CALM_DISTANCE) return true
         return health <= params.appleHealth && (distance >= params.appleDistance || opponent.hurtTime >= JUST_HIT + 2)
     }
 
@@ -259,7 +263,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         }
     }
 
-    /** L'épée ne l'atteint pas : le bot s'écarte, lui tire dessus s'il le voit, et attend qu'il redescende. */
+    /** L'épée ne l'atteint pas : le bot lui tire dessus, le fait tomber à la canne, ou attend qu'il redescende. */
     override fun waitsForOpponent(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
         if (!isPerched) return false
         standoff.tick(player, opponent, distance)
@@ -339,6 +343,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
         /** Assez loin pour manger une pomme avant le premier contact. */
         const val OPENING_DISTANCE = 22f
+
+        /** Vie et distance où manger tranquille. En simulation, 17 points ou 10 blocs font gagner moins de duels. */
+        const val CALM_HEALTH = 16f
+        const val CALM_DISTANCE = 8f
 
         /** Ticks rouges restants chez un adversaire tout juste touché : il recule et ne peut pas frapper. */
         const val JUST_HIT = 6
