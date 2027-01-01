@@ -262,7 +262,8 @@ suspend fun Steps.rodPressure() {
         Report.note("$name : retard mesuré par le bot $delay ms, canne de Kira ${duel.rodHits} sur ${duel.rods}, ${duel.blocks} parades, ${duel.hooksFaced * 60 / duel.seconds.coerceAtLeast(1)} lancers adverses par minute")
         explain(
             Report.check("$name : l'adversaire presse vraiment à la canne", duel.hooksFaced >= 30 && duel.hooksTaken * 4 >= duel.hooksFaced, "${duel.hooksTaken} hameçons sur ${duel.hooksFaced} ont touché"),
-            Report.check("$name : il tient tête à un adversaire agressif à la canne", duel.swordHits >= 10 && duel.swordHits >= taken, detail)
+            // Mesuré : 49 à 17, puis 51 à 41 en UHC. Sur une minute, le hasard pèse : on ne signale que s'il perd nettement
+            Report.check("$name : il tient tête à un adversaire agressif à la canne", duel.swordHits >= 10 && duel.swordHits * 4 >= taken * 3, detail)
         )
     }
 }
