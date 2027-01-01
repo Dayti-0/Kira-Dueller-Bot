@@ -2,8 +2,12 @@ package simulateur
 
 import best.spaghetcodes.kira.bot.features.PotionSwirls
 import net.minecraft.client.multiplayer.WorldClient
+import net.minecraft.init.Blocks
+import net.minecraft.item.Item
 import net.minecraft.potion.Potion
+import net.minecraft.util.BlockPos
 import net.minecraft.util.MathHelper
+import net.minecraft.util.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -63,6 +67,12 @@ data class Style(
     /** Blocs de chaque côté de lui, là-haut. */
     val towerReach: Int = 0,
 
+    /** Chance, quand Kira arrive sur lui, de lui barrer la route avec des planches. Il reste ensuite derrière. */
+    val planks: Double = 0.0,
+
+    /** Secondes qu'il reste derrière ses planches quand Kira n'y vient pas. */
+    val stay: Double = 6.0,
+
     /** Ce que valent ses coups par rapport à ceux de Kira : pour comparer deux façons de jouer, rien ne vaut un duel serré. */
     val strength: Double = 1.0
 ) {
@@ -87,6 +97,8 @@ data class Style(
             "tap" -> style.copy(tap = value)
             "tower" -> style.copy(tower = value.toInt())
             "reach" -> style.copy(towerReach = value.toInt())
+            "planks" -> style.copy(planks = value)
+            "stay" -> style.copy(stay = value)
             "bow" -> style.copy(bowFrom = value)
             "flee" -> style.copy(flee = value)
             "strength" -> style.copy(strength = value)
@@ -107,13 +119,16 @@ object Styles {
 
     /** Celui qui attend sur sa tour que la bordure fasse le travail. */
     val percher = Style("tour", rodShare = 0.5, aim = 4.0, tower = 9)
-    val all = listOf(rodder, standard, kiter, rusher, archer, dodger, percher)
+
+    /** Il pose ses planches devant Kira, l'attend au coin et le frappe quand il en sort. Lancer avec « -Dplanks=true ». */
+    val builder = Style("planches", rodShare = 0.5, chain = 0.3, castDistance = 3.4..8.5, aim = 3.5, cps = 11.0, advance = 0.6, retreat = 0.2, tap = 0.8, bowFrom = 9.0, planks = 0.5)
+    val all = listOf(builder, rodder, standard, kiter, rusher, archer, dodger, percher)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
 class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val style: Style) : Client(server, self, world) {
 
-    private enum class Act { FREE, CAST, FLY, HEAD, FLEE, APPLE, BOW }
+    private enum class Act { FREE, CAST, FLY, HEAD, FLEE, APPLE, BOW, WALL }
 
     private var act = Act.FREE
     private var step = 0
@@ -140,6 +155,25 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private var tapUntil = 0
     private var isHopping = true
     private var retreatTo = 0.0
+
+    // Ses planches : cases à poser, milieu de son abri, et moment où il en sort
+    private val cells = ArrayDeque<BlockPos>()
+    private var home: Vec3? = null
+    private var homeUntil = 0
+    private var wallAfter = 0
+    private var wasHidden = false
+    private var eatsNext = false
+    private val sees get() = seenSide != null
+
+    /** Côté de Kira qui dépasse des planches : 0 pour son milieu, ou null s'il est caché. */
+    private var seenSide: Double? = 0.0
+
+    private fun findSide(): Double? {
+        val across = atan2(him.posZ - me.posZ, him.posX - me.posX) + Math.PI / 2
+        return SIDES.firstOrNull {
+            world.rayTraceBlocks(Vec3(me.posX, me.posY + 1.62, me.posZ), Vec3(him.posX + cos(across) * it, him.posY + 1.3, him.posZ + sin(across) * it)) == null
+        }
+    }
 
     /** Encore en haut de sa tour. Une fois tombé, il se bat comme les autres. */
     private val isUp get() = style.tower > 0 && me.posY - him.posY > 2.4 && me.onGround
@@ -172,6 +206,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         val aim = style.aim * if (me.isPotionActive(Potion.blindness)) BLIND_AIM else if (PotionSwirls.INVISIBILITY in PotionSwirls.of(him)) UNSEEN_AIM else 1.0
         errorYaw = errorYaw * SWAY + Chance.nextGaussian() * aim * sqrt(1 - SWAY * SWAY)
         errorPitch = errorPitch * SWAY + Chance.nextGaussian() * aim * 0.6 * sqrt(1 - SWAY * SWAY)
+        if (home != null && ticks > homeUntil) home = null
         val isThrowing = act == Act.CAST
         val isShooting = act == Act.BOW
         val ahead = when {
@@ -179,8 +214,10 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             isShooting -> (distance / 2.8 + style.delayMs * 2 / 50 + 2) * lead
             else -> 1.0
         }
-        val x = him.posX + speedX * ahead - me.posX
-        val z = him.posZ + speedZ * ahead - me.posZ
+        if (style.planks > 0) seenSide = findSide()
+        val across = atan2(him.posZ - me.posZ, him.posX - me.posX) + Math.PI / 2
+        val x = him.posX + speedX * ahead - me.posX + cos(across) * (seenSide ?: 0.0)
+        val z = him.posZ + speedZ * ahead - me.posZ + sin(across) * (seenSide ?: 0.0)
         val drop = if (isThrowing) 0.018 * flight(distance).let { it * it } else if (isShooting) 0.0035 * distance * distance else 0.0
         val y = him.posY + 1.1 + drop - (me.posY + 1.62)
         // De près, la même erreur de main vise encore le corps : il est plus large à l'écran
@@ -228,12 +265,20 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
                 2 -> rightClick()
                 in 4..9 -> { hold(Kit.SWORD); act = Act.FREE; mealAfter = ticks + between(70, 110) }
             }
-            Act.FLEE -> if (distance >= SAFE_RANGE || step > 60) start(Act.APPLE)
+            // Ses planches derrière lui, il se retourne et mange
+            Act.FLEE -> if (distance >= SAFE_RANGE || step > 60) {
+                if (style.planks > 0 && count(Kit.PLANKS) > 4) { planWall(); start(Act.WALL); eatsNext = true } else start(Act.APPLE)
+            }
             Act.APPLE -> {
                 hold(Kit.APPLES)
                 if (step == 1) ends = count(Kit.APPLES)
                 holdsUse = step > 1
                 if (count(Kit.APPLES) < ends || step > 60) { holdsUse = false; hold(Kit.SWORD); act = Act.FREE; mealAfter = ticks + between(70, 110) }
+            }
+            Act.WALL -> {
+                hold(Kit.PLANKS)
+                if (step % PLANK_TICKS == 0) cells.removeFirstOrNull()?.let(::lay)
+                if (cells.isEmpty() || distance < AMBUSH_RANGE) { hold(Kit.SWORD); act = Act.FREE; if (eatsNext) start(Act.APPLE); eatsNext = false }
             }
             Act.BOW -> {
                 hold(Kit.BOW)
@@ -247,8 +292,21 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (!hasOpened && distance > 20 && count(Kit.APPLES) > 0) { hasOpened = true; return start(Act.APPLE) }
         if (ticks >= mealAfter) {
             if (life <= style.headAt && count(Kit.HEADS) > 0) return start(Act.HEAD)
-            val isCalm = distance > 5.5 || him.hurtTime > 5
+            val isCalm = distance > 5.5 || him.hurtTime > 5 || home != null && !sees
             if (count(Kit.APPLES) > 0 && (life <= style.appleAt && isCalm || life <= 5)) return start(if (Chance.nextDouble() < style.flee) Act.FLEE else Act.APPLE)
+        }
+        if (style.planks > 0 && ticks >= wallAfter && distance in WALL_RANGE && sees && count(Kit.PLANKS) > 4 && isComing(distance)) {
+            wallAfter = ticks + between(15, 45)
+            if (Chance.nextDouble() < style.planks) { planWall(); return start(Act.WALL) }
+        }
+        // Derrière ses planches, il garde l'épée en main, et lance sa canne dès que Kira en sort
+        if (home != null) {
+            if (!sees) { wasHidden = true; return }
+            if (wasHidden && distance < HOME_RANGE) {
+                wasHidden = false
+                if (distance > 3.6 && Chance.nextDouble() < AMBUSH_ROD) { lead = 0.3; return start(Act.CAST) }
+                fightsUntil = ticks + between(12, 20)
+            }
         }
         // Touché, il casse l'enchaînement d'un coup de canne avant que Kira ne revienne
         val hasRod = count(Kit.ROD) > 0
@@ -261,6 +319,27 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             return start(Act.CAST)
         }
         if (distance > style.bowFrom && count(Kit.ARROWS) > 0 && Chance.nextDouble() < 0.3) { lead = 0.9 + Chance.nextGaussian() * 0.2; start(Act.BOW) }
+    }
+
+    private fun isComing(distance: Double) = (speedX * (me.posX - him.posX) + speedZ * (me.posZ - him.posZ)) / distance > 0.1
+
+    /** Une ou deux colonnes de deux planches, à un bloc et demi devant lui. */
+    private fun planWall() {
+        val toward = atan2(him.posZ - me.posZ, him.posX - me.posX)
+        cells.clear()
+        fun column(x: Double, z: Double) { for (y in 0..1) cells += BlockPos(Math.floor(x).toInt(), FLOOR + y, Math.floor(z).toInt()) }
+        val x = me.posX + cos(toward) * WALL_AHEAD
+        val z = me.posZ + sin(toward) * WALL_AHEAD
+        column(x, z)
+        if (Chance.nextDouble() < 0.6) { val to = if (Chance.nextDouble() < 0.5) 1 else -1; column(x - sin(toward) * to, z + cos(toward) * to) }
+        home = Vec3(me.posX, me.posY, me.posZ)
+        homeUntil = ticks + (style.stay * 20).toInt()
+    }
+
+    private fun lay(cell: BlockPos) {
+        if (world.getBlockState(cell).block !== Blocks.air) return
+        me.swingItem()
+        send { places(self, Item.getItemFromBlock(Blocks.planks), cell) }
     }
 
     private fun strikeIfAimed() {
@@ -280,6 +359,8 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (style.refuses) return keepAway(distance)
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
         if (act == Act.FLEE) return 1.0 to 0.0
+        home?.let { return holdHome(it, distance) }
+        if (style.planks > 0 && !sees && act != Act.APPLE && act != Act.WALL) return aroundWall(distance)
         // Au bord du vide, il revient vers le milieu, sauf si Kira est de l'autre côté
         if (Kit.isPlatform && hypot(me.posX, me.posZ) > NEAR_VOID) return (if (me.posX * (him.posX - me.posX) + me.posZ * (him.posZ - me.posZ) < 0) 1.0 else -1.0) to 0.0
         if (act == Act.APPLE) return -1.0 to side.toDouble()
@@ -292,6 +373,34 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         }
         if (drive < 0 && abs(me.posX) + abs(me.posZ) > EDGE) drive = 1
         return drive.toDouble() to (if (drive == 0 && side == 0) 1 else side).toDouble()
+    }
+
+    /** Derrière ses planches, il attend Kira, lui saute dessus à portée d'épée, et revient. */
+    private fun holdHome(home: Vec3, distance: Double): Pair<Double, Double> {
+        if (act != Act.WALL && act != Act.APPLE && sees && distance < AMBUSH_RANGE) {
+            this.home = null
+            fightsUntil = maxOf(fightsUntil, ticks + 15)
+            return 1.0 to side.toDouble()
+        }
+        if (distance < HOME_RANGE) homeUntil = maxOf(homeUntil, ticks + (style.stay * 20).toInt())
+        // De l'autre côté de ses planches, par rapport à Kira
+        val away = atan2(home.zCoord - him.posZ, home.xCoord - him.posX)
+        val dx = home.xCoord + cos(away) * 0.8 - me.posX
+        val dz = home.zCoord + sin(away) * 0.8 - me.posZ
+        if (hypot(dx, dz) < 0.5) return 0.0 to side.toDouble()
+        val turn = atan2(dz, dx) - Math.toRadians(me.rotationYaw + 90.0)
+        return Math.round(cos(turn)).toDouble() to -Math.round(sin(turn)).toDouble()
+    }
+
+    /** Des planches lui cachent Kira : il les contourne du côté le plus court. */
+    private fun aroundWall(distance: Double): Pair<Double, Double> {
+        val from = atan2(me.posZ - him.posZ, me.posX - him.posX)
+        val turn = (1..12).flatMap { listOf(it, -it) }.firstOrNull {
+            val angle = from + it * Math.PI / 12
+            world.rayTraceBlocks(Vec3(him.posX + cos(angle) * distance, me.posY + 1.3, him.posZ + sin(angle) * distance), Vec3(him.posX, him.posY + 1.3, him.posZ)) == null
+        } ?: 1
+        // Face à Kira, aller à gauche augmente l'angle
+        return 1.0 to (if (turn > 0) 1.0 else -1.0)
     }
 
     /** Recule vers là où il reste de la place, sans tourner le dos à Kira. */
@@ -315,6 +424,19 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         const val KEPT_FROM = 7.5
         const val KEPT_TO = 9.5
         val WALL = HALF - 1
+
+        /** Distances où il pose ses planches, place de la première devant lui, et ticks entre deux planches. */
+        val WALL_RANGE = 6.5..11.0
+        const val WALL_AHEAD = 1.5
+        const val PLANK_TICKS = 3
+
+        /** Distance où il sort frapper Kira, et où il l'attend encore ; part des sorties de Kira qu'il reçoit à la canne. */
+        const val AMBUSH_RANGE = 5.5
+        const val HOME_RANGE = 7.0
+        const val AMBUSH_ROD = 0.3
+
+        /** Milieu et bords du corps de Kira. */
+        val SIDES = listOf(0.0, 0.3, -0.3)
 
         const val SWAY = 0.85
         const val FOLLOW = 0.55

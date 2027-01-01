@@ -68,6 +68,9 @@ class Detour {
         return true
     }
 
+    /** Il suit son chemin sans quitter l'adversaire des yeux : il peut lancer sa canne en marchant. */
+    fun watches(distance: Float): Boolean = isRunning && !isLeaping && distance <= WATCH_DISTANCE
+
     fun stop() {
         jumping = null
         isLeaping = false
@@ -106,12 +109,16 @@ class Detour {
 
     /**
      * Un mur ou un escalier barre la ligne droite : en fait le tour, sans grimper, si ce n'est pas trop long. Casser le
-     * mur ou sauter dessus laisserait frapper l'adversaire.
+     * mur ou sauter dessus laisserait frapper l'adversaire. Même quand il le voit déjà : foncer droit sur lui le ferait
+     * buter contre le coin.
      */
     private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, ground: Double): Boolean {
-        if (distance <= FIGHT_DISTANCE && player.canEntityBeSeen(opponent)) return false
         val map = mapAround(player, ground, STEP)
-        if (!map.isWallOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) return false
+        // Le mur auquel l'adversaire est adossé ne barre rien
+        val share = (1 - BEHIND / distance).coerceAtLeast(0.0)
+        val nearX = player.posX + (opponent.posX - player.posX) * share
+        val nearZ = player.posZ + (opponent.posZ - player.posZ) * share
+        if (!map.isWallOnWay(player.posX, player.posZ, nearX, nearZ, 0.0)) return false
         val around = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
         val length = around.sumOf { hypot(it.to.centerX - it.from.centerX, it.to.centerZ - it.from.centerZ) }
         if (around.isEmpty() || length > distance * MAX_STRETCH + MAX_EXTRA) return false
@@ -330,12 +337,15 @@ class Detour {
         const val CLIMB = 1.0
         const val MAX_DROP = 3.0
 
-        /** De plus près, s'il voit l'adversaire, il se bat au lieu de chercher un chemin. */
+        /** De plus près, s'il voit l'adversaire, il se bat au lieu de contourner l'eau. */
         const val FIGHT_DISTANCE = 4f
 
         /** Tour le plus long qu'il accepte de faire pour éviter un mur : au-delà, mieux vaut le casser ou monter dessus. */
         const val MAX_STRETCH = 1.4f
         const val MAX_EXTRA = 8f
+
+        /** Derniers blocs de la ligne droite où un mur est forcément à côté de l'adversaire, pas devant lui. */
+        const val BEHIND = 0.5
 
         /** Plus loin, l'eau aura le temps d'être reprise, et l'arc sert encore. */
         const val WATER_AHEAD = 7.0

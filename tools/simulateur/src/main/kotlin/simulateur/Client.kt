@@ -54,7 +54,7 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         world.playerEntities += him
     }
 
-    private fun send(action: Server.() -> Unit) = self.up.send(now) { server.action() }
+    protected fun send(action: Server.() -> Unit) = self.up.send(now) { server.action() }
 
     /** Les messages du serveur arrivent entre deux ticks. */
     fun receive(now: Double) {
@@ -107,7 +107,7 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         when (stack.item) {
             is ItemSword, is ItemFood, Items.milk_bucket -> me.setItemInUse(stack, stack.maxItemUseDuration)
             is ItemPotion -> if (!ItemPotion.isSplash(stack.itemDamage)) me.setItemInUse(stack, stack.maxItemUseDuration)
-            Items.flint_and_steel, Items.fire_charge, Item.getItemFromBlock(Blocks.tnt) -> useOnBlock(stack)
+            Items.flint_and_steel, Items.fire_charge, Item.getItemFromBlock(Blocks.tnt), Item.getItemFromBlock(Blocks.planks) -> useOnBlock(stack)
             Items.bow -> if (Kit.arrowSlot(me.inventory.mainInventory) >= 0) me.setItemInUse(stack, stack.maxItemUseDuration)
             Items.fishing_rod -> me.swingItem()
         }

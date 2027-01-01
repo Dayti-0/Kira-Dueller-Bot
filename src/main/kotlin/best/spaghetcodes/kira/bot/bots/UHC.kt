@@ -63,8 +63,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     override fun canShoot(player: EntityPlayer, opponent: EntityPlayer): Boolean =
         player.canEntityBeSeen(opponent) && !FireAvoidance.isInLava(player) && (!isPerched || standoff.isInView(player, opponent))
 
-    /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. */
-    override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
+    /** L'hameçon s'arrête sur ses planches : pendant ce temps, mieux vaut les casser. Arrêté dans un coin, mieux vaut garder les mains libres pour l'y enfermer. */
+    override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        player.canEntityBeSeen(opponent) && !canTrap(player, opponent)
 
     /** Deux flèches ratées de suite : il les esquive, et bander l'arc le laisse prendre de l'écart. */
     override val isBowWorthIt: Boolean
@@ -235,7 +236,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     /** L'adversaire est immobile dans un coin, et le bot a de quoi l'y enfermer. */
     private fun isTrapWorthIt(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        canUseLava(opponent) && distance <= LAVA_DISTANCE.endInclusive && buckets.hasWater && Inventory.find { Cover.isPlank(it) && it.stackSize >= TRAP_PLANKS } >= 0 &&
+        distance <= LAVA_DISTANCE.endInclusive && canTrap(player, opponent)
+
+    private fun canTrap(player: EntityPlayer, opponent: EntityPlayer): Boolean =
+        canUseLava(opponent) && buckets.hasWater && Inventory.find { Cover.isPlank(it) && it.stackSize >= TRAP_PLANKS } >= 0 &&
             Corner.around(opponent) != null && opponent.posY - player.posY in -LEVEL..LEVEL
 
     private fun canUseLava(opponent: EntityPlayer): Boolean =
@@ -273,6 +277,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     // --- La lave au sol
 
     override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+        val isWaterFine = bridge.isDrying || bridge.isAhead
+        // S'arrêter de contourner le temps de l'hameçon le laisserait contre les planches
+        if (rod.isBusy && !bow.isBusy && detour.watches(distance)) return detour.tick(player, opponent, distance, isWaterFine)
         if (isBusy() || parry.isActive || Mouse.isRightDown) return false
         if (cover.tick(player, opponent, distance)) {
             detour.stop()
@@ -280,7 +287,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         }
         // Le chemin mènerait à ses pieds, là où l'épée ne l'atteint pas
         if (isPerched) return false
-        return detour.tick(player, opponent, distance, bridge.isDrying || bridge.isAhead)
+        if (!detour.tick(player, opponent, distance, isWaterFine)) return false
+        // L'adversaire attend à la sortie des planches, souvent canne en main : lancer la sienne dès qu'il dépasse
+        if (detour.watches(distance)) tryRod(player, opponent, distance)
+        return true
     }
 
     /** Un coup reçu, ou un pas de trop, et le bot serait dedans : il s'en écarte, sauf quand il suit déjà un chemin sûr. */
@@ -344,9 +354,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         /** Assez loin pour manger une pomme avant le premier contact. */
         const val OPENING_DISTANCE = 22f
 
-        /** Vie et distance où manger tranquille. En simulation, 17 points ou 10 blocs font gagner moins de duels. */
-        const val CALM_HEALTH = 16f
-        const val CALM_DISTANCE = 8f
+        /** Vie et distance où manger tranquille. En simulation, 16 points ou 8 blocs font gagner moins de duels. */
+        const val CALM_HEALTH = 18f
+        const val CALM_DISTANCE = 7f
 
         /** Ticks rouges restants chez un adversaire tout juste touché : il recule et ne peut pas frapper. */
         const val JUST_HIT = 6

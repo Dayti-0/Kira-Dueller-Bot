@@ -671,6 +671,16 @@ suspend fun Steps.uhcLavaAssault() {
     )
 }
 
+/** Un adversaire qui se cache sans cesse derrière des planches : il les contourne, et lance sa canne en chemin. */
+suspend fun Steps.uhcHideouts() {
+    val duel = scene(BotMode.UHC, Scene.BUILDER, seconds = 60) { it.hideouts >= 10 && it.rodsAroundHideout >= 2 } ?: return
+    val detail = "${duel.hideouts} abris en ${duel.seconds} s, ${duel.swordHits} coups donnés contre ${duel.hitsTaken + duel.comboHitsTaken} reçus"
+    explain(
+        Report.check("UHC : il rejoint l'adversaire caché derrière ses planches", duel.hideouts >= 4 && duel.swordHits >= duel.hideouts, detail),
+        Report.check("UHC : il lance sa canne en contournant les planches", duel.rodsAroundHideout >= 1, "${duel.rodsAroundHideout} lancers sur ${duel.rods}")
+    )
+}
+
 /** Sans flèches face à un archer, il pose ses planches et attend derrière au lieu d'avancer sous les tirs. */
 suspend fun Steps.uhcSiege() {
     val duel = scene(BotMode.UHC, Scene.SIEGE, seconds = 60) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return

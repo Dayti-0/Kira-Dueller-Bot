@@ -1,12 +1,14 @@
 package simulateur
 
 import best.spaghetcodes.kira.bot.BotMode
+import net.minecraft.init.Blocks
 import net.minecraft.init.Items
+import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
 
 /**
- * Les affaires du mode simulé. Le kit d'UHC est rangé comme dans les duels enregistrés, sans les seaux ni les planches :
- * le terrain reste plat. Celui d'OP n'a pas ses potions, et celui de Classic n'a que l'épée, la canne et l'arc. En Combo, il
+ * Les affaires du mode simulé. Le kit d'UHC est rangé comme dans les duels enregistrés, sans les seaux. Ses planches
+ * et sa hache n'y sont qu'avec « -Dplanks=true ». Celui d'OP n'a pas ses potions, et celui de Classic n'a que l'épée, la canne et l'arc. En Combo, il
  * reste l'épée et les pommes ; en NoDebuff et en Boxing, l'épée seule ; en Sumo, rien ;
  * en Blitz, les objets du kit choisi, voir [BlitzStock]. « -Drod=true » y ajoute une canne.
  */
@@ -17,6 +19,9 @@ object Kit {
     private val isPlain = mode in setOf(BotMode.BOXING, BotMode.NODEBUFF, BotMode.BLITZ, BotMode.SUMO, BotMode.COMBO)
     private val hasApples = isUhc || mode == BotMode.OP || mode == BotMode.COMBO
     private val arrows = System.getProperty("arrows")?.toInt() ?: if (isPlain) 0 else if (hasApples) 16 else 5
+
+    /** Des planches et une hache pour chacun, en UHC. */
+    private val hasPlanks = isUhc && System.getProperty("planks") == "true"
 
     /** Le premier à ce nombre de coups gagne, ou 0. */
     val hitsToWin = if (mode == BotMode.BOXING) 100 else 0
@@ -35,6 +40,8 @@ object Kit {
 
     const val SWORD = 0
     const val ROD = 1
+    const val PLANKS = 3
+    const val AXE = 4
     const val HEADS = 5
     const val APPLES = 7
     const val BOW = 8
@@ -43,6 +50,7 @@ object Kit {
     fun items(name: String): Array<ItemStack?> = if (isBlitz) BlitzStock.items(name) else arrayOfNulls<ItemStack>(36).also {
         if (!isPlatform) it[SWORD] = ItemStack(Items.diamond_sword)
         if (!isPlain || System.getProperty("rod") == "true") it[ROD] = ItemStack(Items.fishing_rod)
+        if (hasPlanks) { it[PLANKS] = ItemStack(Item.getItemFromBlock(Blocks.planks), 64); it[AXE] = ItemStack(Items.diamond_axe) }
         if (isUhc) it[HEADS] = ItemStack(Items.skull, 3, 3)
         if (hasApples) it[APPLES] = ItemStack(Items.golden_apple, 6)
         if (!isPlain) it[BOW] = ItemStack(Items.bow)

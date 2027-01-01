@@ -113,6 +113,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
             scene == Scene.RODDER -> press(target)
+            scene == Scene.BUILDER -> ambush(target)
             else -> fight(target)
         }
         onUpdateEntity()
@@ -278,6 +279,17 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         fishEntity?.setDead()
         worldObj.spawnEntityInWorld(EntityFishHook(worldObj, this))
         swingItem()
+    }
+
+    /** Derrière ses planches, il attend l'épée en main. Dès que le joueur en sort, il le presse. */
+    private fun ambush(target: EntityPlayerMP) {
+        if (canEntityBeSeen(target)) return press(target)
+        rest()
+        fishEntity?.setDead()
+        hold(Items.iron_sword)
+        rotationYaw = Math.toDegrees(atan2(target.posZ - posZ, target.posX - posX)).toFloat() - 90f
+        rotationYawHead = rotationYaw
+        rotationPitch = 0f
     }
 
     /** Presse le joueur à la canne, et finit à l'épée. */

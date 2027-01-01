@@ -199,6 +199,14 @@ class Duel(
         private set
     private var assaultPlace: BlockPos? = null
 
+    /** Abris dressés par l'adversaire dans [Scene.BUILDER], et fois où le joueur a lancé sa canne en les contournant. */
+    @Volatile var hideouts = 0
+        private set
+    @Volatile var rodsAroundHideout = 0
+        private set
+    private val hideout = mutableListOf<BlockPos>()
+    private var hideoutAt = 0
+
     /** Planches que le joueur a cassées dans le mur de [Scene.SHIELD]. */
     @Volatile var shieldBroken = 0
         private set
@@ -693,6 +701,32 @@ class Duel(
         assaults++
     }
 
+    /** Deux piles de deux planches, à deux blocs devant l'adversaire. Les précédentes disparaissent. */
+    private fun buildHideout() {
+        if (fightTicks - hideoutAt < HIDEOUT_PERIOD || !rival.onGround || distance !in HIDEOUT_DISTANCES) return
+        hideout.forEach { if (world.getBlockState(it).block === Blocks.planks) world.setBlockToAir(it) }
+        hideout.clear()
+        val x = (player.posX - rival.posX) / distance
+        val z = (player.posZ - rival.posZ) / distance
+        for (side in 0..1) for (y in 0..1) {
+            hideout += BlockPos(rival.posX + x * HIDEOUT_GAP - z * side, rules.center.y + y + 0.01, rival.posZ + z * HIDEOUT_GAP + x * side)
+        }
+        hideout.forEach { if (world.isAirBlock(it)) world.setBlockState(it, Blocks.planks.defaultState) }
+        hideoutAt = fightTicks
+        hideouts++
+    }
+
+    /** Des planches barrent encore la ligne droite vers l'adversaire, sur la largeur du corps. */
+    private fun isHideoutOnWay(): Boolean {
+        val x = (rival.posX - player.posX) / distance
+        val z = (rival.posZ - player.posZ) / distance
+        return listOf(-0.3, 0.0, 0.3).any {
+            val from = Vec3(player.posX - z * it, rules.center.y + 0.5, player.posZ + x * it)
+            val to = Vec3(rival.posX - z * it, rules.center.y + 0.5, rival.posZ + x * it)
+            world.rayTraceBlocks(from, to, false, true, false) != null
+        }
+    }
+
     private fun followPlayer() {
         val place = Vec3(player.posX, 0.0, player.posZ)
         walked += hypot(place.xCoord - lastPlace.xCoord, place.zCoord - lastPlace.zCoord)
@@ -825,6 +859,7 @@ class Duel(
             }
             Scene.ABLAZE -> setAlight()
             Scene.LAVA_ASSAULT -> pourOnPlayer()
+            Scene.BUILDER -> buildHideout()
             Scene.FURY -> furyTick()
             Scene.MONSTERS -> eggsLeft = player.inventory.mainInventory.sumOf { if (it?.item === Items.spawn_egg) it.stackSize else 0 }
             else -> {}
@@ -918,7 +953,10 @@ class Duel(
         if (state != State.FIGHTING) return
         when (entity) {
             is EntityArrow -> if (entity.shootingEntity === player) onShot(entity) else arrowsFaced += ArrowFaced(entity, distance)
-            is EntityFishHook -> if (entity.angler === player) rods++ else hooksFaced++
+            is EntityFishHook -> if (entity.angler === player) {
+                rods++
+                if (scene == Scene.BUILDER && isHideoutOnWay()) rodsAroundHideout++
+            } else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
             is EntityPotion -> if (entity.thrower === player) {
                 potions++
@@ -1091,6 +1129,11 @@ class Duel(
         const val ASSAULT_PERIOD = 80
         const val ASSAULT_TICKS = 40
         const val ALIGHT_SECONDS = 8
+
+        /** Un abri toutes les quatre secondes, si le joueur est à bonne distance, et sa place devant l'adversaire. */
+        const val HIDEOUT_PERIOD = 80
+        val HIDEOUT_DISTANCES = 4.5..12.0
+        const val HIDEOUT_GAP = 1.8
 
         /** Durée du recul après un coup. */
         const val PUSH_TICKS = 10
