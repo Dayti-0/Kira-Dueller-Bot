@@ -79,6 +79,8 @@ class Duel:
                     self.terrain.append((int(cells[1]), *map(int, cells[2:5]), cells[5].split('/')))
                 elif line.startswith('=barre'):
                     self.bar.append((int(cells[1]), cells[2]))
+                elif line.startswith('=objets'):
+                    self.info.append(f'objets : {cells[2]}')
                 elif line.startswith('=ping'):
                     self.pings.append(cells[2:4])
                 elif line.startswith('ms;'):
@@ -188,7 +190,7 @@ class Duel:
         casts, shots = self.thrown()
         lines = [f'== {self.name} : {last.ms / 1000:.0f} s, {given} coups donnés ({clicks} clics sur lui), {taken} reçus, '
                  f'{casts} cannes, {shots} flèches, délai {statistics.median(x.delay for x in t):.0f} ms']
-        lines += [f'   {x}' for x in self.info if x.startswith('kit')]
+        lines += [f'   {x}' for x in self.info if x.startswith(('kit', 'objets'))]
         # Le dernier tick peut déjà montrer les vies remises à plein
         end = t[-3] if len(t) > 3 else last
         lines.append(f'   fin : vie {end.life:.1f}' + (f' contre {end.his_life:.1f}' if end.him else ''))

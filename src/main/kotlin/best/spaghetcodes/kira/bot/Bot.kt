@@ -20,6 +20,7 @@ import best.spaghetcodes.kira.bot.control.QueueController
 import best.spaghetcodes.kira.bot.control.Reconnector
 import best.spaghetcodes.kira.bot.control.Taunt
 import best.spaghetcodes.kira.bot.features.ArrowWatch
+import best.spaghetcodes.kira.bot.features.KitItems
 import best.spaghetcodes.kira.bot.features.KitPicker
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.BorderGuard
@@ -366,7 +367,9 @@ object Bot {
         if (kit != null) {
             match.kit = kit
             kitPicker.onRecognized(kit)
-            KiraLog.info("Kit reconnu : ${kit.displayName}")
+            KiraLog.info("Kit reconnu : ${kit.displayName}. ${BlitzPlan.of(kit).strategy}")
+            val unknown = items.filter { KitItems.useOf(it) == null }
+            if (unknown.isNotEmpty()) KiraLog.warn("Objets dont le bot ne sait pas se servir : ${unknown.sorted().joinToString(" ")}")
         } else if (Clock.now() - match.startedAt > KIT_TIMEOUT_MS) {
             match.isKitUnknown = true
             match.kit = kitPicker.picked

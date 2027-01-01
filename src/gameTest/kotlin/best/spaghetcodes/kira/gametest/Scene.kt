@@ -134,6 +134,12 @@ enum class Scene {
     /** En Blitz, trois creepers attendent au milieu du terrain, et le joueur a des œufs d'araignée et des boules de neige. */
     MONSTERS,
 
-    /** Comme [DRAINED], mais en Blitz et avec le kit Laitier : quatre petites potions de soin à jeter. */
-    MILKMAN
+    /** Comme [DRAINED], mais en Blitz et avec le kit Paladin : trois petites potions de soin à jeter. */
+    PALADIN,
+
+    /** En Blitz, le joueur a le kit Laitier et reste blessé. Au bout de cinq secondes, il est empoisonné : seul le lait l'en guérit. */
+    MILKMAN,
+
+    /** En Blitz, le joueur a le kit Rogue : trois potions de faiblesse pour l'adversaire, trois de vitesse pour lui. */
+    ROGUE
 }

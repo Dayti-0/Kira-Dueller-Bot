@@ -7,10 +7,12 @@ import net.minecraft.init.Items
 import net.minecraft.inventory.InventoryBasic
 import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
+import net.minecraft.potion.Potion
 
-/** Trois des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Quatre des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
     ARMORER(
         "Armurier",
@@ -34,10 +36,18 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
     MILKMAN(
         "Laitier",
         listOf(
-            ItemStack(Items.iron_axe).apply { addEnchantment(Enchantment.sharpness, 1) }, ItemStack(Items.potionitem, 4, SPLASH_HEALING),
+            ItemStack(Items.iron_axe).apply { addEnchantment(Enchantment.sharpness, 1) }, splashOfMilk(4),
             ItemStack(Items.milk_bucket), ItemStack(Items.stone_sword), ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.iron_boots)
+    ),
+    PALADIN(
+        "Paladin",
+        listOf(
+            ItemStack(Items.iron_sword), ItemStack(Items.potionitem, 3, SPLASH_HEALING), ItemStack(Items.stone_axe),
+            ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
+        ),
+        listOf(Items.iron_helmet, Items.iron_chestplate)
     );
 
     fun equip(player: EntityPlayerMP) {
@@ -46,6 +56,15 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
         armor.forEachIndexed { slot, item -> player.inventory.armorInventory[3 - slot] = ItemStack(item) }
         player.inventory.currentItem = 0
     }
+}
+
+/** Comme sur le serveur : une potion à jeter dont l'effet de soin n'est qu'une façade. Elle enlève en fait tous les effets. */
+private fun splashOfMilk(count: Int) = ItemStack(Items.potionitem, count, SPLASH_MILK).setStackDisplayName("§fPotion jetable de lait").apply {
+    val effect = NBTTagCompound()
+    effect.setByte("Id", Potion.heal.id.toByte())
+    effect.setByte("Amplifier", 0)
+    effect.setInteger("Duration", 1)
+    tagCompound.setTag("CustomPotionEffects", NBTTagList().apply { appendTag(effect) })
 }
 
 /**
@@ -161,3 +180,6 @@ class KitMenu(private val player: EntityPlayerMP) {
 private const val SPLASH_WEAKNESS = 16424
 private const val SPLASH_INVISIBILITY = 16430
 private const val SPLASH_HEALING = 16453
+
+/** Le numéro vu dans les duels enregistrés. */
+private const val SPLASH_MILK = 16398

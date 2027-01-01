@@ -559,18 +559,38 @@ suspend fun Steps.blitzMonsters() {
     )
 }
 
-/** Le Laitier n'a que quatre petites potions : il les jette toutes, et elles éclatent sur lui. */
+/** Le lait du Laitier ne soigne pas : il le garde, même blessé, jusqu'à ce qu'un effet le gêne. */
 suspend fun Steps.blitzMilkman() {
+    val duel = scene(BotMode.BLITZ, Scene.MILKMAN, seconds = 20) { it.isCured } ?: return
+    val detail = "${duel.potionsBeforePoison} potions avant le poison, ${duel.potions} en tout, ${duel.poisonTicks} ticks empoisonné"
+    explain(
+        Report.check("Blitz : le Laitier ne jette pas son lait pour rien", duel.potionsBeforePoison == 0, detail),
+        Report.check("Blitz : le Laitier se lave du poison avec une seule potion", duel.isCured && duel.potions == 1, detail)
+    )
+}
+
+/** La faiblesse du Rogue est pour l'adversaire : elle doit tomber sur lui, et jamais sur le bot. */
+suspend fun Steps.blitzRogue() {
+    val duel = scene(BotMode.BLITZ, Scene.ROGUE, seconds = 40) { it.weakRivalTicks > 20 } ?: return
+    val detail = "${duel.potions} potions en ${duel.seconds} s, adversaire affaibli ${duel.weakRivalTicks} ticks, bot ${duel.weakPlayerTicks}"
+    explain(
+        Report.check("Blitz : la faiblesse du Rogue tombe sur l'adversaire", duel.weakRivalTicks > 20, detail),
+        Report.check("Blitz : elle ne tombe pas sur lui", duel.weakPlayerTicks == 0, detail)
+    )
+}
+
+/** Le Paladin n'a que trois petites potions : il les jette toutes, et elles éclatent sur lui. */
+suspend fun Steps.blitzPaladin() {
     var ticksSinceLast = 0
-    val duel = scene(BotMode.BLITZ, Scene.MILKMAN, seconds = 45) {
+    val duel = scene(BotMode.BLITZ, Scene.PALADIN, seconds = 45) {
         // Le temps que la dernière éclate
-        if (it.potions == 4) ticksSinceLast++
+        if (it.potions == 3) ticksSinceLast++
         ticksSinceLast > 30
     } ?: return
     val average = duel.healed / duel.potions.coerceAtLeast(1)
     val detail = "${duel.potions} potions en ${duel.seconds} s, %.1f points de vie rendus par potion sur 4".format(average)
     explain(
-        Report.check("Blitz : le Laitier se sert de ses quatre potions", duel.potions == 4, detail),
+        Report.check("Blitz : le Paladin se sert de ses trois potions", duel.potions == 3, detail),
         Report.check("Blitz : ses potions éclatent sur lui", average >= 2.5, detail)
     )
 }

@@ -207,6 +207,21 @@ class Duel(
         private set
     private var isFurious = false
 
+    /** Potions jetées avant et après le poison de [Scene.MILKMAN], et ticks passés empoisonné. */
+    @Volatile var potionsBeforePoison = 0
+        private set
+    @Volatile var poisonTicks = 0
+        private set
+    @Volatile var isCured = false
+        private set
+    private var milkTicks = 0
+
+    /** Ticks où chacun est affaibli, pendant [Scene.ROGUE]. */
+    @Volatile var weakRivalTicks = 0
+        private set
+    @Volatile var weakPlayerTicks = 0
+        private set
+
     /** Explosions qui ont touché le joueur, sur les creepers apparus, et ce qu'il a lancé ou posé. */
     @Volatile var blasts = 0
         private set
@@ -507,7 +522,9 @@ class Duel(
                     if (scene == Scene.SHELTER && item?.item === Items.lava_bucket) player.inventory.setInventorySlotContents(slot, null)
                 }
             }
+            Scene.PALADIN -> FakeKit.PALADIN.equip(player)
             Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
+            Scene.ROGUE -> FakeKit.ROGUE.equip(player)
             Scene.MONSTERS -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
@@ -533,6 +550,21 @@ class Duel(
         if (!isFurious) return
         furyTicks++
         furyDistance += distance
+    }
+
+    /** Le lait du serveur n'existe pas dans le jeu : ici, une potion jetée enlève le poison le temps qu'elle tombe. */
+    private fun milkTick() {
+        player.health = HURT_HEALTH
+        when {
+            isCured -> return
+            fightTicks < POISON_AFTER -> potionsBeforePoison = potions
+            fightTicks == POISON_AFTER -> player.addPotionEffect(PotionEffect(Potion.poison.id, POISON_TICKS, 1))
+            potions > potionsBeforePoison && ++milkTicks >= MILK_FLIGHT -> {
+                player.removePotionEffect(Potion.poison.id)
+                isCured = true
+            }
+            player.isPotionActive(Potion.poison) -> poisonTicks++
+        }
     }
 
     /** Les monstres d'une partie ne doivent pas gêner la suivante. */
@@ -774,7 +806,12 @@ class Duel(
             Scene.FIRE -> lightFire()
             Scene.WEAK -> weakTick()
             Scene.POTION -> player.health = HURT_HEALTH
-            Scene.DRAINED, Scene.MILKMAN -> drain()
+            Scene.DRAINED, Scene.PALADIN -> drain()
+            Scene.MILKMAN -> milkTick()
+            Scene.ROGUE -> {
+                if (rival.isPotionActive(Potion.weakness)) weakRivalTicks++
+                if (player.isPotionActive(Potion.weakness)) weakPlayerTicks++
+            }
             Scene.ABLAZE -> setAlight()
             Scene.LAVA_ASSAULT -> pourOnPlayer()
             Scene.FURY -> furyTick()
@@ -990,6 +1027,10 @@ class Duel(
         val WARLOCK_ARMOR = listOf(Items.leather_helmet, Items.diamond_chestplate, Items.leather_leggings, Items.iron_boots)
         const val FURY_TICKS = 140
         const val FURY_DISTANCE = 12.0
+
+        const val POISON_AFTER = 100
+        const val POISON_TICKS = 200
+        const val MILK_FLIGHT = 8
 
         const val SPIDER = 52
         const val SPIDERS = 3

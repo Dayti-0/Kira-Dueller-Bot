@@ -98,7 +98,9 @@ object Scenario {
             Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Démoniste plein de force") { blitzFury() },
             Chapter("Monstres du Blitz") { blitzMonsters() },
-            Chapter("Potions du Laitier") { blitzMilkman() }
+            Chapter("Lait du Laitier") { blitzMilkman() },
+            Chapter("Faiblesse du Rogue") { blitzRogue() },
+            Chapter("Potions du Paladin") { blitzPaladin() }
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
