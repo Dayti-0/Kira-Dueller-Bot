@@ -17,12 +17,14 @@ import java.util.function.LongSupplier
 
 private const val TICK = 50.0
 private const val FLOOR = 72
-private const val HALF = 40
-private const val MAX_MINUTES = 8
+
+/** La moitié de la largeur du terrain. */
+internal val HALF = System.getProperty("half")?.toInt() ?: 40
+private val MAX_MINUTES = System.getProperty("minutes")?.toDouble() ?: 8.0
 
 private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer)
 
-/** Un terrain plat de 80 blocs de côté, entouré de murs. */
+/** Un terrain plat, entouré de murs. */
 private fun arena(world: World) {
     for (x in -HALF..HALF) for (z in -HALF..HALF) {
         world.setBlock(x, FLOOR - 1, z, Blocks.stone)
@@ -43,8 +45,8 @@ private var startsAt = 10_000.0
 
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
-    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), 32.0, kiraDelay)
-    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -32.0, style.delayMs)
+    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), minOf(32.0, HALF - 1.5), kiraDelay)
+    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -minOf(32.0, HALF - 1.5), style.delayMs)
     rival.strength = style.strength
     kira.other = rival
     rival.other = kira
@@ -65,7 +67,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     val phaseKira = Chance.nextDouble() * TICK
     val phaseRival = Chance.nextDouble() * TICK
     var tick = 0
-    val limit = MAX_MINUTES * 60 * 20
+    val limit = (MAX_MINUTES * 60 * 20).toInt()
     while (!server.isOver && tick < limit) {
         val t = startsAt + tick * TICK
         if (border != null && tick == (border[2] * 20).toInt()) worlds.forEach { it.worldBorder.setTransition(border[0], border[1], (border[3] * 1000).toLong()) }
@@ -118,6 +120,7 @@ fun main(args: Array<String>) {
         val outcomes = (0 until games).map { play(firstSeed + it, style, delay) }
         fun mean(value: (Outcome) -> Double) = outcomes.map(value).average()
         val minutes = mean { it.seconds } / 60
+        if (System.getProperty("list") == "true") println("coups d'épée de Kira, duel par duel : " + outcomes.map { it.kira.tally.swordHits }.sorted())
         println(String.format(Locale.ROOT,
             "%-8s %3d duels, gagnés %5.1f %% (nuls %d), %4.0f s | par minute : cannes lui %4.1f (touchent %3.0f %%) moi %4.1f (%3.0f %%) ; épée lui %4.1f moi %4.1f ; flèches lui %.1f moi %.1f (%3.0f %%) | repas moi %.1f+%.1f lui %.1f+%.1f, soin perdu %.1f | vie restante %+.1f | bordure %.1f",
             name, games, 100.0 * outcomes.count { it.won == true } / games, outcomes.count { it.won == null }, minutes * 60,
