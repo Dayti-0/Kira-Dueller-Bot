@@ -82,7 +82,8 @@ object Scenario {
             Chapter("Plafond bas") { uhcTunnel() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
-            Chapter("Enfermé dans la lave") { uhcLavaTrap() }
+            Chapter("Enfermé dans la lave") { uhcLavaTrap() },
+            Chapter("Lave versée en plein combat") { uhcLavaAssault() }
         ),
         "canne" to listOf(Chapter("Adversaire agressif à la canne") { rodPressure() }),
         "arc" to listOf(

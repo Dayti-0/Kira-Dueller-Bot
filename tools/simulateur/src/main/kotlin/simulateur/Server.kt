@@ -156,7 +156,9 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
      */
     private val attackers = ArrayList<ServerPlayer>()
     val players = listOf(a, b)
-    val isOver get() = a.health <= 0 || b.health <= 0
+    val isOver get() = hasLost(a) || hasLost(b)
+
+    fun hasLost(p: ServerPlayer): Boolean = p.health <= 0 || p.y < FLOOR - 2 || Kit.hitsToWin in 1..p.other.tally.swordHits
 
     private fun tell(to: ServerPlayer, news: Client.() -> Unit) = to.down.send(now) { to.client.news() }
     private fun tellBoth(news: Client.() -> Unit) = players.forEach { tell(it, news) }
@@ -334,7 +336,7 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         if (amount > 0 && amount != ARROW) from.tally.swordDamage += damage
         if (damage > 0) showLife(target)
         if (isProtected) return true
-        target.protection = 20
+        target.protection = PROTECTED_ABOVE + Kit.protection
         tellBoth { hurt(target) }
         val dx = from.x - target.x
         val dz = from.z - target.z

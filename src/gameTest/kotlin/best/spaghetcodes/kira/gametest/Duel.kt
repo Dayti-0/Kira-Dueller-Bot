@@ -178,6 +178,11 @@ class Duel(
     @Volatile var trapEmptiedAt = 0
         private set
 
+    /** Laves apparues sur le joueur dans [Scene.LAVA_ASSAULT], et la place de celle qui y est encore. */
+    @Volatile var assaults = 0
+        private set
+    private var assaultPlace: BlockPos? = null
+
     /** Planches que le joueur a cassées dans le mur de [Scene.SHIELD]. */
     @Volatile var shieldBroken = 0
         private set
@@ -481,7 +486,7 @@ class Duel(
                 }
                 player.addPotionEffect(PotionEffect(Potion.regeneration.id, POTION_TICKS, 0))
             }
-            Scene.LAVA_TRAP -> {
+            Scene.LAVA_TRAP, Scene.LAVA_ASSAULT -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
@@ -605,6 +610,20 @@ class Duel(
         if (fightTicks % ALIGHT_PERIOD != 0) return
         player.setFire(ALIGHT_SECONDS)
         timesSetAlight++
+    }
+
+    private fun pourOnPlayer() {
+        val step = fightTicks % ASSAULT_PERIOD
+        if (step == ASSAULT_TICKS) assaultPlace?.let {
+            // Le joueur a pu la reprendre, puis poser autre chose
+            if (world.getBlockState(it).block.let { block -> block === Blocks.lava || block === Blocks.flowing_lava }) rules.setLava(world, it, false)
+            assaultPlace = null
+        }
+        if (step != 0 || fightTicks == 0) return
+        val place = BlockPos(player.posX, player.posY + if (assaults % 2 == 0) 0.01 else 1.01, player.posZ)
+        rules.setLava(world, place, true)
+        assaultPlace = place
+        assaults++
     }
 
     private fun followPlayer() {
@@ -731,6 +750,7 @@ class Duel(
             Scene.POTION -> player.health = HURT_HEALTH
             Scene.DRAINED, Scene.MILKMAN -> drain()
             Scene.ABLAZE -> setAlight()
+            Scene.LAVA_ASSAULT -> pourOnPlayer()
             Scene.FURY -> furyTick()
             Scene.MONSTERS -> eggsLeft = player.inventory.mainInventory.sumOf { if (it?.item === Items.spawn_egg) it.stackSize else 0 }
             else -> {}
@@ -973,6 +993,10 @@ class Duel(
         val BUCKETS = mapOf(Items.lava_bucket to "lave", Items.water_bucket to "eau", Items.bucket to "vide")
 
         const val ALIGHT_PERIOD = 200
+
+        /** Une lave toutes les quatre secondes, qui reste deux secondes. */
+        const val ASSAULT_PERIOD = 80
+        const val ASSAULT_TICKS = 40
         const val ALIGHT_SECONDS = 8
 
         /** Durée du recul après un coup. */
