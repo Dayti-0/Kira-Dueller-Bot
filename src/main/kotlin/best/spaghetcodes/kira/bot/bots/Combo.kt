@@ -65,7 +65,7 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         }
         if (chase.tick(player, opponent, distance, canRun = !action.isRunning)) return
         jump(player, distance)
-        if (distance < Strafe.MIN_DISTANCE) Strafe.stop() else Strafe.wander()
+        Strafe.whenHit(player, distance)
     }
 
     override fun gestures() = ongoing(

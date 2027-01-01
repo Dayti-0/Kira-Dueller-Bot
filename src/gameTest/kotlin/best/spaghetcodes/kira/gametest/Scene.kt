@@ -92,6 +92,12 @@ enum class Scene {
     /** Le joueur commence dans une lave, dos à un mur, des planches devant lui et sur sa gauche, et il n'a plus d'eau. */
     LAVA_TRAP,
 
+    /**
+     * L'adversaire se bat comme d'habitude. Toutes les quatre secondes, une lave apparaît sur le joueur pendant deux secondes,
+     * une fois à ses pieds, une fois à hauteur des yeux, et il n'a pas d'eau.
+     */
+    LAVA_ASSAULT,
+
     /** Comme [ARCHER], mais le joueur n'a plus de flèches pour répondre. */
     SIEGE,
 

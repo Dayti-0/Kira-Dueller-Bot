@@ -211,7 +211,7 @@ Les durées et les distances viennent de duels simulés, avec un aller-retour de
 
 ## La lave au sol
 
-Trois classes s'en occupent. `FireAvoidance` corrige les touches à chaque passage : il essaie chaque façon de marcher sur une demi-seconde et garde celle qui brûle le moins. En UHC, il garde aussi de la place avec la lave, là où marche le bot et là où un coup le pousserait. Il ne voit pas plus loin : devant une barrière de lave, il ne saurait que s'arrêter.
+Quatre classes s'en occupent. `FireAvoidance` corrige les touches à chaque passage : il essaie chaque façon de marcher sur une demi-seconde et garde celle qui brûle le moins. En UHC, il garde aussi de la place avec la lave, là où marche le bot et là où un coup le pousserait. Il ne voit pas plus loin : devant une barrière de lave, il ne saurait que s'arrêter. Déjà dans la lave, une demi-seconde ne suffit pas non plus, car on y avance cinq fois moins vite : `LavaExit` cherche alors la marche qui en sort le plus tôt, sur plusieurs secondes, même si elle tourne le dos à l'adversaire.
 
 `Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Une case où la lave va s'étaler compte déjà comme de la lave : son niveau dit jusqu'où elle ira. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
 
@@ -289,7 +289,7 @@ tools/simulateur/lancer.sh /tmp/sim 100 canne,fonceur,normal  # 100 duels contre
 ```
 
 - **Les adversaires** sont dans `Styles` : `canne`, `normal`, `fuyard`, `fonceur`, `archer`, `esquiveur`, qui refuse le contact, et `tour`. `-Dstyle=strength=1.4` rend leurs coups plus forts. Pour comparer, il faut des duels serrés : quand le bot gagne presque tout, aucune différence ne se voit.
-- **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP et les deux Classic. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
+- **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP, les deux Classic, Combo, Boxing, Sumo, NoDebuff et Blitz. Du Combo au Blitz, il n'y a ni potions ni perles : seul le combat à l'épée s'y compare. `-Drod=true` donne une canne au Blitz. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
 - **Les situations** : `-Darrows=0` enlève les flèches, `-Dhalf=20` rétrécit le terrain à 40 blocs, `-Dminutes=3` arrête plus tôt un duel sans fin, et `-Dharm=0.001` empêche de mourir. Dans `-Dstyle`, `flee=1` fait fuir l'adversaire avant ses pommes, et `tower=9,reach=1` le perche à neuf blocs de haut sur une tour de trois blocs de large.
 - **Les mesures** viennent des vrais duels : dégâts, recul, délai. Une règle compte plus que les autres : sur un serveur, un coup d'épée perd l'élan de la course si elle s'arrête dans le même tick. Sans elle, le simulateur ne voyait pas ce que coûte une épée levée en même temps que le coup.
 

@@ -63,6 +63,14 @@ object Strafe {
         if (distance < MIN_DISTANCE && opponent.hurtTime > 0) stop() else wander()
     }
 
+    /**
+     * À l'épée seule : de près, seulement tant que le bot est rouge d'un coup reçu, pour que le suivant le manque plus
+     * souvent. En simulation, le faire tout le temps ferait perdre en Combo, et même cela coûterait des duels en Boxing.
+     */
+    fun whenHit(player: EntityPlayer, distance: Float) {
+        if (distance < MIN_DISTANCE && player.hurtTime == 0) stop() else wander()
+    }
+
     fun stop() {
         Movement.stopRandomStrafe()
         Movement.clearLeftRight()
