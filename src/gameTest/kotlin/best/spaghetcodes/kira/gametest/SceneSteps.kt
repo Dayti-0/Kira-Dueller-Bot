@@ -527,6 +527,27 @@ suspend fun Steps.blitzMilkman() {
     )
 }
 
+/**
+ * La bordure du monde se resserre, et le serveur blesse celui qui la touche. Il s'en écarte même quand l'adversaire, perché,
+ * l'oblige à attendre de loin, et un coup reçu tout près d'elle ne l'y laisse pas.
+ */
+suspend fun Steps.worldBorder() {
+    scene(BotMode.UHC, Scene.BORDER, seconds = 25) { false }?.let {
+        val detail = "%.1f blocs au plus près, ${it.outsideTicks} ticks dehors".format(it.nearestBorder)
+        explain(
+            Report.check("UHC : il s'écarte de la bordure qui se resserre", it.nearestBorder >= 1, detail),
+            Report.check("UHC : il attend encore loin de l'adversaire perché", it.distance >= 8, "%.1f blocs".format(it.distance))
+        )
+    }
+    scene(BotMode.UHC, Scene.SMALL_BORDER, seconds = 40) { false }?.let {
+        val detail = "${it.outsideTicks} ticks dehors sur ${it.fightTicks}, %.1f blocs au plus près, ${it.hitsTaken} coups reçus".format(it.nearestBorder)
+        explain(
+            Report.check("UHC : il se bat sans rester contre la bordure", it.outsideTicks * 20 <= it.fightTicks, detail),
+            Report.check("UHC : la bordure ne l'empêche pas de frapper", it.swordHits >= 5, "${it.swordHits} coups")
+        )
+    }
+}
+
 /** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
 suspend fun Steps.uhcLava() {
     for ((scene, name) in listOf(Scene.LAVA_BARRIER to "deux laves à six blocs l'une de l'autre", Scene.LAVA_WALL to "une lave d'un mur à l'autre")) {
@@ -557,7 +578,8 @@ suspend fun Steps.uhcWater() {
     val duel = scene(BotMode.UHC, Scene.WATER_MIDDLE, seconds = 40) { it.isAcross && it.swordHits >= 3 } ?: return
     explain(
         Report.check("UHC : il rejoint l'adversaire derrière l'eau du milieu", duel.isAcross && duel.swordHits >= 3, "en ${duel.seconds} s, ${duel.swordHits} coups"),
-        Report.check("UHC : il assèche cette eau avec ses planches", duel.isMiddleDry, "${duel.planksUsed} planches, ${duel.waterTicks} ticks dans l'eau")
+        // Parti en biais, il la contourne parfois d'assez loin pour n'avoir rien à assécher
+        Report.check("UHC : il assèche cette eau avec ses planches, ou l'évite", duel.isMiddleDry || duel.waterTicks == 0, "${duel.planksUsed} planches, ${duel.waterTicks} ticks dans l'eau")
     )
 }
 

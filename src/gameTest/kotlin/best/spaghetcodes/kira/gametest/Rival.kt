@@ -128,7 +128,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         if (scene == Scene.SHELTER || scene == Scene.SHELTER_LAVA) return stayAt(rules.shelterInside)
         if (scene == Scene.CORNERED) return leaveCorner(rules.cornerSpot)
         if (scene == Scene.PINNED) return stayAt(rules.againstWall)
-        val top = if (scene == Scene.PERCHED) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
+        val top = if (scene == Scene.PERCHED || scene == Scene.BORDER) rules.towerTop else if (scene == Scene.STAIRS) rules.stairsTop else return
         if (target != null && (posY < top.yCoord - 0.5 || posY > top.yCoord + 0.9 && onGround)) setPosition(top.xCoord, top.yCoord, top.zCoord)
     }
 
@@ -351,7 +351,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val STRIKE_REACH = 3.0
         private const val STRIKE_PERIOD = 10
 
-        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
+        private val WAITING = setOf(Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER)
 
         /** Contre une cible cachée : hauteur visée au-dessus de la poitrine, et temps de sauter avant de lâcher la flèche. */
         private const val HEAD_AIM = 0.55

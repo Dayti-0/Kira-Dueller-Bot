@@ -482,5 +482,4 @@ kira.param.chasePearlDistance=Distance pour le rejoindre avec une perle (blocs)
 
 kira.param.headHealth=Points de vie pour manger une tête en or
 kira.param.appleHealth=Points de vie pour manger une pomme en or
-kira.param.dangerHealth=Points de vie pour manger sans attendre
 kira.param.appleDistance=Distance pour manger une pomme (blocs)
