@@ -36,6 +36,7 @@ enum class Icon(code: Int) {
     SHIELD(0xE027),
     SLIDERS(0xE028),
     PLUS(0xE029),
+    DICE(0xE02A),
 
     // Un symbole par mode
     SWORD(0xE030),

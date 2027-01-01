@@ -76,7 +76,7 @@ class MenuLayoutTest {
     }
 
     /** Appelle [check] sur chaque écran visible en faisant défiler la page du haut jusqu'en bas. */
-    private fun forEveryPage(check: (String, MenuRobot) -> Unit) {
+    private fun forEveryPage(change: (FakeHost) -> Unit = {}, check: (String, MenuRobot) -> Unit) {
         val atlases = screens.associateWith { Atlas() }
         for (language in TestTexts.LANGUAGES) {
             TestTexts.use(language)
@@ -88,6 +88,7 @@ class MenuLayoutTest {
                     host.train(BotMode.CLASSIC, 200)
                     host.shootArrows(1234)
                 }
+                change(host)
                 val menu = MenuRobot(host, screen.width, screen.height, screen.scale, atlases.getValue(screen))
                 for (page in menu.window.pages) {
                     menu.open(page.id)
@@ -97,7 +98,7 @@ class MenuLayoutTest {
         }
     }
 
-    private fun assertLayout() = forEveryPage { name, menu ->
+    private fun assertLayout(change: (FakeHost) -> Unit = {}) = forEveryPage(change) { name, menu ->
         val texts = menu.canvas.texts
         val cut = texts.filter { it.isCut && FakeHost.OPPONENT !in it.text }.map { it.text }
         assertEquals(emptyList(), cut, "$name : textes coupés")
@@ -126,6 +127,13 @@ class MenuLayoutTest {
     fun `a full menu fits every screen`() {
         playSomeGames()
         assertLayout()
+    }
+
+    @Test
+    fun `random kits fit every screen`() = assertLayout {
+        it.settings.choose(BotMode.BLITZ)
+        it.settings.randomBlitzKit = true
+        it.settings.randomKits = listOf(BlitzKit.ROGUE)
     }
 
     @Test
