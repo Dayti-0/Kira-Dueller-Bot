@@ -155,6 +155,10 @@ class Duel(
     val fullBuckets: Int
         get() = player.inventory.mainInventory.count { it?.item === Items.lava_bucket || it?.item === Items.water_bucket }
 
+    /** Ceux d'eau seulement : sa lave peut rester un moment sous l'adversaire. */
+    val waterBuckets: Int
+        get() = player.inventory.mainInventory.count { it?.item === Items.water_bucket }
+
     /** Ticks pendant lesquels il manquait au joueur un seau qu'il a versé. */
     @Volatile var emptyBucketTicks = 0
         private set
