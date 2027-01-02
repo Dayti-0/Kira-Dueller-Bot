@@ -168,7 +168,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
      * sur eux. Dans les duels d'UHC, ce geste est trop rare pour se retrouver assez souvent.
      */
     private fun ambushes(): Boolean {
-        if (Kit.isOp) return spamsBow()
+        if (Kit.isOp || isSpammer) return spamsBow()
         if (!isAmbushing) {
             if (!isArcher || far !in AMBUSH || hurtAgo < 4 || me.isUsingItem || isFlying || !has(BOW) || Chance.nextDouble() > AMBUSHES) return false
             isAmbushing = true
@@ -184,7 +184,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     /**
      * En OP, deux adversaires sur huit enchaînent les flèches dès que Kira est un peu loin, en reculant : l'arc est presque à fond
-     * à chaque fois, et la flèche suivante s'encoche aussitôt. Une épée qui touche les arrête.
+     * à chaque fois, et la flèche suivante s'encoche aussitôt. Une épée qui touche les arrête. En UHC, seulement sur demande : un
+     * adversaire y a tiré ainsi toutes les 0,8 seconde, l'arc à peine plus qu'à moitié bandé.
      */
     private fun spamsBow(): Boolean {
         if (!isSpammer || ticks < eatsUntil) return false
@@ -205,7 +206,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         play(isUseDown = isAmbushing, holdsSprint = false) { moveForward = -1f; moveStrafe = done(Ghost.Done.LEFT) * mirror; jump = false }
         return true
     }
-    private val isSpammer = Kit.isOp && Chance.nextDouble() < SPAMMERS
+    private val isSpammer = (Kit.isOp || Kit.isUhc && SPAMMERS > 0) && Chance.nextDouble() < SPAMMERS
     private var volley = 0
     private var pauseUntil = 0
     private fun drawOf() = VOLLEY_DRAW.first + Chance.nextInt(VOLLEY_DRAW.last - VOLLEY_DRAW.first + 1)
@@ -723,13 +724,13 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val AMBUSHES = 0.08
         const val AMBUSH_DRAW = 26
 
-        /** L'arc en rafales, en OP : part des adversaires qui le font, quand, combien de flèches, bandées et espacées de combien de ticks. */
-        val SPAMMERS = System.getProperty("spammers")?.toDouble() ?: 0.25
+        /** L'arc en rafales : part des adversaires qui le font, quand, combien de flèches, bandées et espacées de combien de ticks. */
+        val SPAMMERS = System.getProperty("spammers")?.toDouble() ?: if (Kit.isOp) 0.25 else 0.0
         val AMBUSH_OP = 5.5..15.0
-        const val VOLLEYS = 0.02
+        val VOLLEYS = if (Kit.isOp) 0.02 else 0.1
         const val VOLLEY_LENGTH = 6
-        val VOLLEY_DRAW = 20..28
-        val VOLLEY_PAUSE = 2..6
+        val VOLLEY_DRAW = if (Kit.isOp) 20..28 else 13..19
+        val VOLLEY_PAUSE = if (Kit.isOp) 2..6 else 1..3
         const val SWORD_RANGE = 4.5
 
         /** Part de la course de Kira que ces adversaires-là devancent : celle qui touche à coup sûr si elle garde le même côté. */

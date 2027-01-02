@@ -62,8 +62,9 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         val arrow = IncomingArrow.all(player).filter { it.gap(0.0) < NEAR }.minByOrNull { it.pass.ticks }
         return when {
             arrow != null -> evade(player, arrow, isRodOut, keepsAway)
-            // En sautant de côté, la parade s'arrête au sol pour repartir
-            parry.isActive && !(sideJump.isActive && watch.isDrawingBow && player.onGround) -> {
+            // En sautant de côté, la parade s'arrête au sol pour repartir. De près, dès que la flèche est passée : bloquer
+            // jusqu'à la suivante ferait du bot une cible immobile
+            parry.isActive && !(watch.isDrawingBow && (isZigzagging(distance, keepsAway) || sideJump.isActive && player.onGround)) -> {
                 Aim.heldYaw = null
                 if (watch.isDrawingBow && parry.lastsFor < MAX_GUARD_MS) parry.hold(ARROW_DELAY_MS + 50)
                 Movement.startForward()
@@ -109,7 +110,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     // --- Il bande son arc
 
     private fun awaitShot(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
-        if (!keepsAway && distance < FAR) return zigzag(player)
+        if (isZigzagging(distance, keepsAway)) return zigzag(player)
         val now = Clock.now()
         val drawn = watch.drawnMs
         if (drawn < TURN_FROM_MS) turnAt = now + TURN_FROM_MS - drawn
@@ -127,6 +128,8 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         return run(keepsAway)
     }
 
+    private fun isZigzagging(distance: Float, keepsAway: Boolean) = !keepsAway && distance < FAR
+
     /**
      * De si près, la flèche arrive deux ou trois ticks après son départ : trop vite pour réagir, et la parade vient trop tard.
      * Foncer ne sert à rien non plus, car il recule en tirant. Changer de côté au hasard le fait viser là où le bot n'est plus.
@@ -134,6 +137,7 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     private fun zigzag(player: EntityPlayer): Boolean {
         val now = Clock.now()
         sideJump.stop()
+        parry.stop()
         if (now >= turnAt || !hasRoom(player, side, keepsAway = false)) {
             side = side.opposite
             turnAt = now + RandomUtils.randomIntInRange(ZIGZAG_MIN_MS, ZIGZAG_MAX_MS)
