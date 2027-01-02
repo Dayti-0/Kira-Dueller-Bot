@@ -15,13 +15,15 @@ object BallTiming {
     /**
      * @param hurtTime ticks pendant lesquels l'adversaire est encore protégé du coup d'avant
      * @param speedAway vitesse à laquelle il s'éloigne, en blocs par tick
-     * @param hasTurnedBack il regarde à l'opposé du bot
+     * @param looksElsewhere il ne regarde plus le bot
      */
-    fun isRight(distance: Float, hurtTime: Int, speedAway: Double, hasTurnedBack: Boolean): Boolean {
+    fun isRight(distance: Float, hurtTime: Int, speedAway: Double, looksElsewhere: Boolean): Boolean {
+        // Il s'enfuit, même en passant à côté du bot : le repousser l'aiderait à partir, et userait les boules pour rien
+        if (looksElsewhere) return false
         // La boule doit l'atteindre juste après sa protection
         if (distance !in RANGE || hurtTime > distance / SPEED + EARLY_TICKS) return false
-        // Repoussé par un coup, il va revenir. Sinon il s'enfuit : le repousser l'aiderait à partir, et userait les boules pour rien
-        return speedAway <= LEAVING || hurtTime > 0 && !hasTurnedBack
+        // Repoussé par un coup, il va revenir. Sinon il recule, et la boule l'aiderait
+        return speedAway <= LEAVING || hurtTime > 0
     }
 
     private const val SPEED = 1.5f

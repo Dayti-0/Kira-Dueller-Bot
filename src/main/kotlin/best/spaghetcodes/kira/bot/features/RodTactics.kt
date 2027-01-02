@@ -125,7 +125,7 @@ class RodTactics(
     /** Une boule, puis une autre quand la première a fait son effet. */
     private fun tryBall(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
         if (Clock.now() < antiSpamUntil) return false
-        if (!BallTiming.isRight(distance, opponent.hurtTime, EntityUtils.speedAway(player, opponent), EntityUtils.hasTurnedBack(player, opponent))) return false
+        if (!BallTiming.isRight(distance, opponent.hurtTime, EntityUtils.speedAway(player, opponent), EntityUtils.looksElsewhere(player, opponent))) return false
         cast(opponent, distance)
         antiSpamUntil = Clock.now() + BallTiming.PAUSE_MS
         return true

@@ -265,8 +265,7 @@ class Duel(
         private set
 
     /** Dont celles lancées sur un adversaire qui s'éloignait en courant depuis un moment, et ticks d'affilée avec une boule en main. */
-    @Volatile var ballsAtRunner = 0
-        private set
+    val ballsAtRunner = CopyOnWriteArrayList<String>()
     @Volatile var longestBallInHand = 0
         private set
     private var ballInHandTicks = 0
@@ -1096,7 +1095,7 @@ class Duel(
             }
             is EntitySnowball -> if (entity.thrower === player) {
                 snowballs++
-                if (leavingTicks >= LEAVING_TICKS) ballsAtRunner++
+                if (leavingTicks >= LEAVING_TICKS) ballsAtRunner += "au tick $fightTicks, à %.1f blocs, parti depuis $leavingTicks ticks".format(distance)
             }
         }
     }

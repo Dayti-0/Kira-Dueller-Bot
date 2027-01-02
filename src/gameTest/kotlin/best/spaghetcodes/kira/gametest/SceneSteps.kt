@@ -617,10 +617,10 @@ suspend fun Steps.blitzRogue() {
 /** Le Troll n'a pas de canne : ses boules de neige en tiennent lieu. Une à la fois, et aucune pour celui qui s'enfuit. */
 suspend fun Steps.blitzTroll() {
     val duel = scene(BotMode.BLITZ, Scene.TROLL, seconds = 45) { it.retreats >= 3 && it.snowballs >= 3 && it.swordHits >= 3 } ?: return
-    val detail = "${duel.snowballs} boules, dont ${duel.ballsAtRunner} sur l'adversaire en fuite, pour ${duel.retreats} fuites en ${duel.seconds} s"
+    val detail = "${duel.snowballs} boules, dont ${duel.ballsAtRunner.size} sur l'adversaire en fuite ${duel.ballsAtRunner}, pour ${duel.retreats} fuites en ${duel.seconds} s"
     explain(
         Report.check("Blitz : le Troll arrête l'adversaire qui vient avec ses boules de neige", duel.snowballs >= 2, detail),
-        Report.check("Blitz : il n'en jette pas sur l'adversaire qui s'enfuit", duel.retreats > 0 && duel.ballsAtRunner == 0, detail),
+        Report.check("Blitz : il n'en jette pas sur l'adversaire qui s'enfuit", duel.retreats > 0 && duel.ballsAtRunner.isEmpty(), detail),
         Report.check("Blitz : il reprend son arme après chaque boule", duel.longestBallInHand in 1..6, "${duel.longestBallInHand} ticks de suite avec une boule en main"),
         Report.check("Blitz : il frappe ensuite", duel.swordHits >= 1, "${duel.swordHits} coups")
     )

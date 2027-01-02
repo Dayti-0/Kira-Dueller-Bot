@@ -444,7 +444,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     /** Le repousser l'aiderait à partir, et userait les boules pour rien. */
     private fun isRunningAway(player: EntityPlayer, opponent: EntityPlayer): Boolean =
-        EntityUtils.hasTurnedBack(player, opponent) && EntityUtils.speedAway(player, opponent) > BallTiming.LEAVING
+        EntityUtils.looksElsewhere(player, opponent) && EntityUtils.speedAway(player, opponent) > BallTiming.LEAVING
 
     /** Une boule de neige ou un œuf ne blesse pas, mais repousse comme la canne, cinq fois par seconde. */
     private fun throwBalls() = action.run {

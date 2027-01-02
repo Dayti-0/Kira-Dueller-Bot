@@ -58,10 +58,12 @@ object EntityUtils {
         return ((target.posX - target.lastTickPosX) * x + (target.posZ - target.lastTickPosZ) * z) / hypot(x, z).coerceAtLeast(0.1)
     }
 
-    /** Vrai si [target] regarde à l'opposé de [entity], comme quelqu'un qui s'enfuit en courant. */
-    fun hasTurnedBack(entity: Entity, target: Entity): Boolean {
+    /** Vrai si [target] regarde à plus de 60 degrés de [entity] : il ne se bat plus avec lui, il court ailleurs. */
+    fun looksElsewhere(entity: Entity, target: Entity): Boolean {
         val look = get2dLookVec(target)
-        return look.xCoord * (entity.posX - target.posX) + look.zCoord * (entity.posZ - target.posZ) < 0
+        val x = entity.posX - target.posX
+        val z = entity.posZ - target.posZ
+        return look.xCoord * x + look.zCoord * z < 0.5 * hypot(x, z) * look.lengthVector()
     }
 
     /** Vrai si [target] tourne le dos : il s'enfuit, ou regarde ailleurs. */

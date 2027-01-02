@@ -6,8 +6,8 @@ import kotlin.test.assertTrue
 
 class BallTimingTest {
 
-    private fun isRight(distance: Float = 7f, hurtTime: Int = 0, speedAway: Double = -0.25, hasTurnedBack: Boolean = false) =
-        BallTiming.isRight(distance, hurtTime, speedAway, hasTurnedBack)
+    private fun isRight(distance: Float = 7f, hurtTime: Int = 0, speedAway: Double = -0.25, looksElsewhere: Boolean = false) =
+        BallTiming.isRight(distance, hurtTime, speedAway, looksElsewhere)
 
     @Test
     fun `une boule part sur celui qui vient ou qui attend`() {
@@ -23,9 +23,10 @@ class BallTimingTest {
 
     @Test
     fun `celui qui s'enfuit n'est pas repoussé, même s'il vient de recevoir un coup`() {
-        assertFalse(isRight(speedAway = 0.25, hasTurnedBack = true))
-        assertFalse(isRight(speedAway = 0.25, hasTurnedBack = false))
-        assertFalse(isRight(speedAway = 0.25, hurtTime = 3, hasTurnedBack = true))
+        assertFalse(isRight(speedAway = 0.25, looksElsewhere = true))
+        assertFalse(isRight(speedAway = 0.25, looksElsewhere = false))
+        assertFalse(isRight(speedAway = 0.25, hurtTime = 3, looksElsewhere = true))
+        assertFalse(isRight(speedAway = 0.0, looksElsewhere = true), "il passe à côté en courant")
     }
 
     @Test
