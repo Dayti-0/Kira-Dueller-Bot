@@ -146,6 +146,9 @@ enum class Scene {
     /** L'adversaire tire du haut de sa tour, et le joueur n'a plus de flèches. Au bout de vingt-cinq secondes, il redescend. */
     TOWER_ARCHER,
 
+    /** L'adversaire tire sans bouger, et le joueur n'a plus de flèches. Au bout de vingt-cinq secondes, son carquois est vide : il prend l'épée. */
+    QUIVER,
+
     /** L'adversaire attend en haut d'une tour deux fois plus haute, et le joueur n'a plus que sa canne pour l'atteindre. */
     TOWER_HOOK,
 

@@ -572,6 +572,20 @@ suspend fun Steps.blitzTower() {
     stopBot()
 }
 
+/** En Blitz, courir vers un archer coûte quatre flèches : le bot attend au loin que son carquois soit vide, puis attaque. */
+suspend fun Steps.blitzArcher() {
+    scene(BotMode.BLITZ, Scene.QUIVER, seconds = 60) { it.swordHits >= 3 }?.let {
+        val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
+        val hits = arrows.count { arrow -> arrow.isHit }
+        explain(
+            Report.check("Blitz : sans flèches, il reste loin d'un archer", it.bowTicks >= 200 && it.nearBowTicks * 10 <= it.bowTicks, "${it.nearBowTicks} ticks de près sur ${it.bowTicks}"),
+            Report.check("Blitz : il évite la plupart de ses flèches", arrows.size >= 5 && hits * 3 <= arrows.size, "touché $hits fois sur ${arrows.size}"),
+            Report.check("Blitz : il attaque une fois son carquois vide", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
+    stopBot()
+}
+
 /** Un Démoniste plein de force frappe deux fois plus fort : le bot court jusqu'à ce que sa potion passe, puis revient. */
 suspend fun Steps.blitzFury() {
     val duel = scene(BotMode.BLITZ, Scene.FURY, seconds = 45) { it.hitsAfterFury >= 3 } ?: return
