@@ -84,7 +84,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mustSearch(look)) search(look)
         seesSide()
         aim()
-        if (heals() || dines() || douses() || burns() || ambushes()) return
+        if (heals() || dines() || douses() || burns() || ignites() || ambushes()) return
         val isHolding = hold()
         act(isHolding)
     }
@@ -182,6 +182,32 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         move(uses = false)
         return true
     }
+
+    /**
+     * En OP, un adversaire sur deux pose du feu devant Kira qui arrive, puis garde le briquet en main un moment. Kira l'a traversé
+     * les deux fois, dans les vrais duels.
+     */
+    private fun ignites(): Boolean {
+        if (!isArsonist) return false
+        if (flintAt == 0) {
+            if (ticks < nextFlint || him.isBurning || me.isUsingItem || isFlying || far !in FLINT_DISTANCE || !has(FLINT)) return false
+            flintAt = ticks
+            nextFlint = ticks + FLINT_PAUSE + Chance.nextInt(FLINT_PAUSE)
+        }
+        val since = ticks - flintAt
+        if (since >= FLINT_TICKS) { flintAt = 0; return false }
+        me.inventory.currentItem = slotOf(FLINT)
+        if (since <= FLINT_CLICK) {
+            val reach = (far - FLINT_LEAD).coerceIn(1.0, 3.5)
+            turnTo(straightYaw(Vec3(him.posX - me.posX, 0.0, him.posZ - me.posZ)), Math.toDegrees(kotlin.math.atan2(EYES, reach)))
+            if (since == FLINT_CLICK) rightClick()
+        }
+        move(uses = false)
+        return true
+    }
+    private val isArsonist = Kit.isOp && Chance.nextDouble() < ARSONISTS
+    private var flintAt = 0
+    private var nextFlint = if (isArsonist) Chance.nextInt(FLINT_PAUSE) else 0
 
     private fun turnTo(yaw: Double, pitch: Double) {
         me.rotationYaw += MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
@@ -657,6 +683,14 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val BURN = 0.01
         const val LAVA_TICKS = 3
         const val LAVA_LEAD = 2.0
+
+        /** Le briquet : part des adversaires qui s'en servent, distance, clic, temps en main et pause, en ticks. */
+        val ARSONISTS = System.getProperty("arsonists")?.toDouble() ?: 0.5
+        val FLINT_DISTANCE = 3.0..4.5
+        const val FLINT_LEAD = 1.5
+        const val FLINT_CLICK = 4
+        const val FLINT_TICKS = 30
+        const val FLINT_PAUSE = 250
 
         const val SETTLE = 0.7
         const val MAX_TURN = 50.0

@@ -331,20 +331,21 @@ Ces modes n'ont que six et deux duels enregistrés. Leurs adversaires sont dans 
 
 - en Classic, quatre joueurs sur six attendent le bot l'arc bandé, entre deux échanges, et lâchent la flèche quand il arrive sur eux. Elle touche quatre fois sur cinq, et les flèches coûtent ainsi plus d'un quart de la vie que perd le bot ;
 - hors de l'UHC, près d'un joueur sur deux s'écarte en voyant partir une flèche ;
-- en OP, l'adversaire mange quatre ou cinq pommes en or, vers neuf points de vie, dès que le bot est un peu loin. Ses potions agissent toutes seules, et il ne pose pas de feu.
+- en OP, l'adversaire mange quatre ou cinq pommes en or, vers neuf points de vie, dès que le bot est un peu loin. Ses potions agissent toutes seules. Un adversaire sur deux pose aussi du feu devant le bot avec son briquet. Celui du bot n'atteint qu'un adversaire sur deux, parce que les gestes rejoués ne savent pas l'éviter.
 
 Comparés avec le Kira du jour des vrais duels, et toujours par minute :
 
-| | 6 vrais Classic | 198 simulés | 2 vrais OP | 89 simulés |
+| | 6 vrais Classic | 198 simulés | 2 vrais OP | 90 simulés |
 |---|---|---|---|---|
-| Durée | 24 s | 23 s | 73 s | 55 s |
-| Vie perdue par le bot | 31 | 35 | 31 | 45 |
-| Vie perdue par l'adversaire | 47 | 50 | 64 | 73 |
-| Coups d'épée reçus par le bot | 9 | 9 | 17 | 23 |
+| Durée | 24 s | 23 s | 73 s | 51 s |
+| Vie perdue par le bot | 31 | 35 | 31 | 43 |
+| Vie perdue par l'adversaire | 47 | 50 | 64 | 75 |
+| Coups d'épée reçus par le bot | 9 | 9 | 17 | 22 |
 | Flèches reçues par le bot | 5,4 | 4,9 | 0,4 | 1,3 |
 | Hameçons reçus par le bot | 7,5 | 10 | 11,5 | 11 |
-| Coups d'épée reçus par l'adversaire | 16 | 18,5 | 32,5 | 37 |
-| Hameçons reçus par l'adversaire | 7 | 7,5 | 5 | 10 |
+| Brûlures reçues par le bot | 0 | 0 | 6 | 4 |
+| Coups d'épée reçus par l'adversaire | 16 | 18,5 | 32,5 | 39 |
+| Hameçons reçus par l'adversaire | 7 | 7,5 | 5 | 9 |
 
 Le Classic est donc crédible. L'OP l'est pour les gestes, mais deux duels, tous deux gagnés, ne disent pas à quel point les adversaires y sont forts : n'y croire que les écarts nets, et les vérifier avec plusieurs valeurs de `-Dstyle=strength=…`.
 
@@ -367,6 +368,7 @@ Les dégâts, le recul, le délai et ces règles viennent des duels enregistrés
 - Un hameçon accroche trois fois sur quatre quand sa ligne passe à moins de 0,3 bloc du corps, et presque jamais un demi-bloc plus loin.
 - À la canne, un joueur vise devant le bot, et davantage quand le bot court du même côté depuis longtemps.
 - En Classic et en OP, un point de vie revient aux deux joueurs au même instant, toutes les huit secondes. En UHC, jamais.
+- En OP, traverser la flamme d'un briquet enflamme en quatre ticks au plus, trois fois sur trois dans les vrais duels, et non en dix. Le joueur brûle huit secondes et perd près de cinq points de vie. `-Dignition=10` remet la règle du jeu, `-Dseen=0` fait brûler tous les adversaires, et `-Darsonists=1` leur donne à tous un briquet.
 - Classic : épée en fer, armure en fer Protection II, arc sans enchantement ; un coup enlève 2 points de vie, une flèche bandée à fond 3. OP : épée Tranchant V, et le double de protection de l'UHC ; un coup enlève 1,6 point.
 
 Il faut au moins mille duels par variante, et trois mille pour croire un écart de moins de quatre points.
