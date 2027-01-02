@@ -84,6 +84,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - En UHC, le bot mange toujours ses têtes en or avant ses pommes, car elles se mangent d'un clic. L'apprentissage pouvait inverser cet ordre : le bot reculait pour manger ses pommes, et gardait ses têtes pour la fin.
 - En UHC, un seau vidé trop tôt après avoir baissé les yeux était refusé par le serveur, alors que le jeu le montrait vide : le bot ne s'en servait plus et restait en feu. Il attend maintenant que le serveur connaisse son regard. Ses planches suivent la même règle. Repoussé pendant qu'il reprend son seau, il prend aussi un peu plus de temps pour viser.
 - En UHC, le bot qui contourne une eau va au bout de son détour, au lieu de s'arrêter en route pour la couvrir de planches.
+- Dans l'eau, le bot ne reste plus coincé contre le coin d'une planche où le courant le pousse : il se recentre, puis passe à côté.
 - En Bow, le bot ne tire plus dans le mur derrière lequel l'adversaire vient de passer : il garde la corde tendue un instant, puis renonce.
 - Le bot restait parfois la hache en main devant les planches de l'adversaire sans les casser. Si rien ne bouge en moins d'une seconde, il passe à côté. Il les casse aussi quand la fenêtre du jeu n'est pas au premier plan.
 - En UHC, le bot courait tout droit sur un adversaire qui lance sa canne sans arrêt, et prenait l'hameçon puis le coup d'épée. Il zigzague maintenant dès le premier lancer, sauf tout près.
