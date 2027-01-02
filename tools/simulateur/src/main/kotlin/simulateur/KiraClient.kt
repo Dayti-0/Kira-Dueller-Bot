@@ -8,6 +8,7 @@ import net.minecraft.client.gui.inventory.GuiInventory
 import net.minecraft.client.multiplayer.PlayerControllerMP
 import net.minecraft.client.multiplayer.WorldClient
 import net.minecraft.client.network.NetHandlerPlayClient
+import net.minecraft.client.renderer.EntityRenderer
 import net.minecraft.entity.Entity
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
@@ -22,8 +23,10 @@ import net.minecraftforge.fml.common.gameevent.TickEvent
 class KiraClient(server: Server, self: ServerPlayer, world: WorldClient) : Client(server, self, world) {
 
     private val mc = Minecraft.getMinecraft()
+    private var headYaw = self.yaw
 
     init {
+        mc.entityRenderer = EntityRenderer(::look)
         mc.theWorld = world
         mc.thePlayer = me
         me.sendQueue = connection
@@ -51,8 +54,9 @@ class KiraClient(server: Server, self: ServerPlayer, world: WorldClient) : Clien
     }
 
     override fun tick() {
-        mc.objectMouseOver = lookedAt(me, him, LAST_FRAME)
+        look(LAST_FRAME)
         Bot.onClientTick(TickEvent.ClientTickEvent(TickEvent.Phase.START))
+        headYaw = me.rotationYaw
         val keys = mc.gameSettings
         if (keys.keyBindInventory.isPressed) mc.currentScreen = GuiInventory(me)
         dig(keys.keyBindAttack.isKeyDown)
@@ -64,6 +68,14 @@ class KiraClient(server: Server, self: ServerPlayer, world: WorldClient) : Clien
             if (sneak) { moveForward *= 0.3f; moveStrafe *= 0.3f }
         }
         Bot.onClientTick(TickEvent.ClientTickEvent(TickEvent.Phase.END))
+    }
+
+    /** Le jeu cherche ce que Kira vise avec le côté où sa tête était tournée au dernier mouvement, et la hauteur de son regard actuel. */
+    private fun look(partial: Float) {
+        val yaw = me.rotationYaw
+        me.rotationYaw = headYaw
+        mc.objectMouseOver = lookedAt(me, him, partial)
+        me.rotationYaw = yaw
     }
 
     /** Entre deux ticks, le jeu affiche plusieurs images : les gestes du bot avancent à chacune. */

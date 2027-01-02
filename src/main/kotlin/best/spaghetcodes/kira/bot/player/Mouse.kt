@@ -141,6 +141,7 @@ object Mouse {
         if (fakesFocus) mc.inGameHasFocus = true
         if (!isEndOfTick) reserve.refill(Kira.settings.clicksPerSecond)
         val canClick = clicking && target != null && canReach(player, target)
+        if (canClick && !isEndOfTick) lookAgain()
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend
             if (!isEndOfTick) clickProgressively(player, canClick)
@@ -178,6 +179,12 @@ object Mouse {
             scheduleNextClick()
         }
     }
+
+    /**
+     * Le jeu ne cherche ce que vise le bot qu'à chaque image, avec des places d'avant ce tick : à trente images par seconde,
+     * un demi-tick de retard. Il le refait lui-même avant de traiter les clics d'un joueur, mais après ceux du bot.
+     */
+    private fun lookAgain() = mc.entityRenderer.getMouseOver(1f)
 
     private fun click(player: EntityPlayer) {
         if (!isWorthClicking) return
