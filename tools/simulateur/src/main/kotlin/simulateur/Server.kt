@@ -122,6 +122,7 @@ class Tally {
     var falls = 0
     var planks = 0
     var lavas = 0
+    var lavasTaken = 0
     var waters = 0
 
     /** Points de vie perdus par le feu et la lave. */
@@ -430,6 +431,7 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     private fun usesBucket(p: ServerPlayer, stack: ItemStack) {
         val pour = Pour.find(world, p.eyes, p.look, stack.item) ?: return
         if (stack.item === Items.lava_bucket) p.tally.lavas++ else if (stack.item === Items.water_bucket) p.tally.waters++
+        if (pour.item === Items.lava_bucket) p.tally.lavasTaken++
         fluids.set(pour.cell, pour.block)
         val slot = p.slot
         val left = ItemStack(pour.item)

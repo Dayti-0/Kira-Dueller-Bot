@@ -177,6 +177,9 @@ fun main(args: Array<String>) {
             mean { it.kira.tally.borderDamage }
         ))
         if (style.planks > 0) println(String.format(Locale.ROOT, "         planches par duel : lui %.0f, moi %.0f", mean { it.rival.tally.planks.toDouble() }, mean { it.kira.tally.planks.toDouble() }))
+        if (Kit.isUhc) println(String.format(Locale.ROOT, "         laves par duel : lui %.2f (reprises %.2f), moi %.2f (reprises %.2f) ; brûlures : lui %.1f points de vie, moi %.1f",
+            mean { it.rival.tally.lavas.toDouble() }, mean { it.rival.tally.lavasTaken.toDouble() }, mean { it.kira.tally.lavas.toDouble() }, mean { it.kira.tally.lavasTaken.toDouble() },
+            mean { it.rival.tally.burnt }, mean { it.kira.tally.burnt }))
         if (Kit.isOp) println(String.format(Locale.ROOT, "         feux par duel : lui %.1f, moi %.1f ; brûlures : lui %.1f points de vie, moi %.1f",
             mean { it.rival.tally.fires.toDouble() }, mean { it.kira.tally.fires.toDouble() }, mean { it.rival.tally.burnt }, mean { it.kira.tally.burnt }))
         if (Kit.isBlitz) println(String.format(Locale.ROOT, "         potions jetées %.1f (sur moi %.1f, sur lui %.1f, soin reçu %.1f), bues ou mangées %.1f, feux %.1f (dégâts %.1f), boules %.1f",
