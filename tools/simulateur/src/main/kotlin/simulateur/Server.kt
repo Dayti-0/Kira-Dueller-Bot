@@ -249,6 +249,7 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         this.now = now
         // Les blocs changés par un joueur ne sont annoncés qu'au tick suivant, avec ceux où le liquide a coulé
         fluids.tick()
+        fade()
         for (cell in fluids.changed) players.forEach { shows(it, cell) }
         fluids.changed.clear()
         players.forEach { it.up.deliver(now) }
@@ -476,9 +477,24 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         } else {
             p.tally.fires++
             fluids.set(spot, Blocks.fire)
+            if (Kit.isOp) flames += Flame(p, spot, ticks + FLAME_TICKS.first + Chance.nextInt(FLAME_TICKS.last - FLAME_TICKS.first), isSeen = Chance.nextDouble() < SEEN)
         }
         if (item !== Items.flint_and_steel) spend(p)
     }
+
+    /** Les feux du briquet, en OP. */
+    private class Flame(val from: ServerPlayer, val spot: BlockPos, val until: Int, val isSeen: Boolean)
+
+    private val flames = ArrayList<Flame>()
+
+    private fun fade() {
+        if (flames.none { it.until <= ticks }) return
+        for (flame in flames) if (flame.until <= ticks && world.getBlockState(flame.spot).block === Blocks.fire) fluids.set(flame.spot, Blocks.air)
+        flames.removeAll { it.until <= ticks }
+    }
+
+    /** Un adversaire sur deux voit le feu de Kira et l'évite. Les gestes rejoués ne savent pas le faire : ce feu ne le touche pas. */
+    fun isSeen(p: ServerPlayer, spot: BlockPos): Boolean = p.name != "Kira" && flames.any { it.isSeen && it.from !== p && it.spot == spot }
 
     fun breaks(spot: BlockPos) = fluids.set(spot, Blocks.air)
 
@@ -569,6 +585,10 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
 
         /** La lave laisse brûler quinze secondes. */
         private const val FIRE_TICKS = 300
+
+        /** Une flamme s'éteint seule en quinze à trente secondes. */
+        private val FLAME_TICKS = 300..600
+        private val SEEN = System.getProperty("seen")?.toDouble() ?: 0.5
 
         /** Ce que la course ajoute au recul vers le haut, mesuré dans les duels enregistrés. */
         private const val SPRINT_UP = 0.07

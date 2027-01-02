@@ -11,6 +11,7 @@ import net.minecraft.item.ItemArmor
 import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.potion.PotionEffect
+import net.minecraft.util.BlockPos
 import kotlin.math.hypot
 import kotlin.math.sqrt
 
@@ -154,8 +155,9 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
 
     private fun fire(server: Server) {
         val x = Math.floor(self.x).toInt(); val y = Math.floor(self.y + 0.01).toInt(); val z = Math.floor(self.z).toInt()
-        val burns = (-1..1).any { dx -> (-1..1).any { dz -> server.world.blockAt(x + dx, y, z + dz) === Blocks.fire && self.box.expand(-0.001, 0.0, -0.001).intersectsWith(net.minecraft.util.AxisAlignedBB(x + dx + 0.0, y + 0.0, z + dz + 0.0, x + dx + 1.0, y + 1.0, z + dz + 1.0)) } }
+        val burns = (-1..1).any { dx -> (-1..1).any { dz -> server.world.blockAt(x + dx, y, z + dz) === Blocks.fire && !server.isSeen(self, BlockPos(x + dx, y, z + dz)) && self.box.expand(-0.001, 0.0, -0.001).intersectsWith(net.minecraft.util.AxisAlignedBB(x + dx + 0.0, y + 0.0, z + dz + 0.0, x + dx + 1.0, y + 1.0, z + dz + 1.0)) } }
         val isSafe = 12 in effects
+        if (Kit.isOp) return burn(server, burns)
         if (burns) {
             if (++inFire >= 10) burning = maxOf(burning, 160)
             if (!isSafe && inFire % 10 == 1) { wound(server, 1.0); self.other.tally.fireDamage++ }
@@ -163,6 +165,22 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
         val isOnFire = burning > 0
         if (isOnFire != wasOnFire) { wasOnFire = isOnFire; server.tellBoth { burns(this@BlitzBody.self, isOnFire) } }
         if (burning > 0 && burning-- % 20 == 0 && !isSafe) { wound(server, 1.0); self.other.tally.fireDamage++ }
+    }
+
+    /**
+     * Le briquet de l'OP : dans les vrais duels, traverser la flamme suffit pour brûler huit secondes, soit près de cinq points de
+     * vie. Le feu protège un peu des coups, comme la lave.
+     */
+    private fun burn(server: Server, isInFire: Boolean) {
+        if (burning > 0 && burning-- % 20 == 0) server.hurt(self, null, 1.0, Harm.FIRE)
+        if (isInFire) {
+            server.hurt(self, null, 1.0, Harm.LAVA)
+            if (++inFire >= IGNITION_TICKS) burning = BURNING_TICKS
+        } else inFire = 0
+        if (burning > 0) self.tally.ticksOnFire++
+        if (burning > 0 == wasOnFire) return
+        wasOnFire = burning > 0
+        server.tellBoth { burns(self, wasOnFire) }
     }
 
     fun heal(server: Server, points: Double) {
@@ -249,6 +267,10 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
 
     private companion object {
         val TRICK: String? = System.getProperty("rivaltrick")
+
+        /** Ticks passés dans une flamme avant de brûler : d'un à quatre d'après les vrais duels d'OP. « -Dignition=10 » pour la règle du jeu. */
+        val IGNITION_TICKS = System.getProperty("ignition")?.toInt() ?: 2
+        const val BURNING_TICKS = 160
         val COLORS = mapOf(
             1 to 0x7CAFC6, 2 to 0x5A6C81, 5 to 0x932423, 9 to 0x551D4A, 10 to 0xCD5CAB, 11 to 0x99453A, 12 to 0xE49A3A, 14 to 0x7F8392, 15 to 0x1F1F23,
             17 to 0x587653, 18 to 0x484D48, 19 to 0x4E9331, 20 to 0x352A27, 21 to 0xF87D23, 22 to 0x2552A5, 23 to 0xF82423
