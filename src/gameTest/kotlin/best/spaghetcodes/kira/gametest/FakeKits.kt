@@ -12,7 +12,7 @@ import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
 
-/** Cinq des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Six des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
     ARMORER(
         "Armurier",
