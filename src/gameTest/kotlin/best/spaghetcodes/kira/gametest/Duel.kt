@@ -707,6 +707,7 @@ class Duel(
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.HOLE -> rules.setHole(world, isChanged)
+            Scene.SPLEEF_CORNER -> rules.setSpleefCorner(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.TOWER_HOOK -> rules.setTower(world, isChanged, scene)
             Scene.BORDER -> {

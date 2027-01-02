@@ -89,6 +89,16 @@ class WalkTest {
         assertTrue(other.x < -1 && other.z < walk.z)
     }
 
+    @Test
+    fun `a wall stops the player on one side only`() {
+        // Un mur à partir de z = 1, et il court vers lui de biais
+        val walk = Walk(0.0, 64.0, 0.0, ground = 64.0, yaw = 45f, fits = { _, _, z -> z + 0.3 <= 1 })
+        repeat(20) { walk.step(run) }
+        assertEquals(0.7, walk.z, 1e-6)
+        assertTrue(walk.x < -2)
+        assertEquals(64.0, walk.y, 1e-6)
+    }
+
     private fun blocksPerSecond(input: Input, isUsingItem: Boolean = false): Double {
         val walk = Walk(0.0, 64.0, 0.0, ground = 64.0, isUsingItem = isUsingItem)
         repeat(60) { walk.step(input) }

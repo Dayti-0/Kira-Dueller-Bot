@@ -165,8 +165,8 @@ Les potions de soin se jettent ici plus vite qu'en NoDebuff (`isHasty`) : le bot
 
 Le sol est en TNT, et chaque flèche enflammée en enlève. Le premier tombé dans le vide a perdu. Cinq classes de `bot.features` font les calculs, sans dépendre de Minecraft :
 
-- `SpleefFloor` est le sol d'un tick. Il sait aussi quels blocs une flèche en vol va enlever, et quand.
-- `SpleefWalk` essaie chaque façon de marcher, de sauter ou de se diriger en l'air, et garde celle qui laisse le plus de sol autour du joueur. Elle est calculée deux fois, avec et sans l'arc bandé, car il empêche presque de se diriger : le bot ne tire que s'il n'y perd pas trop.
+- `SpleefFloor` est le sol d'un tick. Il sait aussi quels blocs une flèche en vol va enlever, et quand. Le sol sous un mur n'y compte pas comme de la place.
+- `SpleefWalk` essaie chaque façon de marcher, de sauter ou de se diriger en l'air, et garde celle qui laisse le plus de sol autour du joueur. Les murs l'y arrêtent comme dans le jeu : sans eux, le bot croyait traverser, et restait à pousser au fond d'un coin. Elle est calculée deux fois, avec et sans l'arc bandé, car il empêche presque de se diriger : le bot ne tire que s'il n'y perd pas trop.
 - `SpleefShot` prévoit où l'adversaire posera les pieds, et vise le coin de quatre blocs le plus proche de cet endroit. La flèche part quand le regard connu du serveur l'y enverrait.
 - `SpleefLeap` prévoit où mène un double saut, et choisit vers où regarder.
 - `ServerDelay` mesure le retard du serveur, entre une flèche lâchée et la disparition de son bloc.

@@ -42,6 +42,7 @@ object Scenario {
         "spleef" to listOf(
             Chapter("Trois duels en Bow Spleef") { duels(BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF, BotMode.BOW_SPLEEF) },
             Chapter("Trou sous les pieds") { spleefChasms() },
+            Chapter("Coin de murs entouré de trous") { spleefCorner() },
             Chapter("Adversaire collé, sans pouvoir le frapper") { spleefContact() }
         ),
         "situations-1" to listOf(
