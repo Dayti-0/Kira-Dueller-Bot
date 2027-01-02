@@ -45,7 +45,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
 - De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, pendant que l'adversaire bande son arc : il baisse l'épée, se tourne et saute de côté en courant pour aller le plus loin possible, puis revient face à lui et pare. Le côté et le moment du départ changent au hasard. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
 - Avant de cliquer, le bot regarde ce qu'il vise à cet instant, et non sur la dernière image affichée. Il perdait des coups quand le jeu affichait peu d'images par seconde.
-- De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
+- De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick, en comptant aussi son propre déplacement. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
 - Une pomme ou une potion ne compte que si elle a vraiment été consommée. En OP, si le repas est coupé, le bot recommence une seconde après.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
 - Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer.

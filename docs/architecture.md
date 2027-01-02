@@ -193,6 +193,8 @@ Sur un grand terrain, il compare dix virages et prend celui qui laisse le plus d
 
 Avant de décider, `Mouse` redemande au jeu ce que le bot vise (`EntityRenderer.getMouseOver`), comme le jeu le fait lui-même avant de traiter les clics d'un joueur. Sinon, le bot se fierait à la dernière image affichée, donc à des places un peu anciennes : en simulation, cela lui coûtait 1,5 point de victoires en UHC à soixante images par seconde, et près de 3 à trente.
 
+`Aim` prépare ce clic : il vise le point du corps le plus proche des yeux (`HitPoint`), car c'est là que l'épée porte le plus loin, et compte le pas que chacun fera d'ici au prochain tick, le bot compris. Sans ce pas, un coup possible sur cinq passait à côté ou trop loin ; avec lui, un sur sept.
+
 `Mouse` se sert de `ClickCadence` si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
 
 ## Z-tap et choix des coups
