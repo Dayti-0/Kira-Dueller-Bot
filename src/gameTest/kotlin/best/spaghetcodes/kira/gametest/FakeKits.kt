@@ -13,7 +13,7 @@ import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
 import net.minecraft.util.ChatComponentText
 
-/** Sept des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Huit des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item?>) {
     ARMORER(
         "Armurier",
@@ -74,6 +74,14 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5), ItemStack(Items.cooked_fish, 8)
         ),
         listOf(Items.chainmail_helmet, Items.chainmail_chestplate, Items.chainmail_leggings, Items.diamond_boots)
+    ),
+    DONKEYTAMER(
+        "Dompteur d'ânes",
+        listOf(
+            ItemStack(Items.stone_axe), ItemStack(Items.stone_sword), ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5),
+            ItemStack(Items.spawn_egg, 1, DONKEY).setStackDisplayName("Spawn Donkey"), ItemStack(Items.wheat, 32), ItemStack(Items.saddle)
+        ),
+        listOf(null, null, Items.leather_leggings, Items.iron_boots)
     );
 
     fun equip(player: EntityPlayerMP) {
@@ -265,3 +273,6 @@ private const val OCELOT = 98
 
 /** Le numéro vu dans les duels enregistrés. */
 private const val SPLASH_MILK = 16398
+
+/** Celui de l'âne sur le serveur. Dans le jeu d'origine, cet œuf donne une autre bête. */
+const val DONKEY = 67
