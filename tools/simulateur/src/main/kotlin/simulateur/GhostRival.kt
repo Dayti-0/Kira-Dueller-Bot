@@ -14,6 +14,7 @@ import net.minecraft.util.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -51,6 +52,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private var headAt = -100
     private var headLife = (HEAD_LIFE + Chance.nextGaussian() * HEAD_SPREAD).coerceIn(1.5, 14.0)
     private var douseAt = 0
+    private var burnAt = 0
     private var eatsUntil = 0
     private var applesLeft = 0
     private var stuck = 0
@@ -81,7 +83,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mustSearch(look)) search(look)
         seesSide()
         aim()
-        if (heals() || dines() || douses() || ambushes()) return
+        if (heals() || dines() || douses() || burns() || ambushes()) return
         val isHolding = hold()
         act(isHolding)
     }
@@ -110,7 +112,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mealUntil <= ticks) {
             if (me.health + me.absorptionAmount > mealLife || far !in MEAL_RANGE || hurtAgo < 3 || me.isUsingItem || isFlying || !has(APPLE)) return false
             mealUntil = ticks + MEAL_TICKS
-            mealLife = (MEAL_LIFE + Chance.nextGaussian() * MEAL_SPREAD).coerceIn(4.0, 15.0)
+            mealLife = nextMealLife()
             applesLeft = me.inventory.mainInventory[slotOf(APPLE)]?.stackSize ?: 0
         }
         if (!has(APPLE) || (me.inventory.mainInventory[slotOf(APPLE)]?.stackSize ?: 0) < applesLeft) { mealUntil = 0; return false }
@@ -119,7 +121,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         return true
     }
     private var mealUntil = 0
-    private var mealLife = (MEAL_LIFE + Chance.nextGaussian() * MEAL_SPREAD).coerceIn(4.0, 15.0)
+    private var mealLife = if (Kit.isOp) nextMealLife() else 0.0
+    private fun nextMealLife() = (MEAL_LIFE + Chance.nextGaussian() * MEAL_SPREAD).coerceIn(4.0, 15.0)
 
     /** En feu et sans Kira sur lui, il verse son eau à ses pieds, puis la reprend. */
     private fun douses(): Boolean {
@@ -155,6 +158,34 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
     private var isAmbushing = false
     private val isArcher = Kit.isClassic && Chance.nextDouble() < ARCHERS
+
+    /**
+     * Sa lave sous les pieds de Kira, aussi souvent que les vrais. Rejouer leurs gestes ne suffirait pas : ils visent un endroit
+     * précis, et une lave versée à côté n'est plus un danger. Il sait mieux qu'eux où elle est, mais la touche comme eux : une
+     * fois sur deux. Quatre fois sur cinq, les vrais laissent leur lave par terre.
+     */
+    private fun burns(): Boolean {
+        // Un repas l'a coupé, ou la lave vient d'être reprise
+        if (burnAt != 0 && (!has(LAVA) || ticks - burnAt > LAVA_TICKS)) burnAt = 0
+        if (burnAt == 0) {
+            if (!has(LAVA) || me.isUsingItem || isFlying || ticks < eatsUntil || hypot(him.posX - me.posX, him.posZ - me.posZ) !in LAVA_DISTANCE || Chance.nextDouble() > BURN) return false
+            burnAt = ticks
+        }
+        me.inventory.currentItem = slotOf(LAVA)
+        val to = Vec3(
+            self.other.x + (him.posX - him.prevPosX) * LAVA_LEAD - me.posX, floor(him.entityBoundingBox.minY) + 0.1 - me.posY - EYES,
+            self.other.z + (him.posZ - him.prevPosZ) * LAVA_LEAD - me.posZ
+        )
+        turnTo(straightYaw(to), straightPitch(to))
+        if (ticks - burnAt >= LAVA_TICKS) { rightClick(); burnAt = 0 }
+        move(uses = false)
+        return true
+    }
+
+    private fun turnTo(yaw: Double, pitch: Double) {
+        me.rotationYaw += MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
+        me.rotationPitch = (me.rotationPitch + (pitch - me.rotationPitch).coerceIn(-MAX_TURN, MAX_TURN)).coerceIn(-90.0, 90.0).toFloat()
+    }
 
     private fun done(field: Int) = source.get(field, row)
     private val far get() = hypot(him.posX - me.posX, him.posZ - me.posZ)
@@ -262,7 +293,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
 
     private fun search(look: Look) {
-        val canHold = BooleanArray(KINDS, ::has)
+        val canHold = BooleanArray(KINDS) { it != LAVA && has(it) }
         val life = me.health + me.absorptionAmount
         val found = Best()
         // Le moment présent a l'avantage : changer d'idée à tout instant ne ressemble à personne
@@ -331,15 +362,18 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val steady = if (heldKind == SWORD) AIM else if (isRodNext) ROD_AIM else 1.0
         var yaw = straightYaw(way) + steady * (mirror * done(Ghost.Done.YAW) / 10.0 + leftYaw)
         var pitch = straightPitch(way) + done(Ghost.Done.PITCH) / 10.0 + leftPitch
-        if (isDrawing && me.itemInUseDuration <= 1) { patience = POINT_BLANK_DRAW.first + Chance.nextInt(POINT_BLANK_DRAW.last - POINT_BLANK_DRAW.first + 1); missYaw = Chance.nextGaussian() * MISS_YAW; missPitch = Chance.nextGaussian() * MISS_PITCH }
+        if (isDrawing && me.itemInUseDuration <= 1) {
+            missYaw = Chance.nextGaussian() * MISS_YAW
+            missPitch = Chance.nextGaussian() * MISS_PITCH
+            if (Kit.isClassic) patience = POINT_BLANK_DRAW.first + Chance.nextInt(POINT_BLANK_DRAW.last - POINT_BLANK_DRAW.first + 1)
+        }
         if (isShootingSoon()) shot().let { yaw = it.first; pitch = it.second }
         // Une source se reprend là où elle est vraiment
         if (heldKind == EMPTY && isScoopingSoon()) sourceNear()?.let {
             val to = Vec3(it.x + 0.5 - me.posX, it.y + 0.5 - me.posY - EYES, it.z + 0.5 - me.posZ)
             yaw = straightYaw(to); pitch = straightPitch(to)
         }
-        me.rotationYaw += MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
-        me.rotationPitch = (me.rotationPitch + (pitch - me.rotationPitch).coerceIn(-MAX_TURN, MAX_TURN)).coerceIn(-90.0, 90.0).toFloat()
+        turnTo(yaw, pitch)
     }
 
     /**
@@ -608,6 +642,12 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val DODGE = 0.45
         const val DODGE_FROM = 7.0
         const val KEPT = 6
+
+        /** Sa lave : à quelle distance de Kira, sa chance de la sortir à chaque tick, combien de ticks il vise, et sa course qu'il devance. */
+        val LAVA_DISTANCE = 1.0..4.5
+        const val BURN = 0.01
+        const val LAVA_TICKS = 3
+        const val LAVA_LEAD = 2.0
 
         const val SETTLE = 0.7
         const val MAX_TURN = 50.0
