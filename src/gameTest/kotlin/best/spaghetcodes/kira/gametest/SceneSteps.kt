@@ -348,6 +348,9 @@ private const val SWORD = 0
 /** Clics avec un seau montrés dans le compte rendu. */
 private const val SHOWN_CLICKS = 20
 
+/** Secondes qu'une lave reste au sol, au plus et en moyenne : trois, puis le temps que l'adversaire soit loin ou repoussé. */
+private const val LAVA_LEFT = 8f
+
 /** Temps passé l'épée en main avant la touche suivante. */
 private const val STRAY_TICKS = 30
 
@@ -361,7 +364,7 @@ suspend fun Steps.uhcMeals() {
     )
 }
 
-/** Il verse sa lave sous l'adversaire qui mange, et la reprend dans le même geste : laissée au sol, il la lui prendrait. */
+/** Il verse sa lave sous l'adversaire qui mange, l'y laisse trois secondes pendant qu'il le frappe, puis la reprend dès qu'il le peut. */
 suspend fun Steps.uhcLavaTrick() {
     // L'adversaire brûle une quinzaine de secondes à chaque fois, et le bot attend qu'il soit éteint : pas plus de quatre en 90 s
     var full = 0
@@ -376,7 +379,7 @@ suspend fun Steps.uhcLavaTrick() {
     duel.bucketClicks.take(SHOWN_CLICKS).forEach { Report.note("UHC : clic au $it") }
     explain(
         Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 2, "${duel.lavaPoured} fois en ${duel.seconds} s"),
-        Report.check("UHC : il la reprend aussitôt", left == full && average <= 1.5, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
+        Report.check("UHC : il la reprend ensuite", left == full && average <= LAVA_LEFT, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
     )
 }
 

@@ -39,7 +39,7 @@ import net.minecraft.potion.Potion
  *
  * Se bat comme en Classic. Le duel se gagne surtout en mangeant bien : une pomme dès le départ, une tête d'un clic en
  * plein combat, et une pomme après un coup de canne. Le bot verse sa lave sous l'adversaire qui mange, éteint avec
- * son eau le feu qu'il a sur lui, et reprend aussitôt ses seaux.
+ * son eau le feu qu'il a sur lui, et reprend ses seaux.
  */
 class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chase(DODGE_ROD_AFTER_MS), SideShot.ARCHER_DISTANCE) {
 
