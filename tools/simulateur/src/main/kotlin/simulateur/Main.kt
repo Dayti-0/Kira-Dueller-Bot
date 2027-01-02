@@ -135,12 +135,17 @@ private fun settings() = DefaultSettings().apply {
     enableTuner = false
     minCPS = 14; maxCPS = 19; clickStartCPS = 1; wTapChance = 85
     hitBlock = System.getProperty("block") != "false"; hitBlockMode = 2
-    recoilJump = System.getProperty("recoil") == "true"
+    recoilJump = System.getProperty("recoil") != "false"
     bowSpin = false; jumpSpin = false; greeting = false; airPunch = false; tauntSneak = false; winSpin = false
     sendAutoGG = false
     antiDetection = false
     recordDuels = System.getProperty("record") != null
     Changes.applyTo(this)
+}
+
+/** Un duel d'un essai au hasard : gagné ou non, vies restantes, et le rang de chaque réglage tiré. */
+private fun report(outcome: Outcome) {
+    if (Changes.isPlanned) println("tirage ${if (outcome.won == true) 1 else 0} %.1f %.1f ".format(Locale.ROOT, outcome.kira.health, outcome.rival.health) + Changes.picks.joinToString(""))
 }
 
 fun main(args: Array<String>) {
@@ -155,7 +160,7 @@ fun main(args: Array<String>) {
     System.getProperty("record")?.let { DuelRecorder.folder = File(it).apply { mkdirs() } }
     for (name in names) {
         val style = Styles.all.first { it.name == name }.with(System.getProperty("style").orEmpty())
-        val outcomes = (0 until games).map { play(firstSeed + it, style, delay) }
+        val outcomes = (0 until games).map { Changes.draw(firstSeed + it); play(firstSeed + it, style, delay).also(::report) }
         Changes.check()
         fun mean(value: (Outcome) -> Double) = outcomes.map(value).average()
         val minutes = mean { it.seconds } / 60
