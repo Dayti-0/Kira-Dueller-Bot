@@ -291,6 +291,10 @@ class Buckets {
     /**
      * Verse l'eau à ses pieds, attend d'être éteint, puis la reprend. Près d'une lave, il la laisse un moment : reprise
      * aussitôt, la lave reviendrait sous ses pieds. En coulant, l'eau la change en pierre.
+     *
+     * Un coup reçu le fait voler un bloc ou deux plus loin : versée en l'air, l'eau tombait derrière lui une fois sur
+     * cinq, l'adversaire la prenait, et il brûlait jusqu'à quinze secondes. Il attend donc de toucher le sol. Et si l'eau
+     * tombe dans un trou, au bord duquel il se tient, il y marche.
      */
     fun extinguish(player: EntityPlayer) = gesture.run {
         val slot = Inventory.find { it.item === Items.water_bucket }
@@ -301,15 +305,29 @@ class Buckets {
         Movement.stopBackward()
         lookDown(88..90)
         waitForServer(player)
+        // Dans la lave, chaque tick compte, sauf si un coup l'en sort déjà
+        waitUntil(MAX_FALL_MS) { !isThrown(player) && (isLanding(player) || FireAvoidance.isInLava(player)) }
         if (click(slot)) {
             val stayMs = if (FireAvoidance.isLavaNear(player)) LAVA_SOAK_MS else 0
             remember(WATERS, player.positionVector, stayMs)
             soaksUntil = Clock.now() + stayMs
-            waitUntil(MAX_SOAK_MS) { !player.isBurning }
+            waitUntil(MAX_SOAK_MS) {
+                val water = poured?.let(::source)
+                if (water != null && !player.isInWater) Movement.walkTowards(player, water) else Movement.stopWalking()
+                // Reprise par l'adversaire, elle n'éteindra plus rien
+                !player.isBurning || water == null && !player.isInWater
+            }
+            Movement.stopWalking()
             if (canTakeBack(player)) poured?.let { scoop(player, it) }
         }
         release()
     }
+
+    /** Vrai au sol, ou s'il y sera au tick suivant. */
+    private fun isLanding(player: EntityPlayer): Boolean =
+        player.onGround || player.motionY < 0 && player.posY + player.motionY <= WorldUtils.groundBelow(player)
+
+    private fun isThrown(player: EntityPlayer): Boolean = hypot(player.motionX, player.motionZ) > THROWN_SPEED
 
     // --- La source de l'adversaire
 
@@ -480,7 +498,13 @@ class Buckets {
         /** Le temps de baisser les yeux jusqu'à ses pieds : manquer ce geste coûte une seconde de plus dans la lave. */
         const val URGENT_AIM_MS = 700
         const val MAX_CLICK_MS = 400
-        const val MAX_SOAK_MS = 400
+        const val MAX_SOAK_MS = 700
+
+        /** Le temps de retomber après un coup. */
+        const val MAX_FALL_MS = 600
+
+        /** Plus vite que cela, en blocs par tick, il ne retombera pas là où il est. */
+        const val THROWN_SPEED = 0.1
 
         /** L'eau gagne un bloc tous les cinq ticks : assez pour atteindre les laves voisines. */
         const val LAVA_SOAK_MS = 1000

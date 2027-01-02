@@ -218,10 +218,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
      */
     private val headHealth = maxOf(params.headHealth, params.appleHealth)
 
-    /** Une tête se mange d'un clic : pas besoin de s'écarter. */
+    /** Une tête se mange d'un clic : pas besoin de s'écarter. Si le clic s'est perdu, sa régénération manque, et le bot recommence. */
     private fun eatHead() = meal.run {
-        val isEaten = consume { Inventory.selectSlot(GoldenHeads.find()) }
-        retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
+        consume { Inventory.selectSlot(GoldenHeads.find()) }
+        retryAt = now() + RETRY_MS
     }
 
     /**
@@ -235,7 +235,6 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     }
 
     private fun eatApple(opponent: EntityPlayer, distance: Float) = meal.run {
-        hasEatenFirst = true
         if (isRodReady && distance in ROD_DISTANCE) {
             castRod(opponent, distance)
             waitUntil(ROD_TIMEOUT_MS) { !isBusy() }
@@ -243,6 +242,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         Movement.stopForward()
         Movement.startBackward()
         val isEaten = consume { Inventory.select("apple") }
+        if (isEaten) hasEatenFirst = true
         retryAt = now() + if (isEaten) EFFECT_DELAY_MS else RETRY_MS
         Movement.stopBackward()
         Movement.startForward()
