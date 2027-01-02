@@ -628,6 +628,22 @@ suspend fun Steps.blitzRogue() {
     )
 }
 
+/** Le Guerrier prend sa vitesse comme en OP : il court, la jette devant lui, saute dedans, et garde les autres pour plus tard. */
+suspend fun Steps.blitzWarrior() {
+    var ticksSinceFirst = 0
+    val duel = scene(BotMode.BLITZ, Scene.WARRIOR, seconds = 40) {
+        // Assez longtemps pour voir s'il en jette une autre alors que la première agit encore
+        if (it.potions > 0) ticksSinceFirst++
+        ticksSinceFirst > 100
+    } ?: return
+    val detail = "${duel.potions} potions en ${duel.seconds} s, dont ${duel.earlyPotions} trop tôt, ${duel.leaps} sauts, reçues : ${duel.splashes}"
+    explain(
+        Report.check("Blitz : le Guerrier reçoit sa vitesse presque en entier", duel.splashes.isNotEmpty() && duel.splashes.all { it.share >= 0.6 }, detail),
+        Report.check("Blitz : il saute dedans, comme en OP", duel.potions > 0 && duel.leaps == duel.potions, detail),
+        Report.check("Blitz : il ne jette pas la suivante tant qu'elle agit", duel.potions > 0 && duel.earlyPotions == 0, detail)
+    )
+}
+
 /** Le Troll n'a pas de canne : ses boules de neige en tiennent lieu. Une à la fois, et aucune pour celui qui s'enfuit. */
 suspend fun Steps.blitzTroll() {
     val duel = scene(BotMode.BLITZ, Scene.TROLL, seconds = 45) { it.retreats >= 3 && it.snowballs >= 3 && it.swordHits >= 3 } ?: return
