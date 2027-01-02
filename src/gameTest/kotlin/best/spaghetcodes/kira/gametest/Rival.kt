@@ -82,6 +82,10 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     val isOnTower: Boolean
         get() = scene == Scene.TOWER_ARCHER && towerTicks < TOWER_TICKS
 
+    /** Dans [Scene.QUIVER] : il lui reste des flèches. */
+    val hasArrows: Boolean
+        get() = scene == Scene.QUIVER && towerTicks < TOWER_TICKS
+
     private var motion = Vec3(0.0, 0.0, 0.0)
     private var knockback: Vec3? = null
 
@@ -358,11 +362,11 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun hold(item: Item): ItemStack = ItemStack(item).also { inventory.setInventorySlotContents(inventory.currentItem, it) }
 
     private fun fight(target: EntityPlayerMP) {
-        if (scene == Scene.TOWER_ARCHER && ++towerTicks == TOWER_TICKS) rules.towerFoot.let { foot ->
+        if ((scene == Scene.TOWER_ARCHER || scene == Scene.QUIVER) && ++towerTicks == TOWER_TICKS) {
             hold(Items.iron_sword)
-            setPosition(foot.xCoord, foot.yCoord, foot.zCoord)
+            if (scene == Scene.TOWER_ARCHER) rules.towerFoot.let { setPosition(it.xCoord, it.yCoord, it.zCoord) }
         }
-        if ((scene in SHOOTING || isOnTower) && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
+        if ((scene in SHOOTING || isOnTower || hasArrows) && heldItem?.item !is ItemBow) hold(Items.bow).addEnchantment(Enchantment.infinity, 1)
         val hasBow = heldItem?.item is ItemBow
         val me = Point(posX, posY, posZ)
         fighter.tick(me, Point(target.posX, target.posY, target.posZ), keepsAway = hasBow, isSlowed = isUsingItem)
@@ -387,6 +391,8 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             stand()
             val top = rules.towerTop(scene)
             if (hypot(posX - top.xCoord, posZ - top.zCoord) > 0.4 || posY < top.yCoord - 0.5) setPosition(top.xCoord, top.yCoord, top.zCoord)
+        } else if (hasArrows) {
+            moveForward = 0f
         } else if (scene in SHOOTING) {
             moveForward = 0f
             if (scene == Scene.SPAMMER) {
@@ -489,7 +495,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         /** Celles où il ne fait que tirer. */
         private val SHOOTING = setOf(Scene.ARCHER, Scene.SIEGE, Scene.LOW_WALL, Scene.SPAMMER)
 
-        /** Temps passé en haut de sa tour avant de redescendre. */
+        /** Temps passé en haut de sa tour avant de redescendre, ou à tirer avant que son carquois soit vide. */
         private const val TOWER_TICKS = 500
 
         /** Pour [Scene.CORNERED] : temps passé à essayer de sortir, et celui de réagir. */

@@ -180,6 +180,12 @@ class Duel(
         private set
     private var stillTicks = 0
 
+    /** Dans [Scene.QUIVER] : ticks passés près de l'archer, et temps pendant lequel il a tiré. */
+    @Volatile var nearBowTicks = 0
+        private set
+    @Volatile var bowTicks = 0
+        private set
+
     /** Dans [Scene.CORNERED] : moment où la tête de l'adversaire est prise dans l'obsidienne, coups reçus depuis, et sorties. */
     @Volatile var trappedAt = 0
         private set
@@ -596,7 +602,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_HOOK, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_HOOK, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.QUIVER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     val isPlank = item?.item === Item.getItemFromBlock(Blocks.planks)
@@ -609,6 +615,7 @@ class Duel(
             Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
             Scene.ROGUE -> FakeKit.ROGUE.equip(player)
             Scene.WARRIOR -> FakeKit.WARRIOR.equip(player)
+            Scene.FISHERMAN -> FakeKit.FISHERMAN.equip(player)
             Scene.MONSTERS -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
@@ -849,6 +856,10 @@ class Duel(
             if (hypot(player.posX - rival.posX, player.posZ - rival.posZ) < 5) underTowerTicks++
             stillTicks = if (hypot(player.posX - lastX, player.posZ - lastZ) < 0.01) stillTicks + 1 else 0
             longestStill = maxOf(longestStill, stillTicks)
+        }
+        if (rival.hasArrows) {
+            bowTicks++
+            if (hypot(player.posX - rival.posX, player.posZ - rival.posZ) < NEAR_BOW) nearBowTicks++
         }
         val hasObsidian = world.getBlockState(BlockPos(rival.posX, rival.posY + 1.01, rival.posZ)).block === Blocks.obsidian
         if (hasObsidian && trappedAt == 0) trappedAt = fightTicks
@@ -1199,6 +1210,9 @@ class Duel(
         const val FLASK_TICKS = 7
 
         const val MAX_SECONDS = 75
+
+        /** D'aussi près, une flèche sur deux touche. */
+        const val NEAR_BOW = 12
         const val FALL_HEIGHT = 8
 
         /** Le Démoniste : son armure, et sa potion de force, bue à cette distance. */
