@@ -2,6 +2,7 @@ package simulateur
 
 import java.io.DataInputStream
 import java.io.File
+import java.util.SplittableRandom
 import java.util.zip.GZIPInputStream
 import kotlin.math.abs
 
@@ -41,6 +42,12 @@ class Ghost(
         const val FIELDS = 28
         const val CAST = 1
         const val POUR = 2
+        private const val ITEMS = 11
+
+        /** Les moments où les adversaires tenaient chaque objet. */
+        private val byItem by lazy { List(ITEMS) { item -> Moments(all.flatMap { ghost -> (0 until ghost.size).filter { ghost.get(Seen.ITEM, it) == item }.map { Moment(ghost, it) } }) } }
+
+        fun holding(item: Int): Moments = byItem[item]
 
         /** Tous les adversaires enregistrés, dans l'ordre des duels. */
         val all: List<Ghost> by lazy {
@@ -65,6 +72,16 @@ class Ghost(
             }
         }
     }
+}
+
+/** Un tick d'un duel enregistré. */
+class Moment(val ghost: Ghost, val row: Int)
+
+class Moments(private val list: List<Moment>) {
+    /** Chance de tomber sur un de ces moments en tirant un adversaire, puis un de ses ticks. */
+    val share = list.sumOf { 1.0 / it.ghost.size } / Ghost.all.size
+
+    fun draw(chance: SplittableRandom): Moment = list[chance.nextInt(list.size)]
 }
 
 /** Le sol d'un vrai terrain, case par case, et la place où Kira y a commencé. L'adversaire commence en face. */

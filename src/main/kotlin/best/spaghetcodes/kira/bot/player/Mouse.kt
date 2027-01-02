@@ -41,6 +41,9 @@ object Mouse {
     /** Élan des clics. Il survit à [stopClicking] : une interruption très courte ne fait pas tout reprendre à zéro. */
     private val cadence = ClickCadence()
 
+    /** De quoi cliquer sans attendre quand le coup peut porter. */
+    private val reserve = ClickReserve()
+
     /** Cadence du moment, ou 0 si le bot ne clique pas. */
     var clicksPerSecond = 0
         private set
@@ -136,6 +139,7 @@ object Mouse {
         if (fakesFocus) mc.inGameHasFocus = false
         fakesFocus = !isEndOfTick && isDigging && !mc.inGameHasFocus && mc.currentScreen == null
         if (fakesFocus) mc.inGameHasFocus = true
+        if (!isEndOfTick) reserve.refill(Kira.settings.clicksPerSecond)
         val canClick = clicking && target != null && canReach(player, target)
         if (Kira.settings.progressiveClicks && Simulation.isActive) {
             // Une seule décision par tick, même sans attaque : c'est ainsi que l'élan redescend
@@ -157,8 +161,14 @@ object Mouse {
         val isDue = cadence.update(System.nanoTime(), canClick, CadenceSettings.of(Kira.settings))
         nextClickAt = 0L
         clicksPerSecond = cadence.currentCps.roundToInt()
-        if (isDue) click(player)
+        if (isDue || canClick && canHitNow()) click(player)
     }
+
+    /**
+     * L'adversaire est au bout de l'épée et n'est plus protégé. Attendre ici le prochain clic de la cadence, jusqu'à
+     * quatre ticks plus tard au début d'une attaque, lui laisserait le temps de frapper le premier ou de sortir de portée.
+     */
+    private fun canHitNow(): Boolean = isWorthClicking && reserve.isReady && mc.objectMouseOver?.entityHit != null
 
     /** Le clic part au plus près du moment prévu. */
     private fun clickWhenDue(player: EntityPlayer) {
@@ -171,6 +181,7 @@ object Mouse {
 
     private fun click(player: EntityPlayer) {
         if (!isWorthClicking) return
+        reserve.spend()
         player.swingItem()
         Keys.press(Key.ATTACK)
         leftHoldTicks = RandomUtils.randomIntInRange(LEFT_HOLD_TICKS_MIN, LEFT_HOLD_TICKS_MAX)

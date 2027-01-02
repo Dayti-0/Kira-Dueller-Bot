@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack
 import net.minecraft.util.BlockPos
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
+import java.util.SplittableRandom
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -262,9 +263,13 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
             }
         }
         for (at in 0 until ghost.size) visit(ghost, at, 0f)
-        repeat(OTHERS) {
-            val other = Ghost.all[Chance.nextInt(Ghost.all.size)]
-            if (other !== ghost) visit(other, Chance.nextInt(other.size), if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
+        // Un moment où il tenait un autre objet ne ressemble jamais assez : autant ne tirer que parmi ceux du même objet
+        val same = Ghost.holding(look.item)
+        val quick = SplittableRandom(Chance.nextLong())
+        repeat((OTHERS * same.share + Chance.nextDouble()).toInt()) {
+            val moment = same.draw(quick)
+            val other = moment.ghost
+            if (other !== ghost) visit(other, moment.row, if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
         }
         found.pick()?.let { (_, other, at, side) ->
             if (other === source && at == row) { since = 0; return }
