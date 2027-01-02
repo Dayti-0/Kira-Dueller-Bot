@@ -9,6 +9,7 @@ import best.spaghetcodes.kira.utils.Background
 import best.spaghetcodes.kira.utils.Clock
 import net.minecraft.client.multiplayer.WorldClient
 import net.minecraft.init.Blocks
+import net.minecraft.util.BlockPos
 import net.minecraft.world.World
 import net.minecraft.world.border.WorldBorder
 import java.io.File
@@ -60,6 +61,12 @@ private fun tower(world: World, height: Int, reach: Int) {
     for (x in -reach..reach) for (z in -reach..reach) for (y in FLOOR until FLOOR + height) world.setBlock(x, y, z, Blocks.planks)
 }
 
+/** Place de celui qui campe, à cinq blocs et demi de son eau. */
+private const val CAMP = -4.5
+
+/** Il verse ses autres sources à moins de tant de blocs du milieu. */
+private const val POOLS = 12
+
 /** « début,fin,départ,durée » : largeurs de la bordure en blocs, puis secondes. */
 private val border = System.getProperty("border")?.split(",")?.map { it.toDouble() }
 
@@ -80,7 +87,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     fun topAt(x: Double, z: Double) = FLOOR.toDouble() + (real?.heightAt(floor(x).toInt(), floor(z).toInt()) ?: 0)
     val kira = ServerPlayer("Kira", startX, topAt(startX, startZ), startZ, kiraDelay)
     val rivalX = 1 - startX
-    val rivalZ = if (style.tower > 0) 0.5 else if (real != null) 1 - startZ else -start
+    val rivalZ = if (style.tower > 0) 0.5 else if (style.camps) CAMP else if (real != null) 1 - startZ else -start
     val rival = ServerPlayer("Rival", rivalX, topAt(rivalX, rivalZ) + style.tower, rivalZ, ghost?.delayMs ?: style.delayMs)
     rival.strength = style.strength * (ghost?.strength ?: 1.0)
     kira.strength = 1 / (style.toughness * (ghost?.toughness ?: 1.0))
@@ -93,6 +100,8 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     val worlds = listOf(world, otherWorld, ground)
     worlds.forEach { tower(it, style.tower, style.towerReach) }
     val server = Server(ground, kira, rival)
+    if (style.camps) for (x in listOf(-3, 3)) server.pours(BlockPos(x, FLOOR, 0))
+    repeat(style.pools) { server.pours(BlockPos(Chance.nextInt(2 * POOLS + 1) - POOLS, FLOOR, Chance.nextInt(2 * POOLS + 1) - POOLS)) }
     val eyes = KiraClient(server, kira, world)
     eyes.me.rotationYaw = kira.yaw
     val human = if (ghost != null) GhostRival(server, rival, otherWorld, style, ghost) else Rival(server, rival, otherWorld, style)

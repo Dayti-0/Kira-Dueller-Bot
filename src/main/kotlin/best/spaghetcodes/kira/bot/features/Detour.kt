@@ -36,6 +36,7 @@ class Detour {
     private var searchedAt = 0L
     private var blockedSince = 0L
     private var isBackingUp = false
+    private var waterCost = LavaMap.WATER_COST
 
     /** Le saut en cours, et l'heure où l'abandonner. */
     private var jumping: LavaMap.Step? = null
@@ -54,8 +55,18 @@ class Detour {
         get() = field && isRunning
         private set
 
-    /** À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer. [isWaterFine] : l'eau se retire, autant aller tout droit. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isWaterFine: Boolean = false): Boolean {
+    /**
+     * À appeler à chaque passage. Vrai tant qu'il y a de la lave à passer.
+     *
+     * @param isWaterFine l'eau se retire, ou le bot est pressé : autant aller tout droit
+     * @param isHooked l'adversaire enchaîne les hameçons : éviter l'eau autant que possible
+     * @param sway décale la direction à suivre pour éviter un hameçon. Gardé seulement là où le terrain est libre
+     */
+    fun tick(
+        player: EntityPlayer, opponent: EntityPlayer, distance: Float,
+        isWaterFine: Boolean = false, isHooked: Boolean = false, sway: (Vec3) -> Vec3 = { it }
+    ): Boolean {
+        waterCost = if (isHooked) LavaMap.HOOKED_WATER_COST else LavaMap.WATER_COST
         jumping?.let { if (Clock.now() < jumpUntil && !isAcross(player, it)) return true }
         jumping = null
         isLeaping = false
@@ -71,7 +82,7 @@ class Detour {
         Movement.startForward()
         Movement.startSprinting()
         Movement.releaseJump()
-        follow(player, opponent, distance)
+        follow(player, opponent, distance, sway)
         return true
     }
 
@@ -167,7 +178,11 @@ class Detour {
      */
     private fun mapAround(player: EntityPlayer, ground: Double, climb: Double, climbsPlanks: Boolean = true): LavaMap {
         val reaches = HashMap<BlockPos, Int>()
-        return LavaMap { x, z ->
+        val border = WorldUtils.safeZone(0.0)
+        // Déjà dehors, il peut au moins revenir
+        val farthest = minOf(0.0, border.inside(player.posX, player.posZ) - 1)
+        return LavaMap(waterCost) { x, z ->
+            if (border.inside(x + 0.5, z + 0.5) < farthest) return@LavaMap Ground.WALL
             val isPlanks = !climbsPlanks && mc.theWorld.getBlockState(BlockPos(x.toDouble(), ground + 0.01, z.toDouble())).block === Blocks.planks
             if (isPlanks) Ground.WALL else groundAt(player, x, z, ground, climb, reaches)
         }
@@ -213,7 +228,7 @@ class Detour {
 
     // --- Le suivre
 
-    private fun follow(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+    private fun follow(player: EntityPlayer, opponent: EntityPlayer, distance: Float, sway: (Vec3) -> Vec3) {
         val leap = path.indexOfFirst { it.leap > 0 }
         val walked = if (leap < 0) path else path.subList(0, leap)
         val map = map ?: return
@@ -226,7 +241,16 @@ class Detour {
         if (leap < 0) isBackingUp = false
         else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
         val next = (corner ?: walked.firstOrNull { !isNear(player, it.to) } ?: return).to
-        head(player, opponent, Vec3(next.centerX - player.posX, 0.0, next.centerZ - player.posZ), distance)
+        val straight = Vec3(next.centerX - player.posX, 0.0, next.centerZ - player.posZ)
+        head(player, opponent, sway(straight).takeIf { isFree(map, player, it) } ?: straight, distance)
+    }
+
+    /** Rien à éviter sur les premiers pas dans cette direction, de longueur 1. */
+    private fun isFree(map: LavaMap, player: EntityPlayer, direction: Vec3): Boolean {
+        val x = player.posX + direction.xCoord * SWAY_ROOM
+        val z = player.posZ + direction.zCoord * SWAY_ROOM
+        return !map.isLavaOnWay(player.posX, player.posZ, x, z, CLEARANCE) && !map.isWallOnWay(player.posX, player.posZ, x, z, WALL_CLEARANCE) &&
+            !map.isWaterOnWay(player.posX, player.posZ, x, z, 0.0)
     }
 
     private fun isNear(player: EntityPlayer, cell: LavaMap.Cell) = hypot(cell.centerX - player.posX, cell.centerZ - player.posZ) < 1.0
@@ -398,6 +422,9 @@ class Detour {
         /** Place à garder avec la lave en coupant au plus court. */
         const val CLEARANCE = 0.6
         const val WALL_CLEARANCE = 0.1
+
+        /** Blocs libres qu'il faut pour s'écarter du chemin. */
+        const val SWAY_ROOM = 1.5
 
         /** De plus près, l'adversaire peut frapper : le garder dans le viseur. */
         const val WATCH_DISTANCE = 6f

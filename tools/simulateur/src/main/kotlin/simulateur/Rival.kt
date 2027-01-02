@@ -61,6 +61,12 @@ data class Style(
     /** Il refuse le combat : il reste à huit blocs de Kira, et ne fait que lancer sa canne. */
     val refuses: Boolean = false,
 
+    /** Il campe derrière une eau qu'il a versée, sans jamais en bouger. */
+    val camps: Boolean = false,
+
+    /** Sources d'eau versées au hasard autour de lui, en plus des deux qui le séparent de Kira. */
+    val pools: Int = 0,
+
     /** Il passe le duel en haut d'une tour de cette hauteur, au milieu du terrain. */
     val tower: Int = 0,
 
@@ -105,6 +111,7 @@ data class Style(
             "advance" -> style.copy(advance = value)
             "retreat" -> style.copy(retreat = value)
             "tap" -> style.copy(tap = value)
+            "pools" -> style.copy(pools = value.toInt())
             "tower" -> style.copy(tower = value.toInt())
             "reach" -> style.copy(towerReach = value.toInt())
             "planks" -> style.copy(planks = value)
@@ -130,6 +137,9 @@ object Styles {
 
     val dodger = Style("esquiveur", rodShare = 1.0, chain = 1.0, rush = 0.0, counter = 0.0, castDistance = 0.0..9.5, aim = 1.5, lead = 1.0, refuses = true)
 
+    /** Il lance sa canne sans arrêt de derrière son eau, comme dans un duel perdu du 2 janvier : neuf hameçons sur dix y touchaient. */
+    val camper = Style("campeur", rodShare = 1.0, chain = 1.0, rush = 0.0, counter = 0.0, castDistance = 3.4..9.5, aim = 1.5, lead = 0.9, camps = true)
+
     /** Celui qui attend sur sa tour que la bordure fasse le travail. */
     val percher = Style("tour", rodShare = 0.5, aim = 4.0, tower = 9)
 
@@ -138,7 +148,7 @@ object Styles {
     /** Les vrais adversaires des duels enregistrés. Rejoués, ils touchent un peu moins souvent qu'en vrai : chaque coup compte davantage. */
     val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = if (Kit.isClassic) 1.2 else if (Kit.isOp) 1.1 else 1.5, toughness = if (Kit.isOp) 1.0 else 1.2)
     val spammer = Style("mitrailleur", rodShare = 0.15, chain = 0.1, castDistance = 3.8..7.0, aim = 4.0, cps = 9.0, advance = 0.3, retreat = 0.5, bowFrom = 3.8, spam = true)
-    val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
+    val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, camper, percher)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
@@ -375,6 +385,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
 
     private fun steer(distance: Double): Pair<Double, Double> {
         if (isUp) return 0.0 to 0.0
+        if (style.camps) return 0.0 to 0.0
         if (style.refuses) return keepAway(distance)
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
         if (act == Act.FLEE) return 1.0 to 0.0

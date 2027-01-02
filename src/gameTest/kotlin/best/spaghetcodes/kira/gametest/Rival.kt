@@ -112,7 +112,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
-            scene == Scene.RODDER -> press(target)
+            scene == Scene.RODDER || scene == Scene.WATER_HOOK -> press(target)
             scene == Scene.BUILDER -> ambush(target)
             else -> fight(target)
         }
@@ -308,6 +308,12 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         moveForward = if (fighter.forward == 0f) 0f else rodder.forward
         moveStrafing = fighter.strafe
         isSprinting = fighter.isSprinting && moveForward > 0
+        if (scene == Scene.WATER_HOOK) {
+            // Il campe derrière son eau
+            moveForward = 0f
+            moveStrafing = 0f
+            isSprinting = false
+        }
         setJumping(isCollidedHorizontally)
         if (rodder.isCasting) {
             rotationYaw += (random.nextGaussian() * Rodder.AIM_ERROR).toFloat()

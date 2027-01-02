@@ -1,6 +1,6 @@
 package best.spaghetcodes.kira.bot.player
 
-import best.spaghetcodes.kira.core.mc
+import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.util.AxisAlignedBB
 
@@ -29,14 +29,14 @@ object LowCeiling {
         val direction = Movement.direction(player) ?: return false
         return (1..PROBES).asSequence()
             .map { player.entityBoundingBox.offset(direction.xCoord * it * PROBE, 0.0, direction.zCoord * it * PROBE) }
-            .takeWhile { mc.theWorld.getCollidingBoundingBoxes(player, it).isEmpty() }
+            .takeWhile { WorldUtils.collisions(player, it).isEmpty() }
             .any { isLow(player, it) }
     }
 
     /** Vrai s'il y a un plafond juste au-dessus de cet endroit. */
     private fun isLow(player: EntityPlayer, body: AxisAlignedBB): Boolean {
         val above = AxisAlignedBB(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + LOW, body.maxZ)
-        return mc.theWorld.getCollidingBoundingBoxes(player, above).isNotEmpty()
+        return WorldUtils.collisions(player, above).isNotEmpty()
     }
 
     /** Place au-dessus de la tête en deçà de laquelle un saut est coupé assez tôt pour faire gagner de la vitesse. */

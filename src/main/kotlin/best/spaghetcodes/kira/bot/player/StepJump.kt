@@ -1,9 +1,9 @@
 package best.spaghetcodes.kira.bot.player
 
-import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.RandomUtils
+import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemBow
 import net.minecraft.util.AxisAlignedBB
@@ -55,11 +55,11 @@ object StepJump {
     /** Haut de ce qui gêne un joueur à cet endroit. Ce qui arrive sous les genoux se monte sans sauter. */
     private fun topOfObstacle(player: EntityPlayer, body: AxisAlignedBB): Double? {
         val aboveKnees = AxisAlignedBB(body.minX, body.minY + KNEES, body.minZ, body.maxX, body.maxY, body.maxZ)
-        return mc.theWorld.getCollidingBoundingBoxes(player, aboveKnees).maxOfOrNull { it.maxY }
+        return WorldUtils.collisions(player, aboveKnees).maxOfOrNull { it.maxY }
     }
 
     private fun isFree(player: EntityPlayer, body: AxisAlignedBB): Boolean =
-        mc.theWorld.getCollidingBoundingBoxes(player, body).isEmpty()
+        WorldUtils.collisions(player, body).isEmpty()
 
     private const val PROBE = 0.1
 

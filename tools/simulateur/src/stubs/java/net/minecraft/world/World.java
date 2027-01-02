@@ -50,8 +50,9 @@ public class World {
         List<AxisAlignedBB> found = new ArrayList<>();
         int x1 = (int) Math.floor(box.minX), x2 = (int) Math.floor(box.maxX + 1), y1 = (int) Math.floor(box.minY) - 1, y2 = (int) Math.floor(box.maxY + 1), z1 = (int) Math.floor(box.minZ), z2 = (int) Math.floor(box.maxZ + 1);
         double left = worldBorder.minX(), right = worldBorder.maxX(), near = worldBorder.minZ(), far = worldBorder.maxZ();
-        // Comme dans le jeu, les blocs tout à fait dehors sont des murs, sauf pour qui est déjà dehors
-        boolean isWalled = e != null && worldBorder.getClosestDistance(e.posX, e.posZ) > 0;
+        // Comme dans le jeu, les blocs tout à fait dehors sont des murs, sauf pour qui est sorti de plus d'un bloc, jusqu'à ce qu'il rentre d'autant
+        boolean isWalled = e != null && worldBorder.getClosestDistance(e.posX, e.posZ) > (e.isOutsideBorder ? 1 : -1);
+        if (e != null) e.isOutsideBorder = !isWalled;
         for (int x = x1; x < x2; x++) for (int z = z1; z < z2; z++) for (int y = y1; y < y2; y++) {
             boolean isBeyond = isWalled && (x + 1 <= left || x >= right || z + 1 <= near || z >= far);
             if (!isBeyond && !blockAt(x, y, z).getMaterial().isSolid()) continue;

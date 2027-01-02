@@ -390,6 +390,12 @@ class Duel(
     @Volatile var nearestBorder = Double.MAX_VALUE
         private set
 
+    /** Fois où le joueur a été mis dehors dans [Scene.PUSHED_OUT], et ticks qu'il y a passés depuis la première. */
+    @Volatile var pushes = 0
+        private set
+    @Volatile var pushedOutTicks = 0
+        private set
+
     /** Blocs parcourus par le joueur, sans la hauteur. */
     @Volatile var walked = 0.0
         private set
@@ -512,7 +518,7 @@ class Duel(
         rules.equip(rival)
         if (scene == Scene.FURY) WARLOCK_ARMOR.forEachIndexed { slot, item -> rival.inventory.armorInventory[3 - slot] = ItemStack(item) }
         val center = rules.center
-        rival.setPositionAndRotation(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + rules.startDistance / 2, 180f, 0f)
+        rival.setPositionAndRotation(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + if (scene == Scene.WATER_HOOK) CAMP_DISTANCE else rules.startDistance / 2, 180f, 0f)
         player.playerNetServerHandler.sendPacket(S38PacketPlayerListItem(S38PacketPlayerListItem.Action.ADD_PLAYER, rival))
         world.spawnEntityInWorld(rival)
     }
@@ -568,7 +574,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_HOOK, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     val isPlank = item?.item === Item.getItemFromBlock(Blocks.planks)
@@ -688,9 +694,10 @@ class Duel(
                 rules.setTower(world, isChanged)
                 setBorder(if (isChanged) WIDE_BORDER else null)
             }
-            Scene.SMALL_BORDER -> setBorder(if (isChanged) TIGHT_BORDER else null)
+            Scene.SMALL_BORDER, Scene.PUSHED_OUT -> setBorder(if (isChanged) TIGHT_BORDER else null)
             Scene.LAVA_BARRIER -> if (isChanged) rules.pourLava(world, -3 to 0, 3 to 0)
             Scene.WATER -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0)
+            Scene.WATER_HOOK -> if (isChanged) rules.pourWater(world, -3 to 0, 3 to 0, -10 to 3, 10 to 3, -6 to 8, 6 to 8)
             Scene.WATER_MIDDLE -> if (isChanged) rules.pourWater(world, 0 to 0)
             Scene.WATER_WALL -> if (isChanged) rules.pourWater(world, -17 to 0, -10 to 0, -3 to 0, 4 to 0, 11 to 0, 17 to 0)
             Scene.WATERLESS -> rules.setSpring(world, isChanged)
@@ -703,6 +710,13 @@ class Duel(
             }
             else -> {}
         }
+    }
+
+    private fun pushOut() {
+        if (fightTicks < CLOSED_BORDER_TICKS || fightTicks % PUSH_TICKS != 0) return
+        val border = world.worldBorder
+        player.playerNetServerHandler.setPlayerLocation(border.maxX() + PUSH_GAP, player.posY, border.maxZ() + PUSH_GAP, player.rotationYaw, player.rotationPitch)
+        pushes++
     }
 
     /** Une bordure centrée sur le terrain, qui se resserre jusqu'à [size] blocs de large, ou plus aucune si elle est nulle. */
@@ -800,6 +814,7 @@ class Duel(
         val borderRoom = world.worldBorder.getClosestDistance(player.posX, player.posZ)
         nearestBorder = minOf(nearestBorder, borderRoom)
         if (borderRoom < 0) outsideTicks++
+        if (borderRoom < 0 && pushes > 0) pushedOutTicks++
         if (walls > 1) corneredTicks++
         if (player.heldItem?.item !is ItemBow) bowlessTicks++
         if (player.heldItem?.item === Items.diamond_axe) axeTicks++
@@ -910,6 +925,7 @@ class Duel(
             }
             Scene.ABLAZE -> setAlight()
             Scene.LAVA_ASSAULT -> pourOnPlayer()
+            Scene.PUSHED_OUT -> pushOut()
             Scene.BUILDER -> buildHideout()
             Scene.OWN_SOURCE -> watchSource()
             Scene.FURY -> furyTick()
@@ -1213,6 +1229,14 @@ class Duel(
         const val WIDE_BORDER = 24.0
         const val TIGHT_BORDER = 16.0
         const val BORDER_MS = 12_000L
+
+        /** Distance entre le milieu et celui qui campe dans [Scene.WATER_HOOK]. */
+        const val CAMP_DISTANCE = 4.5
+
+        /** Pour [Scene.PUSHED_OUT] : bordure arrêtée, temps entre deux sorties, et distance au bord. */
+        const val CLOSED_BORDER_TICKS = 260
+        const val PUSH_TICKS = 80
+        const val PUSH_GAP = 0.5
 
         /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
         const val AIMED_SPEED = 2.3

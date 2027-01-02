@@ -93,6 +93,16 @@ class LavaMapTest {
     }
 
     @Test
+    fun `under hooks, walks around a pond it would otherwise cut through`() {
+        fun wet(waterCost: Double): Int {
+            val pond = LavaMap(waterCost) { x, z -> if (abs(x) <= 9 && z in -1..1) Ground.WATER else Ground.FREE }
+            return pond.path(0.5, -6.5, 0.5, 6.5) { 3.0 }!!.count { pond.at(it.to.x, it.to.z) == Ground.WATER }
+        }
+        assertTrue(wet(LavaMap.WATER_COST) > 0)
+        assertEquals(0, wet(LavaMap.HOOKED_WATER_COST))
+    }
+
+    @Test
     fun `leaves water by the shortest way`() {
         val path = water(halfWidth = 100).path(4.5, 0.5, -15.5, 0.5) { 3.0 }
         assertNotNull(path)

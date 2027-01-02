@@ -86,6 +86,9 @@ enum class Scene {
     /** De l'eau coule sur presque toute la largeur du terrain, et l'adversaire attend derrière. */
     WATER,
 
+    /** Six sources tout autour de l'adversaire, qui lance sa canne sans arrêt et n'avance jamais. */
+    WATER_HOOK,
+
     /** Une marche de pierre barre le terrain, avec des blocs posés dessus en plein milieu. L'adversaire attend derrière. */
     LEDGE,
 
@@ -142,6 +145,9 @@ enum class Scene {
 
     /** L'adversaire se bat comme d'habitude, et la bordure du monde se resserre jusqu'à un carré de seize blocs. */
     SMALL_BORDER,
+
+    /** La même bordure. Une fois resserrée, le joueur se retrouve toutes les quatre secondes dehors, dans un coin, à un demi-bloc du bord. */
+    PUSHED_OUT,
 
     /** En Bow Spleef, l'adversaire attend et le sol disparaît sous le joueur toutes les cinq secondes. */
     CHASM,

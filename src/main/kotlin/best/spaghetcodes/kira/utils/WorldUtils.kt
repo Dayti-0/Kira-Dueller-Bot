@@ -54,13 +54,27 @@ object WorldUtils {
         return SafeZone.inBorder(border.centerX, border.centerZ, border.diameter, shrinkPerMs, margin)
     }
 
+    /**
+     * Les blocs qui gêneraient un joueur à cet endroit.
+     *
+     * Le jeu compte comme de la pierre tout ce qui est hors de la bordure, sauf pour un joueur sorti de plus d'un bloc. Jusque-là,
+     * sa propre case lui paraîtrait murée de tous les côtés : seuls les vrais blocs comptent ici.
+     */
+    fun collisions(player: EntityPlayer, box: AxisAlignedBB): List<AxisAlignedBB> {
+        val border = mc.theWorld.worldBorder
+        return mc.theWorld.getCollidingBoundingBoxes(player, box).filter {
+            val cell = BlockPos((it.minX + it.maxX) / 2, it.minY + 0.01, (it.minZ + it.maxZ) / 2)
+            border.contains(cell) || block(cell).material.blocksMovement()
+        }
+    }
+
     private fun roomToWall(player: EntityPlayer, direction: Vec3, max: Int): Double {
         val body = player.entityBoundingBox
         val aboveStep = AxisAlignedBB(body.minX, body.minY + 1.0, body.minZ, body.maxX, body.maxY, body.maxZ)
         // Tous les demi-blocs, à peu près la largeur du joueur
         val blocked = (1..max * 2).firstOrNull {
             val ahead = aboveStep.offset(direction.xCoord * it / 2, 0.0, direction.zCoord * it / 2)
-            mc.theWorld.getCollidingBoundingBoxes(player, ahead).isNotEmpty() || isVoidTowards(player, direction, it / 2f)
+            collisions(player, ahead).isNotEmpty() || isVoidTowards(player, direction, it / 2f)
         }
         return if (blocked == null) max.toDouble() else (blocked - 1) / 2.0
     }
@@ -72,7 +86,7 @@ object WorldUtils {
     fun groundBelow(player: EntityPlayer): Double {
         val feet = player.entityBoundingBox
         val below = AxisAlignedBB(feet.minX, feet.minY - VOID_DEPTH, feet.minZ, feet.maxX, feet.minY, feet.maxZ)
-        return mc.theWorld.getCollidingBoundingBoxes(player, below).maxOfOrNull { it.maxY } ?: (feet.minY - VOID_DEPTH)
+        return collisions(player, below).maxOfOrNull { it.maxY } ?: (feet.minY - VOID_DEPTH)
     }
 
     /**
@@ -81,7 +95,7 @@ object WorldUtils {
      */
     fun floorAt(player: EntityPlayer, x: Int, z: Int, from: Double, maxClimb: Double, maxDrop: Double): Double? {
         val column = AxisAlignedBB(x + 0.01, from - maxDrop - 0.01, z + 0.01, x + 0.99, from + maxClimb + BODY_HEIGHT, z + 0.99)
-        val blocks = mc.theWorld.getCollidingBoundingBoxes(player, column)
+        val blocks = collisions(player, column)
         val floor = blocks.map { it.maxY }.filter { it <= from + maxClimb }.maxOrNull() ?: return null
         val hasRoom = blocks.none { it.maxY > floor && it.minY < floor + BODY_HEIGHT }
         return if (hasRoom && block(BlockPos(x.toDouble(), floor + 0.01, z.toDouble())) !in HAZARDS) floor else null
