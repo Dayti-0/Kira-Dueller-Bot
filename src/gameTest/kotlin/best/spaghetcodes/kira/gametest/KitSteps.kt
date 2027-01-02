@@ -7,6 +7,7 @@ import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Phase
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.stats.Stats
+import best.spaghetcodes.kira.utils.tr
 import net.minecraft.client.gui.inventory.GuiChest
 import net.minecraft.server.MinecraftServer
 import kotlin.math.hypot
@@ -84,6 +85,7 @@ private suspend fun Steps.pickAndFight(
     expect("Il referme le menu", 2) { mc.currentScreen == null }
     Report.check("Il ne bouge pas tant que le menu est ouvert", duel.kitMenu.movedTicks == 0, "${duel.kitMenu.movedTicks} ticks en mouvement sur ${duel.kitMenu.openTicks}")
     expect("Il reconnaît son kit au début du combat", LONG_WAIT + 5) { duel.state == Duel.State.FIGHTING && Bot.match?.kit == kit }
+    expect("Le panneau affiche ce kit", 2) { Camera.shownKit == tr("kira.kit.${kit.key}") }
     expect("La partie est notée avec son kit", 120) { Stats.recentGames().lastOrNull().let { it !== lastGame && it?.kit == kit.displayName } }
 }
 

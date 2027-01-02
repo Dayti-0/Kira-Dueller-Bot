@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.utils.Clock
 import net.minecraft.enchantment.Enchantment
 import net.minecraft.enchantment.EnchantmentHelper
 import net.minecraft.item.ItemBow
+import net.minecraft.item.ItemFishingRod
 import net.minecraft.item.ItemStack
 import net.minecraft.item.ItemSword
 
@@ -56,11 +57,12 @@ object Inventory {
 
     /**
      * Case de la meilleure épée ou, dans un kit qui en a une, de l'arme qui frappe nettement plus fort qu'elle. À force
-     * presque égale, l'épée passe devant : elle seule sait parer. -1 sans épée.
+     * presque égale, l'épée passe devant : elle seule sait parer. Jamais la canne, même enchantée comme celle du Pêcheur :
+     * toujours en main, elle ne lâcherait plus son hameçon, et le bot ne frappe pas avec elle. -1 sans épée.
      */
     private fun weaponSlot(): Int {
         val inventory = mc.thePlayer?.inventory ?: return -1
-        val armed = HOTBAR.filter { inventory.getStackInSlot(it) != null }
+        val armed = HOTBAR.filter { slot -> inventory.getStackInSlot(slot)?.let { it.item !is ItemFishingRod } == true }
         fun strength(slot: Int) = Weapon.strength(inventory.getStackInSlot(slot)!!)
         val sword = armed.filter { inventory.getStackInSlot(it)!!.isNamed(SWORD) }.maxByOrNull(::strength) ?: return -1
         val best = armed.maxByOrNull(::strength) ?: return sword

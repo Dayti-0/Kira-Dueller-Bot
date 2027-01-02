@@ -131,6 +131,10 @@ enum class Rules(
     val start: Vec3
         get() = Vec3(center.x + 0.5, center.y.toDouble(), center.z + 0.5 - startDistance / 2)
 
+    /** Là où commence l'adversaire, un peu au-dessus du sol. */
+    val farStart: Vec3
+        get() = start.addVector(0.0, 0.1, startDistance)
+
     /** Le bout du terrain le plus loin de [player]. */
     fun farEnd(player: EntityPlayerMP): Vec3 =
         Vec3(center.x + 0.5, center.y.toDouble(), center.z + 0.5 + if (player.posZ > center.z) -FAR_END else FAR_END)
@@ -221,6 +225,23 @@ enum class Rules(
         fill(world, isRaised, -1..3, 0..3, SHELTER_OFFSET + 1..SHELTER_OFFSET + 1)
         fill(world, isRaised, -1..-1, 0..3, SHELTER_OFFSET - 3..SHELTER_OFFSET)
     }
+
+    /** Le coin du vrai duel de [SPLEEF_CORNER] autour du départ du joueur, ou de nouveau le sol entier. */
+    fun setSpleefCorner(world: WorldServer, isRaised: Boolean) {
+        SPLEEF_CORNER.forEachIndexed { row, cells ->
+            cells.forEachIndexed { column, cell ->
+                val x = column - cells.length / 2
+                val z = row - SPLEEF_CORNER.size / 2 - startDistance.toInt() / 2 - 1
+                val hasFloor = if (isRaised) cell != '_' else x * x + z * z <= SPLEEF_RADIUS * SPLEEF_RADIUS
+                fill(world, hasFloor, x..x, -1..-1, z..z, Blocks.tnt)
+                fill(world, isRaised && cell == 'H', x..x, 0..3, z..z)
+            }
+        }
+    }
+
+    /** D'où l'adversaire attirait le bot au fond de ce coin. */
+    val spleefCornerRival: Vec3
+        get() = Vec3(center.x - 6.2, center.y + 0.1, center.z + 0.5)
 
     /** Au fond de ce coin. */
     val cornerSpot: Vec3
@@ -316,6 +337,13 @@ enum class Rules(
 
         /** Celui de la carte Courtyard, qui n'a qu'un étage. */
         const val SPLEEF_RADIUS = 20
+
+        /** `.` du sol, `H` un mur sur du sol, `_` un trou. Le joueur est au milieu, du nord au sud. */
+        private val SPLEEF_CORNER = listOf(
+            "....HHHHHHHH___", ".....HHHHHHHH__", ".....HHHHHHHH__", "....._HHHHHHH__", "..____.HHHHHHH_",
+            "______.HHHHHHH_", "__..__.HHHHHHH_", "........HHHHHHH", "._.____.HHHHHHH", "__.____.HHHHHHH",
+            "__.____._HHHHHH", ".....__._HHHHHH", "....._...HH....", "...__....HH....", "...___...HH...."
+        )
         private const val FAR_END = 26
         private const val STEP_HALF_LENGTH = 12
         private const val WALL_HALF_WIDTH = 9
