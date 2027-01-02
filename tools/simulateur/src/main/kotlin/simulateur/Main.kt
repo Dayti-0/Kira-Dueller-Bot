@@ -14,20 +14,37 @@ import net.minecraft.world.border.WorldBorder
 import java.io.File
 import java.util.Locale
 import java.util.function.LongSupplier
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 
 private const val TICK = 50.0
 internal const val FLOOR = 72
 private const val PLATFORM = 7
 
+/** Hauteur des murs autour d'un vrai terrain. */
+private const val WALL = 8
+
 /** La moitié de la largeur du terrain. */
 internal val HALF = System.getProperty("half")?.toInt() ?: 40
 private val MAX_MINUTES = System.getProperty("minutes")?.toDouble() ?: 8.0
 
-private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer)
+/** Ce qu'il reste d'un duel : seulement des nombres, sinon des centaines de terrains rempliraient la mémoire. */
+private class Outcome(val won: Boolean?, val seconds: Double, val kira: Side, val rival: Side)
+private class Side(player: ServerPlayer) { val tally = player.tally; val health = player.health }
 
-/** Un terrain plat, entouré de murs, ou la plateforme du Sumo. */
-private fun arena(world: World) {
+/** Le terrain d'un vrai duel, un terrain plat entouré de murs, ou la plateforme du Sumo. */
+private fun arena(world: World, real: Ground?) {
+    if (real != null) {
+        for (x in -real.half..real.half) for (z in -real.half..real.half) {
+            val top = if (maxOf(abs(x), abs(z)) == real.half) WALL else real.heightAt(x, z)
+            // Jusque sous la case voisine la plus basse : aucun trou dans une falaise
+            val foot = minOf(top, real.heightAt(x - 1, z), real.heightAt(x + 1, z), minOf(real.heightAt(x, z - 1), real.heightAt(x, z + 1)))
+            for (y in foot - 1 until top) world.setBlock(x, FLOOR + y, z, Blocks.stone)
+        }
+        return
+    }
     if (Kit.isPlatform) {
         for (x in -PLATFORM..PLATFORM) for (z in -PLATFORM..PLATFORM) if (hypot(x.toDouble(), z.toDouble()) <= PLATFORM + 0.3) world.setBlock(x, FLOOR - 1, z, Blocks.stone)
         return
@@ -46,26 +63,39 @@ private fun tower(world: World, height: Int, reach: Int) {
 /** « début,fin,départ,durée » : largeurs de la bordure en blocs, puis secondes. */
 private val border = System.getProperty("border")?.split(",")?.map { it.toDouble() }
 
+/** « -Dterrain=vrai » ou « plat » : un terrain des duels enregistrés, ou un sol sans relief. */
+private val isHilly = System.getProperty("terrain")?.let { it == "vrai" }
+
 /** L'heure ne recule jamais d'un duel à l'autre : le bot garde des dates. */
 private var startsAt = 10_000.0
 
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
-    val start = if (Kit.isPlatform) 4.5 else minOf(32.0, HALF - 1.5)
-    val kira = ServerPlayer("Kira", 0.5, FLOOR.toDouble(), start, kiraDelay)
-    val rival = ServerPlayer("Rival", 0.5, FLOOR.toDouble() + style.tower, if (style.tower > 0) 0.5 else -start, style.delayMs)
-    rival.strength = style.strength
+    val start = if (Kit.isPlatform) 4.5 else minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
+    val ghost = if (style.isGhost) Ghost.all[if (style.ghost >= 0) style.ghost else (seed % Ghost.all.size).toInt()] else null
+    // Un fantôme joue là où il a joué en vrai. Les autres adversaires, sur un terrain plat, sauf demande contraire.
+    val real = if (isHilly ?: (ghost != null)) (ghost ?: Ghost.all[(seed % Ghost.all.size).toInt()]).ground else null
+    val startX = real?.startX ?: 0.5
+    val startZ = real?.startZ ?: start
+    fun topAt(x: Double, z: Double) = FLOOR.toDouble() + (real?.heightAt(floor(x).toInt(), floor(z).toInt()) ?: 0)
+    val kira = ServerPlayer("Kira", startX, topAt(startX, startZ), startZ, kiraDelay)
+    val rivalX = 1 - startX
+    val rivalZ = if (style.tower > 0) 0.5 else if (real != null) 1 - startZ else -start
+    val rival = ServerPlayer("Rival", rivalX, topAt(rivalX, rivalZ) + style.tower, rivalZ, ghost?.delayMs ?: style.delayMs)
+    rival.strength = style.strength * (ghost?.strength ?: 1.0)
+    kira.strength = 1 / (style.toughness * (ghost?.toughness ?: 1.0))
     kira.other = rival
     rival.other = kira
-    kira.yaw = 180f
-    val world = WorldClient().also(::arena)
-    val otherWorld = WorldClient().also(::arena)
-    val worlds = listOf<World>(world, otherWorld)
+    kira.yaw = (Math.toDegrees(atan2(rivalZ - startZ, rivalX - startX)) - 90).toFloat()
+    val world = WorldClient().also { arena(it, real) }
+    val otherWorld = WorldClient().also { arena(it, real) }
+    val ground = World().also { arena(it, real) }
+    val worlds = listOf(world, otherWorld, ground)
     worlds.forEach { tower(it, style.tower, style.towerReach) }
-    val server = Server(world, kira, rival)
+    val server = Server(ground, kira, rival)
     val eyes = KiraClient(server, kira, world)
-    eyes.me.rotationYaw = 180f
-    val human = Rival(server, rival, otherWorld, style)
+    eyes.me.rotationYaw = kira.yaw
+    val human = if (ghost != null) GhostRival(server, rival, otherWorld, style, ghost) else Rival(server, rival, otherWorld, style)
 
     Clock.set(startsAt)
     if (!Bot.isRunning) Bot.start()
@@ -96,27 +126,32 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     if (won != null) eyes.say(if (won) "     Kira WINNER!  Rival" else "     Rival WINNER!  Kira")
     eyes.leave()
     startsAt += 5000
-    return Outcome(won, tick / 20.0, kira, rival)
+    return Outcome(won, tick / 20.0, Side(kira), Side(rival))
 }
 
-/** Les réglages des duels enregistrés qui changent le combat. */
+/** Les réglages des duels enregistrés qui changent le combat ; les autres gardent leur valeur d'origine. */
 private fun settings() = DefaultSettings().apply {
     mode = Kit.mode
     enableTuner = false
     minCPS = 14; maxCPS = 19; clickStartCPS = 1; wTapChance = 85
-    hitBlock = System.getProperty("block") != "false"; hitBlockMode = 2
-    recoilJump = System.getProperty("recoil") == "true"
+    hitBlock = true; hitBlockMode = 2
     bowSpin = false; jumpSpin = false; greeting = false; airPunch = false; tauntSneak = false; winSpin = false
     sendAutoGG = false
     antiDetection = false
     recordDuels = System.getProperty("record") != null
+    Changes.applyTo(this)
+}
+
+/** Un duel d'un essai au hasard : gagné ou non, vies restantes, et le rang de chaque réglage tiré. */
+private fun report(outcome: Outcome) {
+    if (Changes.isPlanned) println("tirage ${if (outcome.won == true) 1 else 0} %.1f %.1f ".format(Locale.ROOT, outcome.kira.health, outcome.rival.health) + Changes.picks.joinToString(""))
 }
 
 fun main(args: Array<String>) {
     val games = args.getOrNull(0)?.toInt() ?: 20
     val names = args.getOrNull(1)?.split(",") ?: listOf("canne")
     val firstSeed = args.getOrNull(2)?.toLong() ?: 1L
-    val delay = System.getProperty("delay")?.toDouble() ?: 100.0
+    val delay = System.getProperty("delay")?.toDouble() ?: 85.0
     WorldBorder.clock = LongSupplier { Clock.now() }
     Kira.settings = settings()
     Kira.tunerDir.mkdirs()
@@ -124,7 +159,8 @@ fun main(args: Array<String>) {
     System.getProperty("record")?.let { DuelRecorder.folder = File(it).apply { mkdirs() } }
     for (name in names) {
         val style = Styles.all.first { it.name == name }.with(System.getProperty("style").orEmpty())
-        val outcomes = (0 until games).map { play(firstSeed + it, style, delay) }
+        val outcomes = (0 until games).map { Changes.draw(firstSeed + it); play(firstSeed + it, style, delay).also(::report) }
+        Changes.check()
         fun mean(value: (Outcome) -> Double) = outcomes.map(value).average()
         val minutes = mean { it.seconds } / 60
         if (System.getProperty("list") == "true") println("coups d'épée de Kira, duel par duel : " + outcomes.map { it.kira.tally.swordHits }.sorted())

@@ -15,6 +15,8 @@ import net.minecraft.item.ItemPotion
 import net.minecraft.item.ItemStack
 import net.minecraft.item.ItemSword
 import net.minecraft.potion.PotionEffect
+import net.minecraft.util.AxisAlignedBB
+import net.minecraft.util.BlockPos
 import net.minecraft.util.MovementInput
 import net.minecraft.util.MovingObjectPosition
 import java.util.UUID
@@ -74,7 +76,7 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         if (me.isSprinting != sentSprint) {
             sentSprint = me.isSprinting
             val on = sentSprint
-            send { self.isSprinting = on }
+            send { sprints(self, on) }
         }
         val x = me.posX; val y = me.posY; val z = me.posZ; val yaw = me.rotationYaw; val pitch = me.rotationPitch; val ground = me.onGround
         send { moved(self, x, y, z, yaw, pitch, ground) }
@@ -103,6 +105,8 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         rightClickPause = 4
         val stack = me.heldItem ?: return
         sendSlot()
+        val block = lookedAt(me, him, 1f)?.takeIf { it.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK }
+        if (block != null) send { clicksBlock(self, block.blockPos, block.sideHit) }
         send { rightClicks(self) }
         when (stack.item) {
             is ItemSword, is ItemFood, Items.milk_bucket -> me.setItemInUse(stack, stack.maxItemUseDuration)
@@ -110,7 +114,25 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
             Items.flint_and_steel, Items.fire_charge, Item.getItemFromBlock(Blocks.tnt), Item.getItemFromBlock(Blocks.planks) -> useOnBlock(stack)
             Items.bow -> if (Kit.arrowSlot(me.inventory.mainInventory) >= 0) me.setItemInUse(stack, stack.maxItemUseDuration)
             Items.fishing_rod -> me.swingItem()
+            Items.bucket, Items.water_bucket, Items.lava_bucket -> useBucket(stack)
         }
+    }
+
+    /**
+     * Un seau se sert de là où le joueur regarde, même à travers l'adversaire. Comme dans le jeu, l'écran montre le résultat
+     * sans attendre le serveur, qui refait le calcul avec le dernier regard reçu : les deux peuvent différer.
+     */
+    private fun useBucket(stack: ItemStack) {
+        val pour = Pour.find(world, me.getPositionEyes(1f), me.getLook(1f), stack.item) ?: return
+        world.setBlock(pour.cell.x, pour.cell.y, pour.cell.z, pour.block)
+        me.inventory.mainInventory[me.inventory.currentItem] = ItemStack(pour.item)
+    }
+
+    /** Échange une case de la réserve avec une case de la barre, comme une touche de chiffre dans l'inventaire. */
+    fun swapSlots(from: Int, slot: Int) {
+        val items = me.inventory.mainInventory
+        items[slot] = items[from].also { items[from] = items[slot] }
+        send { swapsSlots(self, from, slot) }
     }
 
     /** Un briquet, une boule de feu ou de la TNT ne sert que sur un bloc : un joueur devant le cache. */
@@ -118,7 +140,40 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         val hit = lookedAt(me, him, 1f)?.takeIf { it.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK } ?: return
         val spot = hit.blockPos.offset(hit.sideHit)
         me.swingItem()
-        send { places(self, stack.item, spot) }
+        lays(stack.item, spot)
+    }
+
+    /** Le jeu montre la planche posée sans attendre le serveur, si personne ne s'y trouve. */
+    protected fun lays(item: Item, spot: BlockPos) {
+        val cell = AxisAlignedBB(spot.x.toDouble(), spot.y.toDouble(), spot.z.toDouble(), spot.x + 1.0, spot.y + 1.0, spot.z + 1.0)
+        val isFree = !world.getBlockState(spot).block.material.isSolid && !me.entityBoundingBox.intersectsWith(cell) && !him.entityBoundingBox.intersectsWith(cell)
+        if (item === Item.getItemFromBlock(Blocks.planks) && isFree) world.setBlock(spot.x, spot.y, spot.z, Blocks.planks)
+        send { places(self, item, spot) }
+    }
+
+    private var dug: BlockPos? = null
+    private var progress = 0f
+
+    /** Le bouton gauche tenu sur un bloc le casse, plus vite avec le bon outil, et cinq fois moins vite en l'air. */
+    protected fun dig(isHeld: Boolean) {
+        val hit = (if (isHeld) lookedAt(me, him, LAST_FRAME) else null)?.takeIf { it.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK }
+        val block = hit?.blockPos
+        if (block != dug) progress = 0f
+        dug = block
+        if (block == null) return
+        me.swingItem()
+        progress += me.worldObj.getBlockState(block).block.getPlayerRelativeBlockHardness(me, me.worldObj, block)
+        if (progress < 1) return
+        progress = 0f
+        me.worldObj.setBlockToAir(block)
+        send { breaks(block) }
+    }
+
+    /** Se met à courir tout de suite, sans attendre le prochain pas. */
+    protected fun dashes() {
+        me.isSprinting = true
+        sentSprint = true
+        send { sprints(self, true) }
     }
 
     /** Frapper coupe la course de celui qui frappe, même si l'autre est encore protégé. */
@@ -229,8 +284,13 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         (if (who === self) me else him).isBurning = isOnFire
     }
 
+    fun otherSprints(isOn: Boolean) { him.isSprinting = isOn }
+
     private companion object {
         const val SWIRLS = 7
+
+        /** L'image affichée juste avant le tick : le jeu s'en sert pour savoir ce que vise le joueur. */
+        const val LAST_FRAME = 0.9f
         fun profile(name: String) = GameProfile(UUID.nameUUIDFromBytes(name.toByteArray()), name)
     }
 }

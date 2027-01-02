@@ -23,6 +23,8 @@ find "$out/kira" -name '*.kt' -exec sed -i \
     -e 's/System\.currentTimeMillis()/best.spaghetcodes.kira.utils.Clock.now()/g' \
     -e 's/ThreadLocalRandom\.current()/simulateur.Chance/g' \
     -e 's/private val random: Random = Random()/private val random: Random = simulateur.Chance/g' {} +
+# Et les valeurs de départ de l'apprentissage, que « -Dset= » peut changer
+sed -i 's/it\.key to it\.default }/it.key to simulateur.Changes.startOf(it.key, it.default) }/' "$out/kira/$root/bot/tuning/Params.kt"
 
 jars=$(ls "$lib"/kotlin-stdlib-2*.jar "$lib"/gson-*.jar | tr '\n' ':')
 compiler=$(ls "$lib"/kotlin-compiler-embeddable-*.jar "$lib"/kotlin-stdlib-2*.jar "$lib"/kotlin-script-runtime-*.jar "$lib"/kotlin-reflect-*.jar "$lib"/kotlinx-coroutines-core-jvm-*.jar "$lib"/trove4j-*.jar "$lib"/annotations-*.jar "$lib"/kotlin-daemon-embeddable-*.jar | tr '\n' ':')
@@ -30,4 +32,5 @@ unset JAVA_TOOL_OPTIONS
 javac -nowarn -proc:none -encoding UTF-8 -d "$out/classes" $(find "$here/src/stubs/java" -name '*.java')
 java -Xmx2g -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect -jvm-target 17 \
     -cp "$out/classes:$jars" -d "$out/classes" "$out/kira" "$here/src/main/kotlin"
+cp "$here"/src/main/resources/* "$out/classes/"
 echo "$out/classes:$jars" > "$out/classpath"

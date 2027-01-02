@@ -11,4 +11,5 @@ public class EntityPlayerSP extends EntityPlayer {
     public MovementInput movementInput = new MovementInput();
     public EntityPlayerSP(World w, GameProfile p) { super(w, p); }
     public void sendChatMessage(String s) { }
+    @Override public void closeScreen() { net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(null); }
 }
