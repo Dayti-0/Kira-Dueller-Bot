@@ -12,9 +12,9 @@ import net.minecraft.util.Vec3
 /**
  * Se protège des flèches là où l'adversaire a aussi une épée.
  *
- * Tant que l'arc se bande, [SideJump] enchaîne les sauts de côté et les parades. De loin, [ArrowDodge] évite la
- * flèche partie. Plus près, tourner la tête donnerait l'avantage à l'adversaire : le bot le garde dans son viseur et
- * court en biais. La flèche qu'il n'a plus le temps d'éviter, il la pare à l'épée.
+ * De loin, [SideJump] enchaîne les sauts de côté tant que l'arc se bande, puis [ArrowDodge] évite la flèche partie. Plus
+ * près, tourner la tête donnerait l'avantage à l'adversaire : le bot le garde dans son viseur et avance en zigzag. La
+ * flèche qu'il n'a plus le temps d'éviter, il la pare à l'épée.
  */
 class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch, private val parry: SwordParry) {
 
@@ -109,12 +109,10 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     // --- Il bande son arc
 
     private fun awaitShot(player: EntityPlayer, distance: Float, isRodOut: Boolean, keepsAway: Boolean): Boolean {
+        if (!keepsAway && distance < FAR) return zigzag(player)
         val now = Clock.now()
         val drawn = watch.drawnMs
-        if (!keepsAway && distance < FAR && watch.usualDrawMs < SHOT_MS) return zigzag(player)
         if (drawn < TURN_FROM_MS) turnAt = now + TURN_FROM_MS - drawn
-        if (!keepsAway && drawn < SHOT_MS && canReachBeforeShot(distance, drawn)) return rush()
-        if (!keepsAway && drawn >= SHOT_MS && distance < POINT_BLANK && !isRodOut && parry.isPossible) return guard(player)
         if (drawn < WATCH_FROM_MS) return false
         if (!keepsAway && !isRodOut && sideJump.isPossible && (player.onGround || sideJump.isActive)) {
             sideJump.tick(player) { hasRoom(player, it, keepsAway = true, blocks = JUMP_LENGTH) }
@@ -130,8 +128,8 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
     }
 
     /**
-     * Il enchaîne des flèches à peine bandées : la parade arriverait trop tard, et le saut de côté finit toujours au même
-     * moment. Avancer en changeant de côté sans cesse le fait viser à côté une fois sur deux.
+     * De si près, la flèche arrive deux ou trois ticks après son départ : trop vite pour réagir, et la parade vient trop tard.
+     * Foncer ne sert à rien non plus, car il recule en tirant. Changer de côté au hasard le fait viser là où le bot n'est plus.
      */
     private fun zigzag(player: EntityPlayer): Boolean {
         val now = Clock.now()
@@ -141,29 +139,6 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
             turnAt = now + RandomUtils.randomIntInRange(ZIGZAG_MIN_MS, ZIGZAG_MAX_MS)
         }
         return run(keepsAway = false)
-    }
-
-    /** Il n'aura pas le temps de tirer. */
-    private fun rush(): Boolean {
-        Aim.heldYaw = null
-        Strafe.stop()
-        Movement.startForward()
-        Movement.startSprinting()
-        Movement.startJumping()
-        return true
-    }
-
-    /** Sa flèche arrivera trop vite pour être évitée. Bloquer en plein saut garde l'élan : le bot continue d'avancer. */
-    private fun guard(player: EntityPlayer): Boolean {
-        Strafe.stop()
-        Movement.startForward()
-        if (player.onGround) {
-            Movement.startSprinting()
-            Movement.singleJump(60)
-        } else {
-            parry.hold(ARROW_DELAY_MS)
-        }
-        return true
     }
 
     // --- Courir en biais
@@ -221,18 +196,13 @@ class ArrowDefence(private val bow: BowShooter, private val watch: OpponentWatch
         private const val TURN_MIN_MS = 200
         private const val TURN_MAX_MS = 300
 
-        /** Temps passé du même côté face à celui qui enchaîne les flèches. */
+        /** Temps passé du même côté, de près. Plus court, le bot n'irait nulle part ; plus long, il serait prévisible. */
         private const val ZIGZAG_MIN_MS = 400
         private const val ZIGZAG_MAX_MS = 800
 
-        /** À partir de là, le tir peut partir à tout moment. À une seconde, il est au plus fort. */
-        private const val SHOT_MS = 800L
         private const val FULL_DRAW_MS = 1000L
 
-        /** De si près, la flèche arrive avant que le bot ait pu réagir : il pare avant même de la voir. */
-        private const val POINT_BLANK = 10f
-
-        /** Vitesse, en blocs par tick, en fonçant sur lui en sautant, et distance où il préfère ranger son arc. */
+        /** Vitesse, en blocs par tick, en fonçant sur un archer qui ne recule pas, et distance où il préfère ranger son arc. */
         private const val RUSH_SPEED = 0.33
         private const val CONTACT = 5.0
 

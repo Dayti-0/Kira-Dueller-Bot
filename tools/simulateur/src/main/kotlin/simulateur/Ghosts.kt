@@ -74,7 +74,8 @@ class Ghost(
             else -> all[locals.size + (seed % (all.size - locals.size)).toInt()]
         }
 
-        private val LOCAL_SHARE = if (Kit.isOp) 4L else 2L
+        /** Un duel sur deux se joue contre eux. « -Dlocals=1 » pour n'avoir qu'eux. */
+        private val LOCAL_SHARE = System.getProperty("locals")?.toLong() ?: 2L
 
         private fun resource(name: String): InputStream = Ghost::class.java.getResourceAsStream("/fantomes-$name.gz") ?: error("Pas de fantômes : indiquer leur fichier avec -Dghosts=…")
 
