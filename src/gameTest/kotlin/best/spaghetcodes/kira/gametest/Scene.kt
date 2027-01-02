@@ -191,6 +191,9 @@ enum class Scene {
     /** En Blitz, le joueur a le kit Guerrier : trois potions de vitesse et de régénération pour lui. */
     WARRIOR,
 
+    /** En Blitz, le joueur a le kit Troll et ses boules de neige. L'adversaire vient au contact, s'enfuit pour manger, et revient. */
+    TROLL,
+
     /** En Blitz, le joueur a le kit Pêcheur, dont la canne frappe plus fort que l'épée. L'adversaire se bat comme d'habitude. */
     FISHERMAN
 }

@@ -11,8 +11,9 @@ import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
+import net.minecraft.util.ChatComponentText
 
-/** Six des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Sept des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item?>) {
     ARMORER(
         "Armurier",
@@ -56,6 +57,15 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Items.cooked_beef, 16)
         ),
         listOf(null, Items.iron_chestplate, null, Items.iron_boots)
+    ),
+    TROLL(
+        "Troll",
+        listOf(
+            ItemStack(Items.stone_sword), ItemStack(Items.stone_axe), ItemStack(Items.potionitem, 2, SPLASH_INVISIBILITY),
+            ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5), ItemStack(Items.spawn_egg, 2, OCELOT),
+            ItemStack(Items.stick).apply { addEnchantment(Enchantment.sharpness, 5) }, ItemStack(Items.snowball, 64)
+        ),
+        listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.leather_boots)
     ),
     FISHERMAN(
         "Pêcheur",
@@ -109,21 +119,26 @@ class KitMenu(private val player: EntityPlayerMP) {
         private set
     private var page: InventoryBasic? = null
     private var isSecondPage = false
+    private var ticksBeforeSecondPage = 0
 
     /** À appeler à chaque tick du serveur. */
     fun tick() {
+        if (ticksBeforeSecondPage > 0 && --ticksBeforeSecondPage == 0) open(isSecond = true)
         val page = page ?: return
         val clicked = icons().keys.firstOrNull { page.getStackInSlot(it) == null } ?: return
         this.page = null
         player.inventory.itemStack = null
         val kit = (if (isSecondPage) SECOND_PAGE else FIRST_PAGE)[clicked]
         when {
-            clicked == NEXT && !isSecondPage -> open(isSecond = true)
+            clicked == NEXT && !isSecondPage -> ticksBeforeSecondPage = PAGE_DELAY
             clicked == PREVIOUS && isSecondPage -> open(isSecond = false)
             else -> {
-                if (kit != null) {
+                if (kit != null && losesNextClick) {
+                    losesNextClick = false
+                } else if (kit != null) {
                     chosen = kit
                     selected = kit
+                    player.addChatMessage(ChatComponentText("§aVous avez sélectionné le kit §6$kit§a!"))
                 }
                 player.closeScreen()
             }
@@ -163,6 +178,12 @@ class KitMenu(private val player: EntityPlayerMP) {
         private const val CLOSE = 48
         private const val CURRENT = 49
         private const val NEXT = 53
+
+        /** La deuxième page se fait attendre 1,2 s : pendant ce temps, le joueur voit encore la première. */
+        private const val PAGE_DELAY = 24
+
+        /** Le prochain clic sur un kit ferme le menu sans rien choisir, comme un clic perdu en route. */
+        @Volatile var losesNextClick = false
 
         /** Un kit dont l'essai n'a pas les objets : le joueur garde alors ceux des règles. */
         private const val FIRST_CHOICE = "Viking"
@@ -209,6 +230,7 @@ private const val SPLASH_WEAKNESS = 16424
 private const val SPLASH_INVISIBILITY = 16430
 private const val SPLASH_HEALING = 16453
 private const val SPLASH_SPEED = 16386
+private const val OCELOT = 98
 
 /** Le numéro vu dans les duels enregistrés. */
 private const val SPLASH_MILK = 16398
