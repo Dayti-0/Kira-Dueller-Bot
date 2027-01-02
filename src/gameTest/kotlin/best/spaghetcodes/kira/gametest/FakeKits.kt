@@ -11,6 +11,7 @@ import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
+import net.minecraft.util.ChatComponentText
 
 /** Quatre des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
@@ -94,9 +95,12 @@ class KitMenu(private val player: EntityPlayerMP) {
             clicked == NEXT && !isSecondPage -> open(isSecond = true)
             clicked == PREVIOUS && isSecondPage -> open(isSecond = false)
             else -> {
-                if (kit != null) {
+                if (kit != null && losesNextClick) {
+                    losesNextClick = false
+                } else if (kit != null) {
                     chosen = kit
                     selected = kit
+                    player.addChatMessage(ChatComponentText("§aVous avez sélectionné le kit §6$kit§a!"))
                 }
                 player.closeScreen()
             }
@@ -136,6 +140,9 @@ class KitMenu(private val player: EntityPlayerMP) {
         private const val CLOSE = 48
         private const val CURRENT = 49
         private const val NEXT = 53
+
+        /** Le prochain clic sur un kit ferme le menu sans rien choisir, comme un clic perdu en route. */
+        @Volatile var losesNextClick = false
 
         private const val FIRST_CHOICE = "Pêcheur"
 

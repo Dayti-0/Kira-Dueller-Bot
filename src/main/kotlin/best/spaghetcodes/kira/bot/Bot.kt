@@ -306,6 +306,7 @@ object Bot {
             is ChatEvent.Outcome -> onOutcome(line.winner, line.loser)
             is ChatEvent.PlayerMessage -> fight?.antiDetection?.onPlayerMessage(line.author, line.text)
             is ChatEvent.MessageRefused -> messages.onRefused()
+            is ChatEvent.KitSelected -> kitPicker.onSelected(line.name)
             else -> if (isRunning) onServerMessage(line) else lobbyReturn.onChat(line)
         }
     }

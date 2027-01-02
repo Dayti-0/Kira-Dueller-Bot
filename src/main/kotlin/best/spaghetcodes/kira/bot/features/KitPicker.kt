@@ -24,6 +24,9 @@ import net.minecraft.item.ItemStack
  * Le menu a deux pages de 21 kits, mais leur place peut changer : le bot cherche le kit par son nom. S'il ne trouve pas l'objet ou le kit, il
  * écrit dans le journal ce qu'il a vu, et joue avec le kit que le serveur lui donne.
  *
+ * Un clic ne prouve rien : le kit n'est pris que lorsque le serveur l'annonce dans le chat, ou que son menu le dit déjà
+ * choisi. Sinon, le bot rouvre le menu et recommence.
+ *
  * @param onDone appelé quand le menu est refermé, pour se remettre à marcher
  */
 class KitPicker(private val onDone: () -> Unit) {
@@ -36,7 +39,7 @@ class KitPicker(private val onDone: () -> Unit) {
     /** Kits que le serveur n'a pas donnés, malgré le clic ou parce que le menu ne les propose pas, et combien de fois. */
     private val refusals = HashMap<BlitzKit, Int>()
 
-    /** Le kit sur lequel le bot a cliqué dans cette salle. */
+    /** Le kit que le serveur dit avoir pris dans cette salle, que ce soit le bot ou le joueur qui l'ait choisi. */
     var picked: BlitzKit? = null
         private set
 
@@ -55,7 +58,7 @@ class KitPicker(private val onDone: () -> Unit) {
             if (menu != null || waitUntil(ITEM_TIMEOUT_MS) { menu != null || mc.currentScreen == null && selector() >= 0 }) {
                 LobbyMovement.stop()
                 isBusy = true
-                if (menu != null || openMenu()) pick(kits) else KiraLog.warn("Le menu des kits ne s'ouvre pas")
+                if (menu != null || openMenu()) take(kits) else KiraLog.warn("Le menu des kits ne s'ouvre pas")
                 finish()
                 onDone()
             } else {
@@ -75,6 +78,13 @@ class KitPicker(private val onDone: () -> Unit) {
         cancel()
         isRoomDone = false
         picked = null
+    }
+
+    /** Le serveur annonce dans le chat que le kit [name] est pris. */
+    fun onSelected(name: String) {
+        val kit = BlitzKit.inText(name) ?: return KiraLog.warn("Le serveur annonce un kit inconnu : $name")
+        picked = kit
+        KiraLog.info("Kit pris : ${kit.displayName}")
     }
 
     /** [kit] est celui que le bot a vraiment. */
@@ -106,7 +116,32 @@ class KitPicker(private val onDone: () -> Unit) {
         return false
     }
 
-    private suspend fun ScriptScope.pick(kits: List<BlitzKit>) {
+    /** Clique sur un des [kits] jusqu'à ce que le serveur dise l'avoir pris. Le menu est ouvert. */
+    private suspend fun ScriptScope.take(kits: List<BlitzKit>) {
+        val left = kits.toMutableList()
+        var asked: BlitzKit? = null
+        repeat(MAX_CLICKS) {
+            val kit = pick(left, asked) ?: return
+            if (waitUntil(ANSWER_TIMEOUT_MS) { picked == kit }) return
+            KiraLog.warn("Le serveur n'a pas confirmé le kit ${kit.displayName}")
+            if (kit == asked) {
+                refuse(kit)
+                left -= kit
+            }
+            asked = kit
+            if (left.isEmpty()) return
+            if (menu != null) mc.thePlayer?.closeScreen()
+            pause(200..400)
+            if (!openMenu()) return KiraLog.warn("Le menu des kits ne se rouvre pas")
+        }
+    }
+
+    /**
+     * Clique sur le premier des [kits] que le menu propose, et le donne. Null s'il n'y a rien à cliquer.
+     *
+     * @param asked le kit déjà demandé juste avant : s'il est choisi, seul le message du serveur manquait
+     */
+    private suspend fun ScriptScope.pick(kits: List<BlitzKit>, asked: BlitzKit?): BlitzKit? {
         val seen = ArrayList<ItemStack>()
         repeat(MAX_PAGES) {
             // La fenêtre s'ouvre vide, et ses objets arrivent juste après
@@ -115,29 +150,30 @@ class KitPicker(private val onDone: () -> Unit) {
             val offers = offers()
             // Déjà choisi avant : le menu le dit, et cliquer dessus ne changerait rien
             val current = offers.values.map { it.displayName }.firstOrNull { SELECTED.containsMatchIn(BlitzKit.simplify(it)) }?.let(BlitzKit::inText)
-            if (current == kits.first()) {
+            if (current != null && (current == kits.first() || current == asked)) {
                 picked = current
-                return KiraLog.info("Kit déjà choisi : ${current.displayName}")
+                KiraLog.info("Kit déjà choisi : ${current.displayName}")
+                return null
             }
             val next = offers.entries.firstOrNull { (_, stack) -> NEXT_PAGE.containsMatchIn(BlitzKit.simplify(stack.displayName)) }?.key
             // Le premier choix est peut-être sur une autre page
             for (kit in if (next == null) kits else kits.take(1)) {
                 val slot = offers.entries.firstOrNull { (_, stack) -> BlitzKit.inText(stack.displayName) == kit && !isLocked(stack) }?.key ?: continue
                 click(slot)
-                picked = kit
                 if (kit != kits.first()) refuse(kits.first())
                 KiraLog.info("Kit demandé : ${kit.displayName}")
-                waitUntil(CLOSE_TIMEOUT_MS) { menu == null }
-                return
+                return kit
             }
             seen += offers.values
             if (next == null) {
                 refuse(kits.first())
-                return KiraLog.warn("Aucun des kits choisis dans le menu : ${describe(seen)}")
+                KiraLog.warn("Aucun des kits choisis dans le menu : ${describe(seen)}")
+                return null
             }
             click(next)
             pause(250..400)
         }
+        return null
     }
 
     private fun click(slot: Int) {
@@ -181,9 +217,12 @@ class KitPicker(private val onDone: () -> Unit) {
         private const val ITEM_TIMEOUT_MS = 4000
         private const val OPEN_TIMEOUT_MS = 900
         private const val FILL_TIMEOUT_MS = 1000
-        private const val CLOSE_TIMEOUT_MS = 500
+
+        /** Le temps que le serveur annonce le kit dans le chat, même avec un ping élevé. */
+        private const val ANSWER_TIMEOUT_MS = 1500
         private const val CLICK_MS = 100
         private const val MAX_TRIES = 3
+        private const val MAX_CLICKS = 4
         private const val MAX_PAGES = 5
         private const val MAX_REFUSALS = 2
 
