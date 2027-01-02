@@ -126,7 +126,7 @@ class KitMenu(private val player: EntityPlayerMP) {
         // Le joueur n'apprend l'ouverture qu'un peu après le serveur
         if (openFor > OPENING_TICKS) {
             openTicks++
-            if (place.squareDistanceTo(lastPlace) > 1e-4) movedTicks++
+            if (place.distanceTo(lastPlace) > LEAST_STEP) movedTicks++
         }
         lastPlace = place
     }
@@ -164,6 +164,12 @@ class KitMenu(private val player: EntityPlayerMP) {
 
     companion object {
         private const val OPENING_TICKS = 3
+
+        /**
+         * En blocs. Le jeu n'envoie pas un écart de moins de 0,03 bloc, et le rattrape jusqu'à vingt ticks plus tard : la
+         * fin d'un pas arrêté avant le menu arrive alors qu'il est ouvert. Un pas, même lent, fait bien plus.
+         */
+        private const val LEAST_STEP = 0.04
 
         private const val PREVIOUS = 45
         private const val CLOSE = 48
