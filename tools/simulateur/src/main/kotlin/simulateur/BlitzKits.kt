@@ -54,6 +54,7 @@ object BlitzStock {
         "HYPE_TRAIN" -> Stock(8, 0.9, ItemStack(Items.iron_sword), ItemStack(Blocks.tnt, 3))
         "RANGER" -> Stock(15, 1.0, ItemStack(Items.stone_sword), ItemStack(Items.bow), ItemStack(Items.arrow, 24))
         "DONKEYTAMER" -> Stock(4, 1.0, ItemStack(Items.stone_sword), ItemStack(Items.stone_axe), ItemStack(Items.spawn_egg, 1, 67), ItemStack(Items.wheat, 32), ItemStack(Items.saddle))
+        "FISHERMAN" -> Stock(14, 1.0, ItemStack(Items.stone_sword), ItemStack(Items.fishing_rod).enchanted(Enchantment.sharpness, 5))
         else -> error("Kit inconnu du simulateur : $name")
     }
 

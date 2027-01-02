@@ -617,6 +617,7 @@ class Duel(
             Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
             Scene.ROGUE -> FakeKit.ROGUE.equip(player)
             Scene.DONKEY -> FakeKit.DONKEYTAMER.equip(player)
+            Scene.FISHERMAN -> FakeKit.FISHERMAN.equip(player)
             Scene.MONSTERS -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
@@ -720,6 +721,7 @@ class Duel(
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.HOLE -> rules.setHole(world, isChanged)
+            Scene.SPLEEF_CORNER -> rules.setSpleefCorner(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.TOWER_HOOK -> rules.setTower(world, isChanged, scene)
             Scene.BORDER -> {

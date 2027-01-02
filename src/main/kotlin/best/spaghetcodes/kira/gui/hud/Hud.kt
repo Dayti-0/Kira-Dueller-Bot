@@ -29,6 +29,10 @@ object Hud {
     private var drawn: Drawn? = null
     private var hasFailed = false
 
+    /** Pour l'éditeur, qui doit entourer le panneau tel qu'il vient d'être dessiné. */
+    val extraLines: Int
+        get() = content?.extraLines ?: 0
+
     @SubscribeEvent
     fun onRenderOverlay(event: RenderGameOverlayEvent.Post) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL || hasFailed) return
@@ -51,7 +55,7 @@ object Hud {
         val width = mc.displayWidth
         val height = mc.displayHeight
         val scale = HudPanel.scale(width, height, Kira.settings)
-        val box = HudPanel.place(width / scale, height / scale, Kira.settings, hasReason = content.stopReason != null)
+        val box = HudPanel.place(width / scale, height / scale, Kira.settings, content.extraLines)
         val wanted = Drawn(content, box, width, height, scale, Screens.atlas.generation)
         if (wanted != drawn || Screens.atlas.isFull) {
             canvas.begin(width, height, scale)
@@ -63,6 +67,6 @@ object Hud {
 
     private fun currentContent() = HudContent.of(
         Bot.isRunning, Bot.mode, Stats.session(), Bot.runningMs, Mouse.clicksPerSecond, Kira.settings.hudDetails,
-        Bot.stopReason?.let { tr(it) }, Bot.measuredDelayMs
+        Bot.stopReason?.let { tr(it) }, Bot.measuredDelayMs, Bot.kit
     )
 }
