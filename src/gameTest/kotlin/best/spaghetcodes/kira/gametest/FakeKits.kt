@@ -83,16 +83,18 @@ class KitMenu(private val player: EntityPlayerMP) {
         private set
     private var page: InventoryBasic? = null
     private var isSecondPage = false
+    private var ticksBeforeSecondPage = 0
 
     /** À appeler à chaque tick du serveur. */
     fun tick() {
+        if (ticksBeforeSecondPage > 0 && --ticksBeforeSecondPage == 0) open(isSecond = true)
         val page = page ?: return
         val clicked = icons().keys.firstOrNull { page.getStackInSlot(it) == null } ?: return
         this.page = null
         player.inventory.itemStack = null
         val kit = (if (isSecondPage) SECOND_PAGE else FIRST_PAGE)[clicked]
         when {
-            clicked == NEXT && !isSecondPage -> open(isSecond = true)
+            clicked == NEXT && !isSecondPage -> ticksBeforeSecondPage = PAGE_DELAY
             clicked == PREVIOUS && isSecondPage -> open(isSecond = false)
             else -> {
                 if (kit != null && losesNextClick) {
@@ -140,6 +142,9 @@ class KitMenu(private val player: EntityPlayerMP) {
         private const val CLOSE = 48
         private const val CURRENT = 49
         private const val NEXT = 53
+
+        /** La deuxième page se fait attendre 1,2 s : pendant ce temps, le joueur voit encore la première. */
+        private const val PAGE_DELAY = 24
 
         /** Le prochain clic sur un kit ferme le menu sans rien choisir, comme un clic perdu en route. */
         @Volatile var losesNextClick = false

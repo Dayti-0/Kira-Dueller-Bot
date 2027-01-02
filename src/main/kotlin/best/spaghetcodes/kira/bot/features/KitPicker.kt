@@ -137,7 +137,17 @@ class KitPicker(private val onDone: () -> Unit) {
     }
 
     /**
-     * Clique sur le premier des [kits] que le menu propose, et le donne. Null s'il n'y a rien à cliquer.
+     * Vrai quand le menu montre autre chose que la page [before]. L'ancienne page reste à l'écran jusqu'à la réponse du
+     * serveur, sans la flèche, que le jeu croit prise : lue trop tôt, elle passait pour la dernière page.
+     */
+    private fun isTurned(before: Map<Int, ItemStack>): Boolean {
+        val names = before.values.mapTo(HashSet()) { it.displayName }
+        return offers().values.any { it.displayName !in names }
+    }
+
+    /**
+     * Clique sur le premier des [kits] que le menu propose, et le donne. Null s'il n'y a rien à cliquer. Si la page
+     * suivante n'arrive pas, le kit est donné comme s'il était demandé : sans réponse du serveur, le menu sera rouvert.
      *
      * @param asked le kit déjà demandé juste avant : s'il est choisi, seul le message du serveur manquait
      */
@@ -146,7 +156,7 @@ class KitPicker(private val onDone: () -> Unit) {
         repeat(MAX_PAGES) {
             // La fenêtre s'ouvre vide, et ses objets arrivent juste après
             waitUntil(FILL_TIMEOUT_MS) { offers().isNotEmpty() }
-            pause(300..600)
+            pause(200..350)
             val offers = offers()
             // Déjà choisi avant : le menu le dit, et cliquer dessus ne changerait rien
             val current = offers.values.map { it.displayName }.firstOrNull { SELECTED.containsMatchIn(BlitzKit.simplify(it)) }?.let(BlitzKit::inText)
@@ -159,6 +169,7 @@ class KitPicker(private val onDone: () -> Unit) {
             // Le premier choix est peut-être sur une autre page
             for (kit in if (next == null) kits else kits.take(1)) {
                 val slot = offers.entries.firstOrNull { (_, stack) -> BlitzKit.inText(stack.displayName) == kit && !isLocked(stack) }?.key ?: continue
+                pause(100..250)
                 click(slot)
                 if (kit != kits.first()) refuse(kits.first())
                 KiraLog.info("Kit demandé : ${kit.displayName}")
@@ -171,7 +182,10 @@ class KitPicker(private val onDone: () -> Unit) {
                 return null
             }
             click(next)
-            pause(250..400)
+            if (!waitUntil(PAGE_TIMEOUT_MS) { isTurned(offers) }) {
+                KiraLog.warn("La page suivante du menu des kits n'arrive pas")
+                return kits.first()
+            }
         }
         return null
     }
@@ -217,6 +231,7 @@ class KitPicker(private val onDone: () -> Unit) {
         private const val ITEM_TIMEOUT_MS = 4000
         private const val OPEN_TIMEOUT_MS = 900
         private const val FILL_TIMEOUT_MS = 1000
+        private const val PAGE_TIMEOUT_MS = 2000
 
         /** Le temps que le serveur annonce le kit dans le chat, même avec un ping élevé. */
         private const val ANSWER_TIMEOUT_MS = 1500
