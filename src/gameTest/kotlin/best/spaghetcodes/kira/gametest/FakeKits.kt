@@ -13,7 +13,7 @@ import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
 import net.minecraft.util.ChatComponentText
 
-/** Cinq des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Six des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
     ARMORER(
         "Armurier",
@@ -49,6 +49,15 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.iron_helmet, Items.iron_chestplate)
+    ),
+    TROLL(
+        "Troll",
+        listOf(
+            ItemStack(Items.stone_sword), ItemStack(Items.stone_axe), ItemStack(Items.potionitem, 2, SPLASH_INVISIBILITY),
+            ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5), ItemStack(Items.spawn_egg, 2, OCELOT),
+            ItemStack(Items.stick).apply { addEnchantment(Enchantment.sharpness, 5) }, ItemStack(Items.snowball, 64)
+        ),
+        listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.leather_boots)
     ),
     FISHERMAN(
         "Pêcheur",
@@ -201,6 +210,7 @@ class KitMenu(private val player: EntityPlayerMP) {
 private const val SPLASH_WEAKNESS = 16424
 private const val SPLASH_INVISIBILITY = 16430
 private const val SPLASH_HEALING = 16453
+private const val OCELOT = 98
 
 /** Le numéro vu dans les duels enregistrés. */
 private const val SPLASH_MILK = 16398
