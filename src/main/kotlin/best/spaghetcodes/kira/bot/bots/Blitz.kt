@@ -15,6 +15,7 @@ import best.spaghetcodes.kira.bot.features.Evasion
 import best.spaghetcodes.kira.bot.features.FlaskThrow
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.KitPicker
+import best.spaghetcodes.kira.bot.features.OutOfRange
 import best.spaghetcodes.kira.bot.features.Perch
 import best.spaghetcodes.kira.bot.features.PotionSwirls
 import best.spaghetcodes.kira.bot.features.Potions
@@ -68,6 +69,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val breach = Breach()
     private val cover = Cover(opponentWatch)
     private val perch = Perch()
+    private val outOfRange = OutOfRange(opponentWatch)
     private val standoff = Standoff(bow, rod, opponentWatch)
     private val beasts = Beasts()
     private val evasion = Evasion()
@@ -109,8 +111,9 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun gestures() = super.gestures() + ongoing(
         "soin" to healing.isActive, "renfort" to boosting.isActive, "objet" to action.isRunning,
         "détour" to detour.isRunning, "saut-de-lave" to detour.isLeaping, "casse-un-bloc" to breach.isActive, "fuite" to evasion.isRunning,
-        "attend-qu'il-descende" to (perch.isOccupied && !standoff.isBesieging && !standoff.isFleeing), "assiège-sa-tour" to standoff.isBesieging,
-        "s'éloigne-de-sa-tour" to standoff.isFleeing, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding, "range-la-barre" to setup.isActive
+        "attend-qu'il-descende" to (perch.isOccupied && !standoff.isBesieging && !standoff.isFleeing),
+        "vide-son-carquois" to (keepsAway && !perch.isOccupied), "assiège-sa-tour" to standoff.isBesieging,
+        "s'éloigne-de-ses-flèches" to standoff.isFleeing, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding, "range-la-barre" to setup.isActive
     )
 
     override val areHandsFree: Boolean
@@ -122,37 +125,42 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (closingOf(player, opponent, distance) > COMING || distance < CONTACT) comingAt = now()
-        watchPerch(player, opponent)
+        watchDistance(player, opponent, distance)
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive && usesMilk(player, opponent, distance)) return
         if (evade(player, opponent, distance)) return
         if (!isBusy() && !parry.isActive) {
             if (useItems(player, opponent, distance)) return
-            if (!perch.isOccupied && !detour.isRunning && breach.tick(player, opponent)) return
+            if (!keepsAway && !detour.isRunning && breach.tick(player, opponent)) return
         }
         super.onTick(player, opponent, distance)
         // Foncer maintenant ferait se battre loin de sa TNT : l'adversaire vient à lui
-        if (!perch.isOccupied && plan.trapDistance != null && now() - trapAt < TNT_MS && distance > CONTACT && !isBusy()) Movement.stopForward()
+        if (!keepsAway && plan.trapDistance != null && now() - trapAt < TNT_MS && distance > CONTACT && !isBusy()) Movement.stopForward()
     }
 
-    // --- L'adversaire est monté sur ses blocs
+    // --- L'adversaire est monté sur ses blocs, ou tire de loin
 
-    private fun watchPerch(player: EntityPlayer, opponent: EntityPlayer) {
-        val wasPerched = perch.isOccupied
+    /** Le bot reste hors de portée de son arc au lieu d'aller au contact. */
+    private val keepsAway: Boolean
+        get() = perch.isOccupied || outOfRange.isWanted
+
+    private fun watchDistance(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
+        val wasAway = keepsAway
         perch.update(player, opponent)
-        if (!perch.isOccupied) {
+        outOfRange.update(distance)
+        if (!perch.isOccupied) cover.stop()
+        if (!keepsAway) {
             standoff.stop()
-            cover.stop()
-        } else if (!wasPerched) {
+        } else if (!wasAway) {
             standDown()
             breach.stop()
             detour.stop()
         }
     }
 
-    /** L'épée ne l'atteint pas : le bot reste loin de ses flèches, lui rend les siennes s'il en a, et attend qu'il redescende. */
+    /** Le bot reste loin de ses flèches, lui rend les siennes s'il en a, et attend qu'il redescende ou que son carquois soit vide. */
     override fun waitsForOpponent(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        if (!perch.isOccupied) return false
+        if (!keepsAway) return false
         standoff.tick(player, opponent, distance)
         return true
     }
@@ -256,20 +264,19 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         // Ces potions se jettent en une seconde : autant s'en servir dès qu'elles ne débordent plus, avant d'être en danger
         val isScratched = health <= player.maxHealth - healingPower() && !player.isPotionActive(Potion.regeneration)
         val isCalm = distance >= DRINK_DISTANCE
-        // Là-haut, ni les potions ni ce qui se pose au sol ne l'atteignent : les garder pour quand il redescendra
-        val isPerched = perch.isOccupied
+        // Là-haut, ni les potions ni ce qui se pose au sol ne l'atteignent ; de loin, une force serait finie avant le contact
         when {
             isScratched && healing.has() && !healing.isHealing && canThrow(distance) -> begin { healing.start(player, opponent, 1) }
             player.isBurning && fireproofSlot() >= 0 -> begin { splashDown(::fireproofSlot) }
             isHurt && isCalm && now() >= retryAt && Potions.find(*HEALING, splash = false) >= 0 -> begin { drink { Potions.find(*HEALING, splash = false) } }
             isHurt && now() >= retryAt && Inventory.has("appleGold") && isMealTime(opponent, distance) -> begin { eat(opponent, distance) }
-            !isPerched && wantsBoost(distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
-            !isPerched && distance >= DRINK_BOOST_DISTANCE && now() >= retryAt && boostToDrink() >= 0 -> begin { drink(::boostToDrink) }
-            !isPerched && now() >= throwAgainAt && harmfulSlot() >= 0 && isFreshEffect(opponent) && (!plan.harmsIdleOnly || isIdle) && isGoodThrow(player, opponent, distance) -> begin { throwAtHim(::harmfulSlot) }
-            !isPerched && burns(player, opponent, distance) -> begin { burnAt = now() + FIRE_MS; place(::fireSlot) { groundPitch(distanceToOpponent() - AHEAD) } }
-            !isPerched && explodes(distance) -> begin { layTnt() }
+            !keepsAway && wantsBoost(distance) && boosting.has() && !boosting.isHealing -> begin { boosting.start(player, opponent, 1) }
+            !keepsAway && distance >= DRINK_BOOST_DISTANCE && now() >= retryAt && boostToDrink() >= 0 -> begin { drink(::boostToDrink) }
+            !keepsAway && now() >= throwAgainAt && harmfulSlot() >= 0 && isFreshEffect(opponent) && (!plan.harmsIdleOnly || isIdle) && isGoodThrow(player, opponent, distance) -> begin { throwAtHim(::harmfulSlot) }
+            !keepsAway && burns(player, opponent, distance) -> begin { burnAt = now() + FIRE_MS; place(::fireSlot) { groundPitch(distanceToOpponent() - AHEAD) } }
+            !keepsAway && explodes(distance) -> begin { layTnt() }
             distance >= SETUP_DISTANCE && setup.isIncomplete() -> begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
-            !isPerched && distance in eggDistance && eggFailures < MAX_EGG_FAILURES && eggSlot() >= 0 -> begin { hatch() }
+            !perch.isOccupied && distance in eggDistance && eggFailures < MAX_EGG_FAILURES && eggSlot() >= 0 -> begin { hatch() }
             now() >= retryAt && isSteakTime(player, distance) -> begin { eatSteak() }
             distance in BALL_DISTANCE && ballSlot() >= 0 && canShoot(player, opponent) -> begin { throwBalls() }
             else -> return false
@@ -498,7 +505,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
      */
     private fun explodes(distance: Float): Boolean {
         if (now() - trapAt < (if (plan.trapDistance == null) TNT_MS else TRAP_MS) || tntDuds >= MAX_TNT_DUDS || tntSlot() < 0) return false
-        return plan.trapDistance?.contains(distance) == true || isStopped && distance in TNT_DISTANCE
+        // Sans personne qui arrive, le bot attendrait à côté de sa propre TNT
+        return !isIdle && plan.trapDistance?.contains(distance) == true || isStopped && distance in TNT_DISTANCE
     }
 
     private fun layTnt() {
@@ -544,10 +552,15 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     override fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = player.canEntityBeSeen(opponent)
 
     /** Contourne son mur. Le bot le casse seulement s'il n'y a pas d'autre chemin : taper dessus à l'épée ne sert à rien. */
+    override val isAtDistance: Boolean
+        get() = outOfRange.isWanted
+
     override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
         if (isBusy() || parry.isActive || Mouse.isRightDown) return false
         // Le chemin mènerait à ses pieds, sous ses flèches
         if (perch.isOccupied) return !cover.isHiding && standoff.flees(player, opponent, distance) || cover.tick(player, opponent, distance, isPerched = true)
+        // Au sol, il ferait le tour des planches
+        if (outOfRange.isWanted) return standoff.flees(player, opponent, distance)
         return detour.tick(player, opponent, distance)
     }
 

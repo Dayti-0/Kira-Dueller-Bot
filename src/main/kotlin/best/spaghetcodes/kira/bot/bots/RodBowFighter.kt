@@ -97,6 +97,10 @@ abstract class RodBowFighter(
     /** Un danger du terrain ou une pluie de flèches passe avant le combat. Vrai si le bot s'en occupe. */
     protected open fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean = false
 
+    /** Il laisse un archer vider son carquois de loin : il évite ses flèches sans avancer. */
+    protected open val isAtDistance: Boolean
+        get() = false
+
     /** Un adversaire hors d'atteinte ne se poursuit pas. Vrai si le bot attend qu'il revienne. */
     protected open fun waitsForOpponent(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean = false
 
@@ -161,7 +165,7 @@ abstract class RodBowFighter(
             return shoot(player, opponent, distance) {}
         }
         if (avoidHazards(player, opponent, distance)) return
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) {
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding || isAtDistance)) {
             if (castsAtArcher && !isBusy() && !parry.isActive && canThrow(player, opponent)) rod.castAtArcher(opponent, distance)
             return
         }
