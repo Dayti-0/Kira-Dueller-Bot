@@ -76,12 +76,16 @@ object BlitzStock {
         if (of(player).items.any { it.item === Items.bow }) { slots[Kit.BOW] = ItemStack(Items.bow); slots[Kit.ARROWS] = ItemStack(Items.arrow, 12) }
     }
 
+    /** Les deux potions du mode OP, avec leurs durées lues dans les duels enregistrés. */
+    fun speed() = splash(1, 16386, 1 to (1 to 1200))
+    fun regeneration() = splash(1, 16385, 10 to (0 to 600))
+
     private fun splash(count: Int, color: Int, vararg effects: Pair<Int, Pair<Int, Int>>) = ItemStack(Items.potionitem, count, color).also { it.effects = effects.map { (id, e) -> PotionEffect(id, e.second, e.first) } }
     private fun drink(count: Int, color: Int, vararg effects: Pair<Int, Pair<Int, Int>>) = splash(count, color, *effects)
     private fun ItemStack.enchanted(enchantment: Enchantment, level: Int) = apply { enchantments[enchantment.effectId] = level }
 }
 
-/** Ce que les potions, le feu et l'armure changent à un joueur, côté serveur. */
+/** Ce que les potions, le feu et l'armure changent à un joueur, côté serveur. Sert aussi au mode OP, pour ses potions et ses feux. */
 class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
     private val effects = LinkedHashMap<Int, PotionEffect>()
     private var maxHealth = 20.0
@@ -119,10 +123,17 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
     private var nextTrick = 0
     private var tricksLeft = 3
 
+    /** En OP, l'adversaire prend ses potions sans qu'on le voie les jeter : les premières en arrivant, les autres quand elles s'usent. */
+    private val drinks = if (!Kit.isOp || self.name == "Kira") emptyList() else listOf(
+        Triple(40 + Chance.nextInt(40), 1, 1200), Triple(50 + Chance.nextInt(90), 10, 600),
+        Triple(600 + Chance.nextInt(800), 1, 1200), Triple(440 + Chance.nextInt(600), 10, 600)
+    )
+
     fun tick(server: Server) {
         ticks++
         trick(server)
         if (self.health <= 0) return
+        for ((at, id, length) in drinks) if (ticks == at) give(server, id, if (id == 1) 1 else 0, length, 1.0)
         fun every(period: Int, left: Int, action: () -> Unit) { if (left % period.coerceAtLeast(1) == 0) action() }
         for ((id, effect) in effects.toMap()) {
             val amp = effect.amplifier
@@ -136,7 +147,7 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
             effect.tick()
             if (effect.duration <= 0) { effects -= id; lose(id); show(server) }
         }
-        if (food >= 18 && ticks % 80 == 0 && self.health < maxHealth) heal(server, 1.0)
+        if (Kit.isBlitz && food >= 18 && ticks % 80 == 0 && self.health < maxHealth) heal(server, 1.0)
         fire(server)
         if (17 in effects && ticks % 5 == 0) show(server)
     }
@@ -154,12 +165,13 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
         if (burning > 0 && burning-- % 20 == 0 && !isSafe) { wound(server, 1.0); self.other.tally.fireDamage++ }
     }
 
-    private fun heal(server: Server, points: Double) {
+    fun heal(server: Server, points: Double) {
         self.health = minOf(maxHealth, self.health + points)
         server.showLife(self)
     }
 
-    private fun wound(server: Server, points: Double) {
+    private fun wound(server: Server, amount: Double) {
+        val points = if (Kit.isOp) amount * Kit.shield() else amount
         val absorbed = minOf(self.absorption, points)
         self.absorption -= absorbed
         self.health = maxOf(0.0, self.health - (points - absorbed))
@@ -206,7 +218,7 @@ class BlitzBody(private val self: ServerPlayer, private val armor: Double) {
         when (stack.item) {
             is ItemPotion -> splashed(server, stack, 1.0)
             Items.milk_bucket -> clear(server)
-            is ItemAppleGold -> { give(server, 10, 1, 100, 1.0); give(server, 22, 0, 2400, 1.0) }
+            is ItemAppleGold -> { self.tally.apples++; give(server, 10, if (Kit.isOp) 2 else 1, 100, 1.0); give(server, 22, 0, 2400, 1.0) }
             else -> { food = minOf(20.0, food + 8); show(server) }
         }
         server.spend(self)

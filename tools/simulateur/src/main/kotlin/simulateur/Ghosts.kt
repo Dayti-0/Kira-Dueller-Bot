@@ -2,6 +2,7 @@ package simulateur
 
 import java.io.DataInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.SplittableRandom
 import java.util.zip.GZIPInputStream
 import kotlin.math.abs
@@ -14,6 +15,9 @@ class Ghost(
     val id: Int, val beatKira: Boolean, lateTicks: Int, val size: Int, val ground: Ground,
     /** Ce qu'il inflige et encaisse, comparé aux autres : 1 pour l'adversaire moyen. */
     val strength: Double, val toughness: Double,
+
+    /** Vrai si ce duel s'est joué dans le mode simulé. */
+    val isLocal: Boolean,
     private val cells: ShortArray
 ) {
 
@@ -42,33 +46,53 @@ class Ghost(
         const val FIELDS = 28
         const val CAST = 1
         const val POUR = 2
-        private const val ITEMS = 11
 
-        /** Les moments où les adversaires tenaient chaque objet. */
-        private val byItem by lazy { List(ITEMS) { item -> Moments(all.flatMap { ghost -> (0 until ghost.size).filter { ghost.get(Seen.ITEM, it) == item }.map { Moment(ghost, it) } }) } }
+        /** De quoi tirer un moment au hasard, chez tous ou chez ceux du mode simulé. */
+        val pool by lazy { Pool(all) }
+        val localPool by lazy { Pool(locals) }
 
-        fun holding(item: Int): Moments = byItem[item]
-
-        /** Tous les adversaires enregistrés, dans l'ordre des duels. */
+        /**
+         * Les adversaires des duels d'UHC. En Classic et en OP, trop peu de duels sont enregistrés : ceux du mode passent devant,
+         * et ceux d'UHC jouent avec les affaires du mode.
+         */
         val all: List<Ghost> by lazy {
-            val file = System.getProperty("ghosts")?.let(::File)
-            val stream = file?.inputStream() ?: Ghost::class.java.getResourceAsStream("/fantomes-uhc.gz") ?: error("Pas de fantômes : indiquer leur fichier avec -Dghosts=…")
-            DataInputStream(GZIPInputStream(stream.buffered(), 1 shl 16)).use { data ->
-                val count = data.readInt()
-                check(data.readInt() == FIELDS) { "Fantômes d'une autre version : refaire le fichier avec fantomes.py" }
-                val width = data.readInt()
-                List(count) { id ->
-                    val beatKira = data.readInt() == 0
-                    val late = data.readInt()
-                    val size = data.readInt()
-                    val startX = data.readFloat()
-                    val startZ = data.readFloat()
-                    val strength = data.readFloat().toDouble()
-                    val toughness = data.readFloat().toDouble()
-                    val ground = Ground(width, startX.toDouble(), startZ.toDouble(), ByteArray(width * width).also(data::readFully))
-                    val bytes = ByteArray(size * FIELDS * 2).also(data::readFully)
-                    Ghost(id, beatKira, late, size, ground, strength, toughness, ShortArray(size * FIELDS) { (bytes[2 * it].toInt() shl 8 or (bytes[2 * it + 1].toInt() and 255)).toShort() })
-                }
+            val asked = System.getProperty("ghosts")
+            locals + (if (asked != null && !isMixed) File(asked).inputStream() else resource("uhc")).use { read(it, isLocal = !isMixed) }
+        }
+
+        private val isMixed = Kit.isClassic || Kit.isOp
+
+        /** Ceux du mode simulé, quand ce n'est pas l'UHC. */
+        val locals: List<Ghost> by lazy {
+            if (!isMixed) emptyList() else (System.getProperty("ghosts")?.let { File(it).inputStream() } ?: resource(if (Kit.isOp) "op" else "classic")).use { read(it, isLocal = true) }
+        }
+
+        /** L'adversaire d'un duel : chacun son tour, et un duel sur quatre pour ceux du mode simulé quand il y en a. */
+        fun of(seed: Long): Ghost = when {
+            locals.isEmpty() -> all[(seed % all.size).toInt()]
+            seed % LOCAL_SHARE == 0L -> locals[(seed / LOCAL_SHARE % locals.size).toInt()]
+            else -> all[locals.size + (seed % (all.size - locals.size)).toInt()]
+        }
+
+        private val LOCAL_SHARE = if (Kit.isOp) 4L else 2L
+
+        private fun resource(name: String): InputStream = Ghost::class.java.getResourceAsStream("/fantomes-$name.gz") ?: error("Pas de fantômes : indiquer leur fichier avec -Dghosts=…")
+
+        private fun read(stream: InputStream, isLocal: Boolean): List<Ghost> = DataInputStream(GZIPInputStream(stream.buffered(), 1 shl 16)).let { data ->
+            val count = data.readInt()
+            check(data.readInt() == FIELDS) { "Fantômes d'une autre version : refaire le fichier avec fantomes.py" }
+            val width = data.readInt()
+            List(count) { id ->
+                val beatKira = data.readInt() == 0
+                val late = data.readInt()
+                val size = data.readInt()
+                val startX = data.readFloat()
+                val startZ = data.readFloat()
+                val strength = data.readFloat().toDouble()
+                val toughness = data.readFloat().toDouble()
+                val ground = Ground(width, startX.toDouble(), startZ.toDouble(), ByteArray(width * width).also(data::readFully))
+                val bytes = ByteArray(size * FIELDS * 2).also(data::readFully)
+                Ghost(id, beatKira, late, size, ground, strength, toughness, isLocal, ShortArray(size * FIELDS) { (bytes[2 * it].toInt() shl 8 or (bytes[2 * it + 1].toInt() and 255)).toShort() })
             }
         }
     }
@@ -77,9 +101,20 @@ class Ghost(
 /** Un tick d'un duel enregistré. */
 class Moment(val ghost: Ghost, val row: Int)
 
-class Moments(private val list: List<Moment>) {
+/** Les moments de ces duels, rangés par objet tenu. */
+class Pool(ghosts: List<Ghost>) {
+    private val byItem = List(ITEMS) { item ->
+        Moments(ghosts.flatMap { ghost -> (0 until ghost.size).filter { ghost.get(Ghost.Seen.ITEM, it) == item }.map { Moment(ghost, it) } }, ghosts.size)
+    }
+
+    fun holding(item: Int): Moments = byItem[item]
+
+    private companion object { const val ITEMS = 13 }
+}
+
+class Moments(private val list: List<Moment>, ghosts: Int) {
     /** Chance de tomber sur un de ces moments en tirant un adversaire, puis un de ses ticks. */
-    val share = list.sumOf { 1.0 / it.ghost.size } / Ghost.all.size
+    val share = list.sumOf { 1.0 / it.ghost.size } / ghosts
 
     fun draw(chance: SplittableRandom): Moment = list[chance.nextInt(list.size)]
 }

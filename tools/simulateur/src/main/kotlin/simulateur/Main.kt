@@ -72,9 +72,9 @@ private var startsAt = 10_000.0
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
     val start = if (Kit.isPlatform) 4.5 else minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
-    val ghost = if (style.isGhost) Ghost.all[if (style.ghost >= 0) style.ghost else (seed % Ghost.all.size).toInt()] else null
-    // Un fantôme joue là où il a joué en vrai. Les autres adversaires, sur un terrain plat, sauf demande contraire.
-    val real = if (isHilly ?: (ghost != null)) (ghost ?: Ghost.all[(seed % Ghost.all.size).toInt()]).ground else null
+    val ghost = if (style.isGhost) if (style.ghost >= 0) Ghost.all[style.ghost] else Ghost.of(seed) else null
+    // Un fantôme joue là où il a joué en vrai, ou sur un terrain du mode simulé. Les autres adversaires, sur un terrain plat, sauf demande contraire.
+    val real = if (isHilly ?: (ghost != null)) (ghost?.takeIf { it.isLocal } ?: Ghost.locals.ifEmpty { Ghost.all }.let { it[(seed % it.size).toInt()] }).ground else null
     val startX = real?.startX ?: 0.5
     val startZ = real?.startZ ?: start
     fun topAt(x: Double, z: Double) = FLOOR.toDouble() + (real?.heightAt(floor(x).toInt(), floor(z).toInt()) ?: 0)

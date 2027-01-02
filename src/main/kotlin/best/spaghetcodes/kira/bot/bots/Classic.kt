@@ -8,7 +8,7 @@ import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
 
 /** Classic, première version : fonce en sautant dès le début, jusqu'au premier tir à l'arc. */
-class Classic(match: Match, values: ParamValues) : RodBowFighter(match, values) {
+class Classic(match: Match, values: ParamValues) : RodBowFighter(match, values, ClassicParams.chase()) {
 
     private var isRushing = true
     private var jumpedAt = 0L

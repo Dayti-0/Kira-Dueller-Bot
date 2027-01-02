@@ -227,11 +227,12 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
     private fun shouldEat(player: EntityPlayer, distance: Float): Boolean {
         if (now() - mealAt < MEAL_GAP_MS || now() - potionAt < 3500 || !Inventory.has("apple")) return false
-        // Il se soigne aussi : manger garde l'égalité, même sans urgence
-        val hasTime = opponentWatch.isBusy && distance >= 3f && player.health + player.absorptionAmount <= 14f
+        val life = player.health + player.absorptionAmount
+        // Loin de lui, ou pendant qu'il se soigne aussi, une pomme ne coûte presque rien, même sans urgence
+        val hasTime = distance >= CALM_DISTANCE && life <= CALM_LIFE || opponentWatch.isBusy && distance >= 3f && life <= 14f
         if (hasTime && !isPotionStillUseful(player)) return true
         // En danger, manger passe avant tout
-        return player.health < if (now() - regenAt < 30_000) 8f else 10f
+        return player.health < if (now() - regenAt < 30_000) 11f else 12f
     }
 
     /** Une pomme remplace la régénération de la potion : tout ce qui en restait serait perdu. */
@@ -343,6 +344,13 @@ class OP(match: Match, values: ParamValues) : Strategy(match) {
 
         /** Au-dessus, la régénération serait gaspillée. */
         const val REGEN_HEALTH = 16f
+
+        /**
+         * De plus loin, et avec moins de vie que cela, il mange. Attendre la moitié de la vie le faisait mourir avec quatre à six
+         * pommes en réserve dans plus d'une défaite simulée sur deux.
+         */
+        const val CALM_DISTANCE = 7f
+        const val CALM_LIFE = 16f
 
         /** Délai entre deux pommes, et avant de réessayer quand le repas a été coupé. */
         const val MEAL_GAP_MS = 4500L

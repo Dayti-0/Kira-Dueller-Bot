@@ -37,7 +37,7 @@ def casts(ticks, mine):
 def measure(duel):
     """Ce qui s'est passé dans un duel : des nombres à additionner, puis à diviser par les minutes ou par les coups."""
     ticks = [tick for tick in duel.ticks if tick.him]
-    if len(ticks) < 300 or duel.result not in ('gagne', 'perdu'):
+    if len(ticks) < fantomes.SHORTEST or duel.result not in ('gagne', 'perdu'):
         return None
     ticks = fantomes.even(ticks)
     found = defaultdict(float, duels=1, gagnés=duel.result == 'gagne', minutes=len(ticks) / 1200)

@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.bot.bots
 
+import best.spaghetcodes.kira.bot.features.Chase
 import best.spaghetcodes.kira.bot.features.RodParams
 import best.spaghetcodes.kira.bot.features.fixedRodTimings
 import best.spaghetcodes.kira.bot.tuning.ParamValues
@@ -20,6 +21,15 @@ class ClassicParams(v: ParamValues) {
     val reactiveCdMs by v.int
 
     companion object {
+
+        /**
+         * Temps sans contact avant de poursuivre un adversaire qui fait face, avec ou sans canne. En Classic, il recule pour mieux
+         * revenir : le poursuivre dès la première seconde fait perdre trois duels simulés sur cent. Contre celui qui refuse vraiment
+         * le contact, attendre ne coûte rien, et celui qui s'enfuit est poursuivi aussi vite que dans les autres modes.
+         */
+        private const val CHASE_AFTER_MS = 6000L
+
+        fun chase() = Chase(rodPatienceMs = CHASE_AFTER_MS, patienceMs = CHASE_AFTER_MS)
 
         val CLASSIC = paramSpace("classic_tuner.json") {
             param("openSpacingMin", 500, 800, 10, 650)

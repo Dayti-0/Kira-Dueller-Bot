@@ -10,7 +10,7 @@ import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
 
 /** Classic, deuxième version : attend que la partie soit bien lancée, et ne saute que loin de l'adversaire. */
-class ClassicV2(match: Match, values: ParamValues) : RodBowFighter(match, values) {
+class ClassicV2(match: Match, values: ParamValues) : RodBowFighter(match, values, ClassicParams.chase()) {
 
     private val noJumpDist = values["antiJumpZoneDist"].toFloat()
     private val firstJumpDelayMs = values["startupJumpDelayMs"].toInt()

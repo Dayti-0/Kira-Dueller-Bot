@@ -61,7 +61,7 @@ class ServerPlayer(val name: String, x: Double, y: Double, z: Double, delayMs: D
     var protection = 0
     var lastDamage = 0.0
     val items = Kit.items(name)
-    val blitz = if (Kit.isBlitz) BlitzBody(this, BlitzStock.armor(name)) else null
+    val blitz = if (Kit.hasPotions) BlitzBody(this, if (Kit.isBlitz) BlitzStock.armor(name) else 1.0) else null
     var slot = 0
     var using: ItemStack? = null
     var useLeft = 0
@@ -205,9 +205,9 @@ class ServerArrow(owner: ServerPlayer, private val force: Double) : Flying(owner
             null -> {}
             is ServerPlayer -> {
                 isGone = true
-                val damage = if (owner.blitz != null) Server.BLITZ_ARROW * force else if (!Kit.isUhc) Server.ARROW * force else {
-                    // Arc Puissance I : trois points par bloc de vitesse, et un peu plus quand il était bandé à fond
-                    val raw = ceil(sqrt(mx * mx + my * my + mz * mz) * 3).toInt()
+                val damage = if (Kit.isBlitz) Server.BLITZ_ARROW * force else {
+                    // Tant de points par bloc de vitesse, et un peu plus quand l'arc était bandé à fond
+                    val raw = ceil(sqrt(mx * mx + my * my + mz * mz) * Kit.gear.arrow).toInt()
                     (raw + if (force >= 1) Chance.nextInt(raw / 2 + 2) else 0).toDouble()
                 }
                 if (server.hurt(hit, owner, damage, Harm.ARROW)) owner.tally.arrowHits++
@@ -270,8 +270,15 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         }
     }
 
+    /** La vie remonte pour les deux au même instant, toutes les huit secondes : le premier point vient une à quatre secondes après le départ. */
+    private val healsAt = if (Kit.isHealing) 16 + Chance.nextInt(64) else 0
+
     private fun live(p: ServerPlayer) {
         if (p.protection > 0) p.protection--
+        if (Kit.isHealing && ticks % HEALING_STEP == healsAt && p.health > 0 && p.health < 20) {
+            p.health = minOf(20.0, p.health + 1)
+            showLife(p)
+        }
         if (p.blitz == null) burn(p)
         // Dehors, le serveur enlève un cœur par seconde, sans toucher à l'absorption
         if (ticks % 20 == 0 && p.health > 0 && world.worldBorder.getClosestDistance(p.x, p.z) < 0) {
@@ -378,9 +385,9 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         val target = p.other
         if (p.health <= 0 || target.health <= 0) return
         if (sqrt((p.x - target.x) * (p.x - target.x) + (p.y - target.y) * (p.y - target.y) + (p.z - target.z) * (p.z - target.z)) >= 6) return
-        val isSharp = p.held?.item === Items.diamond_sword || p.blitz != null
+        val isSharp = p.held?.item === Items.diamond_sword
         val isCritical = p.fall > 0 && !p.onGround
-        val damage = p.blitz?.let { it.strength() * if (isCritical) BLITZ_CRITICAL else 1.0 } ?: if (!isSharp) FIST else if (isCritical) CRITICAL else SWORD
+        val damage = p.blitz?.takeIf { Kit.isBlitz }?.let { it.strength() * if (isCritical) BLITZ_CRITICAL else 1.0 } ?: if (!isSharp) FIST else if (isCritical) Kit.gear.critical else Kit.gear.sword
         if (hurt(target, p, damage, Harm.SWORD, p.isSprinting)) {
             if (p.isSprinting) p.isSprinting = false
             p.tally.swordHits++
@@ -547,18 +554,14 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         return true
     }
 
-    /** L'armure en diamant en laisse passer un cinquième, puis ses enchantements en retirent 12 à 24 %, au hasard. */
+    /** L'armure en diamant laisse passer un cinquième des dégâts, celle en fer deux, puis les enchantements en retirent encore, au hasard. */
     private fun afterArmor(target: ServerPlayer, raw: Double, harm: Harm): Double {
-        target.blitz?.let { return raw * it.share() }
-        return raw * (if (harm.ignoresArmor) 1.0 else 0.2) * (1 - 0.04 * (3 + Chance.nextInt(4))) * Kit.harm
+        if (Kit.isBlitz) return raw * target.blitz!!.share()
+        return raw * (if (harm.ignoresArmor) 1.0 else Kit.gear.armor) * Kit.shield() * Kit.harm
     }
 
     companion object {
-        /** Ce que valent les coups avant l'armure. Retrouvés au centième dans les duels enregistrés. */
-        const val SWORD = 11.75
-        const val CRITICAL = 15.75
         const val FIST = 1.0
-        const val ARROW = 12.0
         const val BLITZ_ARROW = 8.0
         const val BLITZ_CRITICAL = 1.4
         const val BLOCKED = 0.5
@@ -578,5 +581,6 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
         /** Une pomme ou une tête rend huit points de vie en cinq secondes, un tous les douze ticks. */
         private const val REGENERATION_TICKS = 100
         private const val REGENERATION_STEP = 12
+        private const val HEALING_STEP = 160
     }
 }

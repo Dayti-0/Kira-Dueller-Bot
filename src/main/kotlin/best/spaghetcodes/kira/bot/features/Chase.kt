@@ -27,8 +27,9 @@ import kotlin.math.sqrt
  * où il court que derrière un adversaire qui fuit, ou qui recule sans arrêt : c'est là que courir compte le plus.
  *
  * @param rodPatienceMs temps sans contact ni progrès avant de poursuivre celui qui se sert de sa canne
+ * @param patienceMs le même temps, face à celui qui n'en lance pas
  */
-class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS) {
+class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS, private val patienceMs: Long = PATIENCE_MS) {
 
     private val hooks = HookWatch()
     private val flight = FleeWatch()
@@ -89,7 +90,9 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS) {
 
         val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning)
         if (hasCast) turnAt = hooks.nextCastAt - weave().turnBeforeMs + RandomUtils.randomIntInRange(-25, 25)
-        val patience = if (hooks.isActive) rodPatienceMs else PATIENCE_MS
+        val usual = if (hooks.isActive) rodPatienceMs else patienceMs
+        // Celui qui tourne le dos et court ne reviendra pas de lui-même
+        val patience = if (flight.isFleeing) minOf(usual, PATIENCE_MS) else usual
         if (now - closestAt > patience && now - contactAt > patience) isKeptAway = true
     }
 
