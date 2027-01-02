@@ -116,7 +116,8 @@ object Scenario {
             Chapter("Boules de neige du Troll") { blitzTroll() },
             Chapter("Potions du Paladin") { blitzPaladin() },
             Chapter("Vitesse du Guerrier") { blitzWarrior() },
-            Chapter("Canne du Pêcheur") { blitzFisherman() }
+            Chapter("Canne du Pêcheur") { blitzFisherman() },
+            Chapter("Canne contre un archer du Blitz") { blitzRodAtArcher() }
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },

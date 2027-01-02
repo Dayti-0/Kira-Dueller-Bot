@@ -109,6 +109,10 @@ class Duel(
         private set
     @Volatile var rods = 0
         private set
+
+    /** Lancers partis pendant que l'adversaire bandait son arc. */
+    @Volatile var rodsAtArcher = 0
+        private set
     @Volatile var pearls = 0
         private set
     @Volatile var potions = 0
@@ -622,6 +626,7 @@ class Duel(
             Scene.PALADIN -> FakeKit.PALADIN.equip(player)
             Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
             Scene.ROGUE -> FakeKit.ROGUE.equip(player)
+            Scene.SPAMMER -> if (rules == Rules.BLITZ) FakeKit.FISHERMAN.equip(player)
             Scene.WARRIOR -> FakeKit.WARRIOR.equip(player)
             Scene.TROLL -> FakeKit.TROLL.equip(player)
             Scene.FISHERMAN -> FakeKit.FISHERMAN.equip(player)
@@ -1102,6 +1107,7 @@ class Duel(
             is EntityArrow -> if (entity.shootingEntity === player) onShot(entity) else arrowsFaced += ArrowFaced(entity, distance)
             is EntityFishHook -> if (entity.angler === player) {
                 rods++
+                if (rival.isUsingItem && rival.heldItem?.item is ItemBow) rodsAtArcher++
                 if (scene == Scene.BUILDER && isHideoutOnWay()) rodsAroundHideout++
             } else hooksFaced++
             is EntityEnderPearl -> if (entity.thrower === player) pearls++
