@@ -62,7 +62,7 @@ class Standoff(private val bow: BowShooter, private val rod: RodTactics, private
         Strafe.wander()
         if (bow.isBusy || Mouse.isRightDown) return
         if (hasArrows && distance in SHOT_DISTANCE && isInView) bow.shoot()
-        else if (!rod.isBusy && !Inventory.isHolding("sword")) Inventory.select("sword")
+        else if (!rod.isBusy && Inventory.lacksSword()) Inventory.select("sword")
     }
 
     fun stop() {
@@ -117,7 +117,7 @@ class Standoff(private val bow: BowShooter, private val rod: RodTactics, private
         if (way != null && rod.isReady && opponent.hurtTime == 0) {
             casts++
             rod.cast(opponent, distance)
-        } else if (!Inventory.isHolding("sword")) Inventory.select("sword")
+        } else if (Inventory.lacksSword()) Inventory.select("sword")
     }
 
     private fun keepAt(distance: Float, wanted: Float, slack: Float) {

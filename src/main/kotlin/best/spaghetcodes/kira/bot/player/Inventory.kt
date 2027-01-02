@@ -23,6 +23,9 @@ object Inventory {
 
     private var chosen = NONE
 
+    /** Case vide prise par [putAway], ou [NONE]. */
+    private var bare = NONE
+
     /** Dernière fois que l'objet en main a changé sans que le bot l'ait voulu. */
     var takenBackAt = 0L
         private set
@@ -75,12 +78,22 @@ object Inventory {
         if (slot != inventory.currentItem && Mouse.isRightDown && inventory.getCurrentItem()?.item !is ItemBow) Mouse.releaseRight()
         inventory.currentItem = slot
         chosen = slot
+        bare = NONE
         return true
     }
+
+    /** Range l'arme exprès, pour la case vide [slot]. Elle revient dès que le bot prend autre chose. */
+    fun putAway(slot: Int) {
+        if (selectSlot(slot)) bare = slot
+    }
+
+    /** L'épée n'est pas en main, et ce n'est pas exprès : voir [putAway]. */
+    fun lacksSword(): Boolean = !isHolding(SWORD) && bare == NONE
 
     /** Un combat commence : le bot n'a encore rien choisi. */
     fun forgetChoice() {
         chosen = NONE
+        bare = NONE
     }
 
     /**

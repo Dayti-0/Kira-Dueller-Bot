@@ -136,7 +136,7 @@ suspend fun Steps.taunts() {
     // Son salut du début serait compté parmi les accroupissements
     Kira.settings.greeting = false
     val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) {
-        it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 && it.airPunches.isNotEmpty()
+        it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4
     }
     Kira.settings.greeting = true
     if (duel == null) return
@@ -144,9 +144,15 @@ suspend fun Steps.taunts() {
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
-    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
-    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.isNotEmpty() && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs en ${duel.seconds} s")
-    Report.check("Il reprend son arme avant le contact", duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs")
+}
+
+/** De loin, il reste un moment à main nue. Un adversaire qui accourt à ce moment-là le trouve armé. */
+suspend fun Steps.bareHand() {
+    val duel = scene(BotMode.BOXING, Scene.AFAR, seconds = 75) { it.charges >= 1 } ?: return
+    val stays = duel.bareStays.joinToString { (ticks, before) -> "$ticks ticks dont $before avant de taper" }
+    Report.check("Il reste un moment à main nue, sans taper tout de suite", duel.bareStays.any { (ticks, before) -> ticks >= 30 && before >= 7 }, "[$stays] en ${duel.seconds} s")
+    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.size >= 2 && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs")
+    Report.check("Il reprend son arme avant le contact", duel.charges >= 1 && duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs, ${duel.charges} adversaire accouru")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. */

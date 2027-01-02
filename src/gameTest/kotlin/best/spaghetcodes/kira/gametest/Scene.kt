@@ -11,6 +11,12 @@ enum class Scene {
     /** L'adversaire s'enfuit dès qu'il est au contact, mange, puis revient. */
     RUNNER,
 
+    /**
+     * L'adversaire attend au loin, et repart à l'autre bout du terrain dès que le joueur approche. Une fois que le joueur
+     * est resté à main nue, il accourt chaque fois qu'il le revoit sans arme.
+     */
+    AFAR,
+
     /** L'adversaire court sans s'arrêter et ne se bat jamais. */
     FUGITIVE,
 
