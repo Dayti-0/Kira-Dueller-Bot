@@ -102,10 +102,10 @@ class Buckets {
         val target = if (holdAim(MAX_AIM_MS, point = spot)) spot() else null
         if (target != null && isInReach(player, target)) {
             if (click(slot)) {
-                remember(LAVAS, target, stayMs)
+                val lava = remember(LAVAS, target, stayMs)
                 if (stayMs == 0) {
                     yield(LAVA_STAY_MS)
-                    poured?.let { scoop(player, it) }
+                    scoop(player, lava)
                 }
             }
         }
@@ -124,8 +124,9 @@ class Buckets {
         Movement.stopJumping()
         lavaAt = Clock.now()
         val isReady = corner.gaps.size <= 1 || plug(player, opponent, corner)
-        if (isReady && corner.holds(opponent) && pourOnHead(player, corner)) {
-            if (plug(player, opponent, corner)) pourAbove(player, corner) else poured?.let { scoop(player, it) }
+        val lava = if (isReady && corner.holds(opponent)) pourOnHead(player, corner) else null
+        if (lava != null) {
+            if (plug(player, opponent, corner)) pourAbove(player, corner, lava) else scoop(player, lava)
         }
         release()
     }
@@ -142,22 +143,20 @@ class Buckets {
         return isPlaced && corner.holds(opponent)
     }
 
-    private suspend fun ScriptScope.pourOnHead(player: EntityPlayer, corner: Corner): Boolean {
+    private suspend fun ScriptScope.pourOnHead(player: EntityPlayer, corner: Corner): Poured? {
         val slot = Inventory.find { it.item === Items.lava_bucket }
         Inventory.selectSlot(slot)
-        if (!holdAim(MAX_AIM_MS) { corner.headSpot(eyesOf(player)) }) return false
-        val spot = corner.headSpot(eyesOf(player)) ?: return false
-        if (!click(slot)) return false
-        remember(LAVAS, spot, TRAP_STAY_MS)
-        return true
+        if (!holdAim(MAX_AIM_MS) { corner.headSpot(eyesOf(player)) }) return null
+        val spot = corner.headSpot(eyesOf(player)) ?: return null
+        return if (click(slot)) remember(LAVAS, spot, TRAP_STAY_MS) else null
     }
 
-    private suspend fun ScriptScope.pourAbove(player: EntityPlayer, corner: Corner) {
+    private suspend fun ScriptScope.pourAbove(player: EntityPlayer, corner: Corner, lava: Poured) {
         val slot = Inventory.find { it.item === Items.water_bucket }
         Inventory.selectSlot(slot)
         if (!holdAim(MAX_AIM_MS) { corner.aboveSpot(eyesOf(player)) } || !click(slot)) return
         // Le seau de lave est perdu, mais l'adversaire aussi
-        poured = null
+        poured -= lava
         // À la place de l'eau, au même endroit : à la nage, il sortirait par le haut
         Inventory.selectSlot(Inventory.find { Cover.isPlank(it) })
         waitForServer(player)
@@ -171,25 +170,28 @@ class Buckets {
         var failures = 0
     }
 
-    private var poured: Poured? = null
+    /** Tout ce qui est encore au sol : il peut devoir s'éteindre avant d'avoir repris sa lave, ou en verser une deuxième. */
+    private val poured = ArrayList<Poured>()
 
     /** Jusque-là, l'eau versée dans la lave reste au sol. */
     private var soaksUntil = 0L
 
-    private fun remember(liquid: Set<Block>, point: Vec3, stayMs: Int) {
-        poured = Poured(liquid, BlockPos(point.xCoord, point.yCoord + 0.01, point.zCoord), Clock.now() + stayMs, Clock.now() + FORGET_MS)
-    }
+    private fun remember(liquid: Set<Block>, point: Vec3, stayMs: Int): Poured =
+        Poured(liquid, BlockPos(point.xCoord, point.yCoord + 0.01, point.zCoord), Clock.now() + stayMs, Clock.now() + FORGET_MS).also { poured += it }
 
     /** Vrai s'il est temps de reprendre le liquide, et qu'il est à portée. */
-    fun canTakeBack(player: EntityPlayer): Boolean {
-        val poured = poured ?: return false
-        if (Inventory.find { it.item === Items.bucket } < 0) return false
-        if (Clock.now() > poured.expiresAt) this.poured = null
-        return Clock.now() >= poured.takeBackAt && source(poured)?.let { isInReach(player, it) } == true
+    fun canTakeBack(player: EntityPlayer): Boolean = toTakeBack(player) != null
+
+    private fun toTakeBack(player: EntityPlayer): Poured? {
+        if (poured.isEmpty()) return null
+        val now = Clock.now()
+        poured.removeAll { now > it.expiresAt || now >= it.takeBackAt && source(it) == null }
+        if (Inventory.find { it.item === Items.bucket } < 0) return null
+        return poured.firstOrNull { now >= it.takeBackAt && source(it)?.let { spot -> isInReach(player, spot) } == true }
     }
 
     fun takeBack(player: EntityPlayer) = gesture.run {
-        poured?.let { scoop(player, it) }
+        toTakeBack(player)?.let { scoop(player, it) }
         release()
     }
 
@@ -263,7 +265,7 @@ class Buckets {
         }
         val isAimed = holdAim(SCOOP_AIM_MS) { source(liquid)?.let { visiblePart(player, it) } ?: player.positionVector }
         val isDone = isAimed && source(liquid) != null && click(slot)
-        if (!isDone && ++liquid.failures >= MAX_FAILURES) poured = null
+        if (!isDone && ++liquid.failures >= MAX_FAILURES) poured -= liquid
     }
 
     /**
@@ -315,16 +317,16 @@ class Buckets {
         waitUntil(MAX_FALL_MS) { !isThrown(player) && (isLanding(player) || FireAvoidance.isInLava(player)) }
         if (click(slot)) {
             val stayMs = if (FireAvoidance.isLavaNear(player)) LAVA_SOAK_MS else 0
-            remember(WATERS, player.positionVector, stayMs)
+            val mine = remember(WATERS, player.positionVector, stayMs)
             soaksUntil = Clock.now() + stayMs
             waitUntil(MAX_SOAK_MS) {
-                val water = poured?.let(::source)
+                val water = source(mine)
                 if (water != null && !player.isInWater) Movement.walkTowards(player, water) else Movement.stopWalking()
                 // Reprise par l'adversaire, elle n'éteindra plus rien
                 !player.isBurning || water == null && !player.isInWater
             }
             Movement.stopWalking()
-            if (canTakeBack(player)) poured?.let { scoop(player, it) }
+            if (stayMs == 0 && source(mine)?.let { isInReach(player, it) } == true) scoop(player, mine)
         }
         release()
     }
@@ -338,7 +340,7 @@ class Buckets {
     // --- La source de l'adversaire
 
     /** Vrai pour la source que le bot a versée et pas encore reprise. */
-    fun isMine(cell: BlockPos): Boolean = isActive || poured?.let { it.near.distanceSq(cell) <= SPREAD * SPREAD } == true
+    fun isMine(cell: BlockPos): Boolean = isActive || poured.any { it.near.distanceSq(cell) <= SPREAD * SPREAD }
 
     /** Vrai pendant qu'il va poser une planche sur la source de l'adversaire. */
     var isCovering = false
