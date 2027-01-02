@@ -44,6 +44,7 @@ class Cover(private val watch: OpponentWatch) {
     private var raisedAt = 0L
     private var widenedAt = 0L
 
+    private var isPerched = false
     private var isDrawing = false
     private var drawnFor = 0L
     private var shotAt = 0L
@@ -59,8 +60,14 @@ class Cover(private val watch: OpponentWatch) {
     val isHiding: Boolean
         get() = wall != null
 
-    /** À appeler à chaque passage, après [OpponentWatch.update]. Vrai quand la stratégie ne doit rien faire d'autre. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
+    /**
+     * À appeler à chaque passage, après [OpponentWatch.update]. Vrai quand la stratégie ne doit rien faire d'autre.
+     *
+     * @param isPerched il tire de haut et l'épée ne l'atteint pas : le bot s'abrite dès sa première flèche, et ne court pas vers
+     * lui entre deux
+     */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isPerched: Boolean = false): Boolean {
+        this.isPerched = isPerched
         if (isBuilding) return true
         val now = Clock.now()
         watchShots(now)
@@ -77,12 +84,19 @@ class Cover(private val watch: OpponentWatch) {
             }
             leave(now)
         }
-        if (now < runUntil && distance >= FIGHT_DISTANCE) return run(player, opponent)
+        if (!isPerched && now < runUntil && distance >= FIGHT_DISTANCE) return run(player, opponent)
         stopRunning()
         if (!needsCover(player, opponent, distance)) return false
         val spot = spot(player, opponent) ?: return false
         build(player, spot)
         return true
+    }
+
+    /** L'adversaire est redescendu : rend le regard et les touches. */
+    fun stop() {
+        if (isBuilding) return
+        if (isHiding) leave(Clock.now())
+        stopRunning()
     }
 
     private fun watchShots(now: Long) {
@@ -97,7 +111,7 @@ class Cover(private val watch: OpponentWatch) {
 
     /** Une flèche isolée s'esquive : l'abri est pour celui qui les enchaîne. */
     private fun needsCover(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        watch.isDrawingBow && watch.drawnMs in REACTION_MS..LATEST_MS && Clock.now() - shotAt < VOLLEY_MS &&
+        watch.isDrawingBow && watch.drawnMs in REACTION_MS..LATEST_MS && (isPerched || Clock.now() - shotAt < VOLLEY_MS) &&
             distance in MIN_DISTANCE..(if (Inventory.count("arrow") > 0) MAX_DISTANCE else FAR) &&
             player.onGround && plankSlot() >= 0 && player.canEntityBeSeen(opponent) && !ArrowDefence.canReachBeforeShot(distance, watch.drawnMs)
 
@@ -245,7 +259,7 @@ class Cover(private val watch: OpponentWatch) {
         if (isAway || distance < FIGHT_DISTANCE || now - waitFrom > MAX_WAIT_MS || isHidingTooLong(now) || mc.theWorld.isAirBlock(wall)) return false
         // Il a tourné autour de l'abri
         if (abs(offset(player, opponent, wall)) > MAX_OFFSET) return false
-        return watch.isDrawingBow || watch.usedBowWithin(BOW_AWAY_MS)
+        return watch.isDrawingBow || watch.usedBowWithin(if (isPerched) PERCHED_BOW_AWAY_MS else BOW_AWAY_MS)
     }
 
     /**
@@ -382,6 +396,9 @@ class Cover(private val watch: OpponentWatch) {
         /** Celui qui tire sans arrêt le garderait là pendant des dizaines de secondes. */
         private const val MAX_HIDE_MS = 2000L
         private const val BOW_AWAY_MS = 300L
+
+        /** Perché, il range souvent son arc entre deux flèches, et le bot n'a rien à gagner à sortir plus tôt. */
+        private const val PERCHED_BOW_AWAY_MS = 3000L
 
         /** Une course assez longue pour gagner du terrain, assez courte pour s'abriter avant la flèche suivante. */
         private const val RUN_MS = 900L
