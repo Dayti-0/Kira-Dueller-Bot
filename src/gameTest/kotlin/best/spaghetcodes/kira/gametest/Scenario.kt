@@ -114,6 +114,7 @@ object Scenario {
             Chapter("Lait du Laitier") { blitzMilkman() },
             Chapter("Faiblesse du Rogue") { blitzRogue() },
             Chapter("Âne du Dompteur") { blitzDonkey() },
+            Chapter("Boules de neige du Troll") { blitzTroll() },
             Chapter("Potions du Paladin") { blitzPaladin() },
             Chapter("Canne du Pêcheur") { blitzFisherman() }
         ),
