@@ -640,7 +640,7 @@ suspend fun Steps.blitzFisherman() {
 }
 
 /** Sans arc pour répondre, il gêne à la canne celui qui enchaîne les flèches de près, et finit par le frapper. */
-suspend fun Steps.blitzArcher() {
+suspend fun Steps.blitzRodAtArcher() {
     val duel = scene(BotMode.BLITZ, Scene.SPAMMER, seconds = 45) { it.arrowsFaced.count { arrow -> arrow.isOver } >= 20 } ?: return
     val detail = "${duel.rodsAtArcher} lancers sur ${duel.rods} pendant qu'il visait, ${duel.rodHits} touchent, ${duel.swordHits} coups d'épée en ${duel.seconds} s"
     explain(Report.check("Blitz : il lance sa canne sur un archer qui vise", duel.rodsAtArcher >= 4, detail))

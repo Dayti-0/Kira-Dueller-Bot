@@ -115,7 +115,7 @@ object Scenario {
             Chapter("Faiblesse du Rogue") { blitzRogue() },
             Chapter("Potions du Paladin") { blitzPaladin() },
             Chapter("Canne du Pêcheur") { blitzFisherman() },
-            Chapter("Canne contre un archer du Blitz") { blitzArcher() }
+            Chapter("Canne contre un archer du Blitz") { blitzRodAtArcher() }
         ),
         "options" to listOf(
             Chapter("Salle d'attente") { waitingRoom() },
