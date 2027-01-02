@@ -460,6 +460,9 @@ class Duel(
     private val fires = ArrayList<BlockPos>()
     private var wasHooked = false
 
+    /** Le feu ou la lave vient de blesser l'adversaire, et aucun coup d'épée n'a encore complété cette blessure. */
+    private var wasScorched = false
+
     /** Le joueur est en flammes. */
     private var isAlight = false
 
@@ -1004,6 +1007,7 @@ class Duel(
         }
         if (isTrapped && victim === rival && event.source.entity === player) trappedHits++
         if (event.source.isExplosion && victim === player) blasts++
+        if (event.source.isFireDamage && victim === rival && isFullHit(victim)) wasScorched = true
         if (event.source.entity is EntityPlayer) count(victim, event.source.sourceOfDamage)
         val arrow = event.source.sourceOfDamage
         if (victim === player && arrow is EntityArrow) arrowsFaced.firstOrNull { it.arrow === arrow }?.let {
@@ -1015,11 +1019,14 @@ class Duel(
         if (isRigged) event.ammount *= if (victim === player) 20f else 0.1f
     }
 
+    /** Cette blessure commence une nouvelle période d'invulnérabilité. */
+    private fun isFullHit(victim: EntityLivingBase): Boolean = victim.hurtResistantTime == victim.maxHurtResistantTime
+
     private fun count(victim: EntityLivingBase, weapon: Entity?) {
         // Pendant les instants d'invulnérabilité, un coup plus fort n'est qu'un complément du précédent. Sauf après
-        // la canne : elle ne blesse pas, donc le coup d'épée compte en entier. Deux clics peuvent aussi arriver
-        // dans le même tick
-        val isVulnerable = victim.hurtResistantTime == victim.maxHurtResistantTime && lastFullHits[victim] != fightTicks
+        // la canne, qui ne blesse pas, et après le feu ou la lave, qui blessent dès qu'il redevient vulnérable : sinon
+        // aucun coup donné à un adversaire pris dans la lave ne compterait. Deux clics peuvent arriver dans le même tick
+        val isVulnerable = isFullHit(victim) && lastFullHits[victim] != fightTicks
         if (isVulnerable) lastFullHits[victim] = fightTicks
         when {
             victim === player -> if (!isVulnerable) {
@@ -1038,7 +1045,7 @@ class Duel(
                     if (player.isBlocking) parriedHits++
                 }
             }
-            !isVulnerable && !wasHooked -> {}
+            !isVulnerable && !wasHooked && !wasScorched -> {}
             weapon is EntityFishHook -> { rodHits++; wasHooked = true }
             else -> {
                 if (weapon is EntityArrow) arrowHits++ else {
@@ -1050,6 +1057,7 @@ class Duel(
                 }
                 if (!isVulnerable) silentHits++
                 wasHooked = false
+                wasScorched = false
             }
         }
     }
