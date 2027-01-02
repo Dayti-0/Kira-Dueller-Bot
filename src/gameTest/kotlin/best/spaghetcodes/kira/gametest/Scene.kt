@@ -83,6 +83,9 @@ enum class Scene {
     /** Un long passage de deux blocs de haut barre le terrain, et l'adversaire attend au bout. */
     TUNNEL,
 
+    /** Le joueur commence au fond d'un trou de pierre d'une case, profond de deux blocs. L'adversaire attend. */
+    HOLE,
+
     /** L'adversaire attend en haut d'une tour, hors de portée de l'épée. */
     PERCHED,
 

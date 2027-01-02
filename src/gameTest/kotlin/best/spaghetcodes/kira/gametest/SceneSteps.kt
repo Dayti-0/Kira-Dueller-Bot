@@ -443,6 +443,15 @@ suspend fun Steps.uhcTunnel() {
     }
 }
 
+/** Un trou trop profond pour un saut : il en sort en posant une planche sous ses pieds. */
+suspend fun Steps.uhcHole() {
+    val duel = scene(BotMode.UHC, Scene.HOLE, seconds = 40) { it.outOfHoleAt > 0 && it.swordHits >= 1 } ?: return
+    explain(
+        Report.check("UHC : il sort d'un trou de deux blocs avec ses planches", duel.outOfHoleAt in 1..100, "sorti après ${duel.outOfHoleAt} ticks, ${duel.planksUsed} planches"),
+        Report.check("UHC : il repart ensuite à l'attaque", duel.swordHits >= 1, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Un mur se contourne, et l'adversaire monté sur son escalier se frappe d'en bas. */
 suspend fun Steps.uhcBuilds() {
     scene(BotMode.UHC, Scene.SHIELD, seconds = 40) { it.swordHits >= 3 }?.let {

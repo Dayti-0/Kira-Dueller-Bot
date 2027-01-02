@@ -76,6 +76,17 @@ private val isHilly = System.getProperty("terrain")?.let { it == "vrai" }
 /** L'heure ne recule jamais d'un duel à l'autre : le bot garde des dates. */
 private var startsAt = 10_000.0
 
+/** « -Dhole=2 » : Kira commence au fond d'un trou de tant de blocs, d'une case de large. */
+private val holeDepth = System.getProperty("hole")?.toInt() ?: 0
+
+private fun hole(world: World, kira: ServerPlayer) {
+    val x = floor(kira.x).toInt()
+    val z = floor(kira.z).toInt()
+    for (dx in -1..1) for (dz in -1..1) for (y in 0 until holeDepth) {
+        if (dx != 0 || dz != 0) world.setBlockState(BlockPos(x + dx, floor(kira.y).toInt() + y, z + dz), Blocks.stone.defaultState)
+    }
+}
+
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
     val start = if (Kit.isPlatform) 4.5 else minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
@@ -99,6 +110,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     val ground = World().also { arena(it, real) }
     val worlds = listOf(world, otherWorld, ground)
     worlds.forEach { tower(it, style.tower, style.towerReach) }
+    worlds.forEach { hole(it, kira) }
     val server = Server(ground, kira, rival)
     if (style.camps) for (x in listOf(-3, 3)) server.pours(BlockPos(x, FLOOR, 0))
     repeat(style.pools) { server.pours(BlockPos(Chance.nextInt(2 * POOLS + 1) - POOLS, FLOOR, Chance.nextInt(2 * POOLS + 1) - POOLS)) }
