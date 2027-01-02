@@ -3,6 +3,7 @@ package simulateur
 import java.io.DataInputStream
 import java.io.File
 import java.io.InputStream
+import java.util.SplittableRandom
 import java.util.zip.GZIPInputStream
 import kotlin.math.abs
 
@@ -45,6 +46,10 @@ class Ghost(
         const val FIELDS = 28
         const val CAST = 1
         const val POUR = 2
+
+        /** De quoi tirer un moment au hasard, chez tous ou chez ceux du mode simulé. */
+        val pool by lazy { Pool(all) }
+        val localPool by lazy { Pool(locals) }
 
         /**
          * Les adversaires des duels d'UHC. En Classic et en OP, trop peu de duels sont enregistrés : ceux du mode passent devant,
@@ -91,6 +96,27 @@ class Ghost(
             }
         }
     }
+}
+
+/** Un tick d'un duel enregistré. */
+class Moment(val ghost: Ghost, val row: Int)
+
+/** Les moments de ces duels, rangés par objet tenu. */
+class Pool(ghosts: List<Ghost>) {
+    private val byItem = List(ITEMS) { item ->
+        Moments(ghosts.flatMap { ghost -> (0 until ghost.size).filter { ghost.get(Ghost.Seen.ITEM, it) == item }.map { Moment(ghost, it) } }, ghosts.size)
+    }
+
+    fun holding(item: Int): Moments = byItem[item]
+
+    private companion object { const val ITEMS = 13 }
+}
+
+class Moments(private val list: List<Moment>, ghosts: Int) {
+    /** Chance de tomber sur un de ces moments en tirant un adversaire, puis un de ses ticks. */
+    val share = list.sumOf { 1.0 / it.ghost.size } / ghosts
+
+    fun draw(chance: SplittableRandom): Moment = list[chance.nextInt(list.size)]
 }
 
 /** Le sol d'un vrai terrain, case par case, et la place où Kira y a commencé. L'adversaire commence en face. */

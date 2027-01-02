@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack
 import net.minecraft.util.BlockPos
 import net.minecraft.util.MathHelper
 import net.minecraft.util.Vec3
+import java.util.SplittableRandom
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -312,13 +313,21 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
             }
         }
         for (at in 0 until ghost.size) visit(ghost, at, 0f)
-        repeat(OTHERS) {
-            // Ce que font les joueurs du mode simulé passe avant : leur équipement est le même. De loin, ils sont trop peu : tous
-            // joueraient comme le seul d'entre eux qui s'est arrêté en chemin.
-            val pool = if (Ghost.locals.isNotEmpty() && it % 2 == 0 && (far < LOCAL_RANGE || heldKind == BOW)) Ghost.locals else Ghost.all
-            val other = pool[Chance.nextInt(pool.size)]
-            if (other !== ghost) visit(other, Chance.nextInt(other.size), if (other.isLocal && !ghost.isLocal && far < LOCAL_RANGE) LOCAL_MALUS else if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
+        // Un moment où il tenait un autre objet ne ressemble jamais assez : autant ne tirer que parmi ceux du même objet
+        fun drawFrom(pool: Pool, count: Int) {
+            val same = pool.holding(look.item)
+            val quick = SplittableRandom(Chance.nextLong())
+            repeat((count * same.share + Chance.nextDouble()).toInt()) {
+                val moment = same.draw(quick)
+                val other = moment.ghost
+                if (other !== ghost) visit(other, moment.row, if (other.isLocal && !ghost.isLocal && far < LOCAL_RANGE) LOCAL_MALUS else if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
+            }
         }
+        // Ce que font les joueurs du mode simulé passe avant : leur équipement est le même. De loin, ils sont trop peu : tous
+        // joueraient comme le seul d'entre eux qui s'est arrêté en chemin.
+        val locals = if (Ghost.locals.isNotEmpty() && (far < LOCAL_RANGE || heldKind == BOW)) OTHERS / 2 else 0
+        if (locals > 0) drawFrom(Ghost.localPool, locals)
+        drawFrom(Ghost.pool, OTHERS - locals)
         found.pick()?.let { (_, other, at, side) ->
             if (other === source && at == row) { since = 0; return }
             source = other
