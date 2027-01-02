@@ -29,20 +29,28 @@ class MatchHistoryTest {
         assertEquals(
             listOf(
                 "\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit",
-                "2026-12-24;21:05:09;Sumo;victoire;1:23;Rival;bot;",
+                "2026-12-24;21:05:09;Sumo;victoire;1:23;;bot;",
                 "2026-12-24;21:05:09;Classic;défaite;;;moi;",
-                "2026-12-24;21:05:09;Blitz;victoire;1:23;Rival;bot;Shadow Knight",
+                "2026-12-24;21:05:09;Blitz;victoire;1:23;;bot;Shadow Knight",
             ),
             file.readLines()
         )
     }
 
     @Test
-    fun `games are read back after a restart`() {
+    fun `games are read back after a restart, without the opponent's name`() {
         val games = listOf(game("OP"), game("Blitz").copy(kit = "Rogue"), GameRecord(evening, "Bow", won = false, durationMs = null, opponent = null, byBot = false))
         games.forEach(MatchHistory(file)::add)
 
-        assertEquals(games, MatchHistory(file).load())
+        assertEquals(games.map { it.copy(opponent = null) }, MatchHistory(file).load())
+    }
+
+    @Test
+    fun `names written by an older version are still shown`() {
+        file.parentFile.mkdirs()
+        file.writeText("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit\r\n2026-12-24;21:05:09;OP;victoire;1:23;Rival;bot;\r\n")
+
+        assertEquals(listOf(game("OP")), MatchHistory(file).load())
     }
 
     @Test
@@ -58,7 +66,7 @@ class MatchHistoryTest {
             val lines = file.readLines()
             assertEquals("\uFEFFdate;heure;mode;résultat;durée;adversaire;joueur;kit", lines[0])
             assertEquals("2026-12-24;21:05:09;Sumo;victoire", lines[1])
-            assertTrue(lines[2].endsWith("OP;victoire;1:23;Rival;bot;"))
+            assertTrue(lines[2].endsWith("OP;victoire;1:23;;bot;"))
         }
     }
 
