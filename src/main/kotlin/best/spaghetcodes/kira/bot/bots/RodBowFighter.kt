@@ -111,6 +111,10 @@ abstract class RodBowFighter(
     /** Faux si l'hameçon n'arriverait pas jusqu'à l'adversaire. */
     protected open fun canThrow(player: EntityPlayer, opponent: EntityPlayer): Boolean = true
 
+    /** Vrai pour lancer la canne sur un archer tout en zigzaguant sous ses flèches, et même s'il refuse le contact depuis longtemps. */
+    protected open val castsAtArcher: Boolean
+        get() = false
+
     /** Distances où tirer même sur un adversaire qui fait face et n'a pas sorti son arc. */
     protected open val freeShotDistance: ClosedFloatingPointRange<Float>
         get() = FREE_SHOT_DISTANCE
@@ -166,7 +170,10 @@ abstract class RodBowFighter(
             return shoot(player, opponent, distance) {}
         }
         if (avoidHazards(player, opponent, distance)) return
-        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding || isAtDistance)) return
+        if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding || isAtDistance)) {
+            if (castsAtArcher && !isBusy() && !parry.isActive && canThrow(player, opponent)) rod.castAtArcher(opponent, distance)
+            return
+        }
         if (waitsForOpponent(player, opponent, distance)) return
         if (canWaitForHealth && defence.tick(player, opponent, distance)) return chase.stop()
         val turnsAway = EntityUtils.entityFacingAway(player, opponent)
@@ -202,7 +209,7 @@ abstract class RodBowFighter(
 
     /** Lance la canne si la situation s'y prête. */
     protected fun tryRod(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        chase.letsRod && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)
+        (chase.letsRod || castsAtArcher && opponentWatch.usedBowWithin(ARCHER_MS)) && canThrow(player, opponent) && rod.tryCast(player, opponent, distance, isBowThreat)
 
     // --- Arc
 
@@ -262,6 +269,9 @@ abstract class RodBowFighter(
 
         /** Pour un adversaire qui arrive en courant, la flèche part juste avant le contact. */
         val EARLY_SHOT_DISTANCE = 14f..33f
+
+        /** L'adversaire a eu son arc en main depuis moins longtemps : il se bat de loin, et la canne est tout ce qui l'atteint. */
+        private const val ARCHER_MS = 3000L
 
         /** De plus près, sa flèche arrive avant que le bot ait fini de bander son arc : autant l'esquiver. */
         private const val REPLY_DISTANCE = 18f
