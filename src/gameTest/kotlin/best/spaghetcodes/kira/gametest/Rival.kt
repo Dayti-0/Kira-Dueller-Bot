@@ -143,8 +143,9 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private fun waitThere() {
         rest()
         if (scene == Scene.FLASKS) return stayAway()
-        if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp()
+        if (scene == Scene.CHASM || scene == Scene.CHASM_FEATHER) return stayUp(rules.farStart)
         if (scene == Scene.CLINGY) return cling()
+        if (scene == Scene.SPLEEF_CORNER) return stayUp(rules.spleefCornerRival)
         if (scene == Scene.SHELTER || scene == Scene.SHELTER_LAVA) return stayAt(rules.shelterInside)
         if (scene == Scene.CORNERED) return leaveCorner(rules.cornerSpot)
         if (scene == Scene.PINNED) return stayAt(rules.againstWall)
@@ -202,9 +203,8 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     }
 
     /** Sa propre chute finirait la situation avant celles du joueur. */
-    private fun stayUp() {
-        val center = rules.center
-        if (posY < center.y - 0.5) setPosition(center.x + 0.5, center.y + 0.1, center.z + 0.5 + rules.startDistance / 2)
+    private fun stayUp(spot: Vec3) {
+        if (posY < spot.yCoord - 0.6 || hypot(posX - spot.xCoord, posZ - spot.zCoord) > 2) setPosition(spot.xCoord, spot.yCoord, spot.zCoord)
     }
 
     /** Flotte à deux blocs devant le joueur, en montant et en descendant comme s'il sautait sans arrêt. */
@@ -474,7 +474,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val LONG_STAY = 30
         private const val CHARGE_END = 3.5f
 
-        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
+        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY, Scene.SPLEEF_CORNER)
 
         /** La hauteur d'un saut ordinaire, en une douzaine de ticks. */
         private const val CLING_HEIGHT = 1.2

@@ -81,7 +81,7 @@ class BlitzPlan private constructor(
             BlitzKit.FARMER -> BlitzPlan("Repousse l'adversaire avec ses œufs de 4 à 13 blocs, puis épée. Sa poule ne se bat pas : elle reste dans l'inventaire.")
 
             // --- Ceux qui n'ont que leurs armes : leurs animaux et le reste ne servent pas au combat
-            BlitzKit.FISHERMAN -> BlitzPlan("Frappe avec la plus forte de ses armes et tient l'adversaire à la canne. Son poisson ne se mange pas.")
+            BlitzKit.FISHERMAN -> BlitzPlan("Épée au contact, et tient l'adversaire à la canne, sans jamais frapper avec elle. Son poisson ne se mange pas.")
             BlitzKit.VIKING -> BlitzPlan("Hache en diamant au contact. Ni le bateau ni le poisson ne servent.")
             BlitzKit.KNIGHT -> BlitzPlan("Bonne armure : canne puis épée, carotte dorée quand la faim empêche la vie de remonter.")
             BlitzKit.SPELEOLOGIST -> BlitzPlan("Frappe avec sa pioche en diamant. Sa vache ne se bat pas.")

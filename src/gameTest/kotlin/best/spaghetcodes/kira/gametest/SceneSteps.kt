@@ -626,6 +626,17 @@ suspend fun Steps.blitzTroll() {
     )
 }
 
+/** La canne du Pêcheur est enchantée au point de valoir plus que son épée : il ne doit quand même frapper qu'à l'épée. */
+suspend fun Steps.blitzFisherman() {
+    val duel = scene(BotMode.BLITZ, Scene.FISHERMAN, seconds = 45) { it.swordHits >= 10 && it.rods >= 5 } ?: return
+    val detail = "${duel.swordHits} coups donnés en ${duel.seconds} s, ${duel.hitsTaken} reçus, ${duel.rodHits} hameçons sur ${duel.rods} ont touché"
+    explain(
+        Report.check("Blitz : le Pêcheur attaque", duel.swordHits >= 8, detail),
+        Report.check("Blitz : il ne frappe jamais avec sa canne", duel.rodStrikes == 0, "${duel.rodStrikes} coups"),
+        Report.check("Blitz : il relance sa canne", duel.rods >= 3, detail)
+    )
+}
+
 /** Le Paladin n'a que trois petites potions : il les jette toutes, et elles éclatent sur lui. */
 suspend fun Steps.blitzPaladin() {
     var ticksSinceLast = 0
@@ -893,6 +904,22 @@ suspend fun Steps.spleefChasms() {
         Report.check("Bow Spleef : il ne gaspille pas ses doubles sauts avec $way", game.jumps <= game.chasms + 1, detail)
     }
 }
+
+/** Dans un coin de deux murs, entouré de trous : il doit en sortir, au lieu de pousser sur les murs. */
+suspend fun Steps.spleefCorner() {
+    var farthest = 0.0
+    val start = Rules.BOW_SPLEEF.start
+    val duel = scene(BotMode.BOW_SPLEEF, Scene.SPLEEF_CORNER, seconds = 10) {
+        // Le temps que le jeu le place au départ. Tomber dans un trou n'est pas sortir : seul le sol compte
+        if (it.fightTicks > 10 && mc.thePlayer.onGround) farthest = maxOf(farthest, hypot(mc.thePlayer.posX - start.xCoord, mc.thePlayer.posZ - start.zCoord))
+        farthest > OUT_OF_CORNER
+    } ?: return
+    val detail = "à %.1f blocs du coin en %.1f s".format(farthest, duel.fightTicks / 20f)
+    Report.check("Bow Spleef : il sort d'un coin de murs", farthest > OUT_OF_CORNER && duel.fightTicks <= 120, detail)
+}
+
+/** À cette distance du coin, en blocs, il en est bien sorti. */
+private const val OUT_OF_CORNER = 3.5
 
 /** Les coups n'existent pas en Bow Spleef : même collé par l'adversaire, aucun de ses clics ne doit le toucher. */
 suspend fun Steps.spleefContact() {

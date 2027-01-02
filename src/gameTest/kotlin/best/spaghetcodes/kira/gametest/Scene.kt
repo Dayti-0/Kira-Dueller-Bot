@@ -167,6 +167,9 @@ enum class Scene {
     /** En Bow Spleef, l'adversaire reste à deux blocs devant le joueur, et saute sans arrêt. */
     CLINGY,
 
+    /** En Bow Spleef, le joueur commence dans un coin de deux murs, entouré de trous, comme dans un vrai duel où il y est resté. */
+    SPLEEF_CORNER,
+
     /** En Blitz, l'adversaire a le kit Démoniste : il prend de la force une fois près du joueur, pendant sept secondes. */
     FURY,
 
@@ -183,5 +186,8 @@ enum class Scene {
     ROGUE,
 
     /** En Blitz, le joueur a le kit Troll et ses boules de neige. L'adversaire vient au contact, s'enfuit pour manger, et revient. */
-    TROLL
+    TROLL,
+
+    /** En Blitz, le joueur a le kit Pêcheur, dont la canne frappe plus fort que l'épée. L'adversaire se bat comme d'habitude. */
+    FISHERMAN
 }

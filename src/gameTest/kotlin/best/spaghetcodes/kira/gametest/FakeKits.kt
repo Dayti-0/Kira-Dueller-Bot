@@ -57,6 +57,14 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Items.stick).apply { addEnchantment(Enchantment.sharpness, 5) }, ItemStack(Items.snowball, 64)
         ),
         listOf(Items.leather_helmet, Items.leather_chestplate, Items.leather_leggings, Items.leather_boots)
+    ),
+    FISHERMAN(
+        "Pêcheur",
+        listOf(
+            ItemStack(Items.stone_sword), ItemStack(Items.fishing_rod).apply { addEnchantment(Enchantment.sharpness, 5) },
+            ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5), ItemStack(Items.cooked_fish, 8)
+        ),
+        listOf(Items.chainmail_helmet, Items.chainmail_chestplate, Items.chainmail_leggings, Items.diamond_boots)
     );
 
     fun equip(player: EntityPlayerMP) {
@@ -146,7 +154,8 @@ class KitMenu(private val player: EntityPlayerMP) {
         private const val CURRENT = 49
         private const val NEXT = 53
 
-        private const val FIRST_CHOICE = "Pêcheur"
+        /** Un kit dont l'essai n'a pas les objets : le joueur garde alors ceux des règles. */
+        private const val FIRST_CHOICE = "Viking"
 
         /** Celui de la partie suivante aussi. */
         @Volatile private var selected = FIRST_CHOICE

@@ -58,12 +58,14 @@ class SpleefWalk(private val fightDistance: Double) {
     ): Way {
         val fromX = walk.x
         val fromZ = walk.z
+        walk.fits = floor::isClear
         val top = floor.under(walk.x, walk.y, walk.z)
         var turned = 0f
         var hasLeftGround = !walk.isOnGround
         var ticks = 0
         var fallsIn: Int? = null
-        var lowest = if (top == SpleefFloor.NOTHING) walk.y else top
+        // En plein saut au-dessus d'un trou, rien n'est perdu tant qu'il n'est pas plus bas que le sol
+        var lowest = if (top == SpleefFloor.NOTHING) minOf(walk.y, level) else top
         while (ticks < (if (hasLeftGround) MAX_FLIGHT_TICKS else RUN_TICKS)) {
             if (yaw != null) {
                 val gap = wrap(yaw - walk.yaw)
