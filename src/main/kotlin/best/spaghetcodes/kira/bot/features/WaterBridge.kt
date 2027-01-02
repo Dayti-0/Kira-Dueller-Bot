@@ -24,7 +24,8 @@ import kotlin.math.sin
  * Assèche l'eau que l'adversaire a versée en plein milieu : le bot marche au sec sur des planches posées devant lui, et
  * pose la dernière sur la source. L'eau disparaît, et l'adversaire ne peut plus reprendre son seau.
  *
- * Seulement de loin : le regard baissé, il ne voit rien venir.
+ * Seulement de loin : le regard baissé, il ne voit rien venir. Celui qui campe derrière ses sources ne vient pas : face à
+ * lui, le bot s'y met de plus près, sous les hameçons, et couvre aussi celles d'à côté.
  */
 class WaterBridge {
 
@@ -36,6 +37,7 @@ class WaterBridge {
     private var clickedAt = 0L
     private var driedAt = 0L
     private var aheadAt = 0L
+    private var reach = Reach.FAR
 
     /** La stratégie ne doit toucher ni au regard, ni à la main, ni aux déplacements. */
     val isRunning: Boolean
@@ -49,17 +51,22 @@ class WaterBridge {
     val isAhead: Boolean
         get() = aheadAt != 0L && Clock.now() - aheadAt < AHEAD_MS
 
-    /** À appeler à chaque passage. Vrai tant que le bot s'en occupe. */
-    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, canStart: Boolean): Boolean {
+    /**
+     * À appeler à chaque passage. Vrai tant que le bot s'en occupe.
+     *
+     * @param isCamper l'adversaire reste derrière son eau et repousse le bot à la canne
+     */
+    fun tick(player: EntityPlayer, opponent: EntityPlayer, distance: Float, canStart: Boolean, isCamper: Boolean = false): Boolean {
         val now = Clock.now()
+        reach = if (isCamper) Reach.CAMPER else Reach.FAR
         val source = source ?: start(player, opponent, distance, canStart, now) ?: return false
         if (!isWater(source)) {
             driedAt = now
             stop()
             return false
         }
-        if (distance < STOP_DISTANCE || player.hurtTime > 0 || now - startedAt > MAX_MS || planks(1) < 0) {
-            retryAt = now + RETRY_MS
+        if (distance < reach.stop || player.hurtTime > 0 && !isCamper || now - startedAt > MAX_MS || planks(1) < 0) {
+            retryAt = now + reach.retryMs
             stop()
             return false
         }
@@ -83,9 +90,9 @@ class WaterBridge {
     // --- Quelle source
 
     private fun start(player: EntityPlayer, opponent: EntityPlayer, distance: Float, canStart: Boolean, now: Long): BlockPos? {
-        if (!canStart || distance < START_DISTANCE || now < retryAt || now - searchedAt < SEARCH_MS || !player.onGround && !player.isInWater) return null
+        if (!canStart || distance < reach.start || now < retryAt || now - searchedAt < SEARCH_MS || !player.onGround && !player.isInWater) return null
         searchedAt = now
-        if (planks(MIN_PLANKS) < 0) return null
+        if (planks(reach.minPlanks) < 0) return null
         val dirX = (opponent.posX - player.posX) / distance
         val dirZ = (opponent.posZ - player.posZ) / distance
         val feet = floor(player.posY + 0.01).toInt()
@@ -95,7 +102,7 @@ class WaterBridge {
             val dx = cell.x + 0.5 - player.posX
             val dz = cell.z + 0.5 - player.posZ
             val along = dx * dirX + dz * dirZ
-            along > 0 && along < distance - STOP_DISTANCE && asideOf(cell) <= ASIDE && isSource(cell)
+            along > 0 && along < distance - reach.margin && asideOf(cell) <= reach.aside && isSource(cell)
         }.minByOrNull { it.distanceSq(center) } ?: return null
         if (asideOf(found) <= STRAIGHT) aheadAt = now
         // Au bord de l'eau, ou déjà dedans : de plus loin, l'adversaire a le temps de la reprendre
@@ -166,20 +173,26 @@ class WaterBridge {
 
     private fun isSource(cell: BlockPos): Boolean = mc.theWorld.getBlockState(cell).let { it.block in WATERS && it.block.getMetaFromState(it) == 0 }
 
+    /**
+     * Quand s'y mettre, selon l'adversaire.
+     *
+     * @property start distance à laquelle commencer
+     * @property stop distance à laquelle arrêter
+     * @property margin distance entre l'adversaire et la source la plus proche de lui que le bot va couvrir
+     * @property aside écart entre la source et la ligne droite
+     */
+    private enum class Reach(val start: Float, val stop: Float, val margin: Float, val aside: Double, val minPlanks: Int, val retryMs: Long) {
+        /** Assez loin pour finir avant qu'il puisse frapper. Une source plus à l'écart se contourne vite. */
+        FAR(start = 9f, stop = 5f, margin = 5f, aside = 2.5, minPlanks = 12, retryMs = 5000L),
+        CAMPER(start = 5f, stop = 3.5f, margin = 1f, aside = 6.0, minPlanks = 4, retryMs = 500L)
+    }
+
     private companion object {
         val WATERS by lazy { setOf<Block>(Blocks.water, Blocks.flowing_water) }
-
-        /** Assez loin pour finir avant que l'adversaire puisse frapper. */
-        const val START_DISTANCE = 9f
-        const val STOP_DISTANCE = 5f
-        const val MIN_PLANKS = 12
 
         /** Jusqu'où il cherche une source devant lui. */
         const val AHEAD = 16
         const val EDGE = 2
-
-        /** Écart entre la source et la ligne droite : plus loin, l'eau se contourne vite. */
-        const val ASIDE = 2.5
 
         /** Écart au-delà duquel il n'avance pas exprès vers la source : il s'enliserait à côté sans pouvoir la couvrir. */
         const val STRAIGHT = 1.5
@@ -189,7 +202,6 @@ class WaterBridge {
         /** Un saut entier peut passer entre deux recherches. */
         const val AHEAD_MS = 1000L
         const val MAX_MS = 4000L
-        const val RETRY_MS = 5000L
         const val DRYING_MS = 2500L
 
         const val REACH = 4.4

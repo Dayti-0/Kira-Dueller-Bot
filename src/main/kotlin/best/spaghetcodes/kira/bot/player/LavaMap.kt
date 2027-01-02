@@ -19,8 +19,10 @@ enum class Ground {
  * Le terrain vu de dessus, pour trouver un chemin qui contourne la lave ou la franchit d'un saut là où elle est mince.
  *
  * Ne dépend pas de Minecraft.
+ *
+ * @param waterCost prix, en blocs, d'un bloc d'eau à traverser, en plus de sa longueur
  */
-class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
+class LavaMap(private val waterCost: Double = WATER_COST, private val groundAt: (x: Int, z: Int) -> Ground) {
 
     data class Cell(val x: Int, val z: Int) {
         val centerX: Double get() = x + 0.5
@@ -134,7 +136,7 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
 
     /** En longeant l'eau, le corps y déborde : passer un bloc plus loin est presque toujours plus rapide. */
     private fun slownessAt(cell: Cell): Double {
-        if (at(cell.x, cell.z) == Ground.WATER) return WATER_COST
+        if (at(cell.x, cell.z) == Ground.WATER) return waterCost
         return if ((SIDES + CORNERS).any { (dx, dz) -> at(cell.x + dx, cell.z + dz) == Ground.WATER }) WATER_EDGE_COST else 0.0
     }
 
@@ -161,7 +163,10 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
         /** Largeur, en blocs, du terrain regardé autour des deux joueurs. */
         private const val DETOUR = 12
         /** Sprinter dans l'eau va trois fois moins vite, et bien moins encore contre le courant. */
-        private const val WATER_COST = 3.0
+        const val WATER_COST = 3.0
+
+        /** Sous les hameçons, chacun renvoie le bot dans le courant, et il n'en sort plus : presque tout détour vaut mieux. */
+        const val HOOKED_WATER_COST = 8.0
         private const val WATER_EDGE_COST = 1.5
         private const val EDGE_COST = 1.5
         private const val NEAR_COST = 0.4

@@ -498,6 +498,9 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
     /** Un adversaire sur deux voit le feu de Kira et l'évite. Les gestes rejoués ne savent pas le faire : ce feu ne le touche pas. */
     fun isSeen(p: ServerPlayer, spot: BlockPos): Boolean = p.name != "Kira" && flames.any { it.isSeen && it.from !== p && it.spot == spot }
 
+    /** Verse une source d'eau avant le duel. */
+    fun pours(spot: BlockPos) = fluids.set(spot, Blocks.flowing_water)
+
     fun breaks(spot: BlockPos) = fluids.set(spot, Blocks.air)
 
     fun releases(p: ServerPlayer) {

@@ -48,6 +48,9 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS, private val patie
     private var side = Side.random()
     private var turnAt = 0L
 
+    /** La dernière fois que [sway] a décalé un chemin. */
+    private var swayedAt = 0L
+
     /** L'adversaire fait face, mais recule depuis trop longtemps pour vouloir se battre. */
     private var isElusive = false
 
@@ -88,7 +91,7 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS, private val patie
         closest = maxOf(closest, distance - MAX_GAP)
         isElusive = now - contactAt > ELUSIVE_MS && distance > ELUSIVE_DISTANCE
 
-        val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning)
+        val hasCast = hooks.update(opponent.fishEntity, player.hurtTime >= JUST_HURT, isRunning || now - swayedAt < SWAY_MS)
         if (hasCast) turnAt = hooks.nextCastAt - weave().turnBeforeMs + RandomUtils.randomIntInRange(-25, 25)
         val usual = if (hooks.isActive) rodPatienceMs else patienceMs
         // Celui qui tourne le dos et court ne reviendra pas de lui-même
@@ -131,6 +134,27 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS, private val patie
         Aim.heldYaw = if (path.look == 0f) null else straight.yaw - path.look
         path.side?.let { Strafe.towards(it) } ?: Strafe.stop()
         if (!isDodging && path.side == null && distance > JUMP_DISTANCE) Movement.startJumping() else Movement.stopJumping()
+    }
+
+    /** L'adversaire enchaîne les hameçons. */
+    val isHooked: Boolean
+        get() = hooks.isActive
+
+    /**
+     * Vrai si sa canne tient le bot à distance depuis un moment, sans que lui-même bouge beaucoup : une cible facile pour l'arc,
+     * et les hameçons ne détendent pas la corde.
+     */
+    val isHeldOff: Boolean
+        get() = hooks.isActive && Clock.now() - contactAt > HELD_OFF_MS && velocity.lengthVector() < CAMPER_SPEED
+
+    /**
+     * Un autre geste suit son propre chemin sous les hameçons : [towards], décalé d'un côté puis de l'autre. Tout droit,
+     * presque tous touchent, et chacun repousse de trois blocs.
+     */
+    fun sway(player: EntityPlayer, towards: Vec3, distance: Float): Vec3 {
+        if (!hooks.isActive || distance !in SWAY_RANGE) return towards
+        swayedAt = Clock.now()
+        return zigzag(player, towards.normalize())
     }
 
     /** Rend le regard et les touches à la stratégie. */
@@ -237,6 +261,14 @@ class Chase(private val rodPatienceMs: Long = PATIENCE_ROD_MS, private val patie
         private const val ROD_MS = 4000L
 
         private const val HOOK_RANGE = 10f
+
+        /** Plus près, il peut frapper : autant aller droit sur lui. */
+        private val SWAY_RANGE = 4.5f..HOOK_RANGE
+        private const val SWAY_MS = 100L
+
+        /** Temps sans contact sous ses hameçons, et vitesse, en blocs par tick, de celui qui campe derrière son eau. */
+        private const val HELD_OFF_MS = 2000L
+        private const val CAMPER_SPEED = 0.15
 
         /** À cette distance, un pas de côté offre le premier coup à l'adversaire. */
         private const val CLOSE_DISTANCE = 5.5f

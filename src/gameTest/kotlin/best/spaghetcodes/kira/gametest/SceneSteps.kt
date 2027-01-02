@@ -624,6 +624,10 @@ suspend fun Steps.worldBorder() {
             Report.check("UHC : la bordure ne l'empêche pas de frapper", it.swordHits >= 5, "${it.swordHits} coups")
         )
     }
+    scene(BotMode.UHC, Scene.PUSHED_OUT, seconds = 45) { it.pushes >= 6 }?.let {
+        val detail = "${it.pushedOutTicks} ticks dehors pour ${it.pushes} sorties"
+        explain(Report.check("UHC : poussé hors de la bordure, il rentre aussitôt", it.pushes >= 3 && it.pushedOutTicks <= 20 * it.pushes, detail))
+    }
 }
 
 /** La lave au sol se contourne ou se saute : attendre devant, ou marcher dedans, ferait perdre le duel. */
@@ -658,6 +662,19 @@ suspend fun Steps.uhcWater() {
         Report.check("UHC : il rejoint l'adversaire derrière l'eau du milieu", duel.isAcross && duel.swordHits >= 3, "en ${duel.seconds} s, ${duel.swordHits} coups"),
         // Parti en biais, il la contourne parfois d'assez loin pour n'avoir rien à assécher
         Report.check("UHC : il assèche cette eau avec ses planches, ou l'évite", duel.isMiddleDry || duel.waterTicks == 0, "${duel.planksUsed} planches, ${duel.waterTicks} ticks dans l'eau")
+    )
+}
+
+/** Celui qui campe derrière son eau, canne en main : à la nage contre le courant, chaque hameçon ramènerait au départ. */
+suspend fun Steps.uhcWaterHook() {
+    Lag.set(REAL_LAG_MS)
+    val duel = scene(BotMode.UHC, Scene.WATER_HOOK, seconds = 60) { it.isAcross && it.swordHits >= 3 }
+    Lag.set(0)
+    if (duel == null) return
+    val detail = "${duel.hooksTaken} hameçons sur ${duel.hooksFaced} ont touché, ${duel.waterTicks} ticks dans l'eau"
+    explain(
+        Report.check("UHC : l'adversaire le tient vraiment à distance à la canne", duel.hooksTaken >= 1, detail),
+        Report.check("UHC : il rejoint celui qui campe entre ses six sources, canne en main", duel.isAcross && duel.swordHits >= 3, "en ${duel.seconds} s, ${duel.swordHits} coups, $detail")
     )
 }
 

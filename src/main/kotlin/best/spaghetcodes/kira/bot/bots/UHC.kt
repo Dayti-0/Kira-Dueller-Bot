@@ -25,6 +25,7 @@ import best.spaghetcodes.kira.bot.player.Mouse
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.tuning.ParamValues
 import best.spaghetcodes.kira.bot.waitUntil
+import best.spaghetcodes.kira.utils.WorldUtils
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
@@ -88,6 +89,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     override fun answersArcher(distance: Float): Boolean =
         distance in ANSWER_DISTANCE && opponentWatch.usedBowWithin(ARCHER_MS) && opponentWatch.drawnMs <= ANSWER_WITHIN_MS && !cover.isHiding
 
+    override fun shootsCamper(distance: Float): Boolean = distance in CAMPER_DISTANCE && chase.isHeldOff
+
     override fun onStart() {
         super.onStart()
         startFight()
@@ -132,8 +135,10 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
      * d'en faire le tour, le bot continue : le détour l'amène devant la source, et il s'y arrêterait pour rien.
      */
     private fun crossWater(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        val canStart = !cover.isHiding && !opponentWatch.isDrawingBow && !detour.isLeaping && !detour.isRunning
-        if (!bridge.tick(player, opponent, distance, canStart)) return false
+        // Entre les sources de celui qui campe derrière, il n'y a pas de tour à faire
+        val isCamper = chase.isHeldOff
+        val canStart = !cover.isHiding && !opponentWatch.isDrawingBow && !detour.isLeaping && (!detour.isRunning || isCamper)
+        if (!bridge.tick(player, opponent, distance, canStart, isCamper)) return false
         breach.stop()
         detour.stop()
         return true
@@ -161,7 +166,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
             distance >= SETUP_DISTANCE && !opponentWatch.isDrawingBow && setup.isIncomplete() ->
                 begin { setup.start { distanceToOpponent() < SETUP_CLOSE_DISTANCE } }
             canEat && health <= headHealth && GoldenHeads.find() >= 0 -> begin { eatHead() }
-            canEat && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
+            canEat && !isOutside(player) && Inventory.has("apple") && isAppleTime(opponent, distance, health) -> begin { eatApple(opponent, distance) }
             buckets.canTakeBack(player) && isTakeBackTime(opponent, distance) -> begin { buckets.takeBack(player) }
             canCoverSource(player, opponent, distance) -> begin {
                 coverAt = now() + RETRY_MS
@@ -180,13 +185,16 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         return true
     }
 
+    /** Repoussé hors de la bordure, il perd deux points par seconde : y rentrer passe avant une pomme, une source ou le détour d'une flaque. */
+    private fun isOutside(player: EntityPlayer): Boolean = WorldUtils.safeZone(0.0).inside(player.posX, player.posZ) < 0
+
     /** Un seau que le geste n'a pas pu reprendre tout de suite attend que l'adversaire soit loin, ou repoussé. */
     private fun isTakeBackTime(opponent: EntityPlayer, distance: Float): Boolean =
         distance >= TAKE_BACK_DISTANCE || opponent.hurtTime >= JUST_HIT
 
     /** Les yeux baissés vers la source, il ne voit rien venir : seulement quand l'adversaire ne peut pas frapper. */
     private fun canCoverSource(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean =
-        now() >= coverAt && isTakeBackTime(opponent, distance) && !detour.isLeaping && sourceToCover(player, opponent, distance) != null
+        now() >= coverAt && !isOutside(player) && isTakeBackTime(opponent, distance) && !detour.isLeaping && sourceToCover(player, opponent, distance) != null
 
     private fun sourceToCover(player: EntityPlayer, opponent: EntityPlayer, distance: Float) =
         sources.toCover(player, opponent, distance, keepsWater = !buckets.hasWater)
@@ -297,9 +305,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     // --- La lave au sol
 
     override fun avoidHazards(player: EntityPlayer, opponent: EntityPlayer, distance: Float): Boolean {
-        val isWaterFine = bridge.isDrying || bridge.isAhead
+        val isWaterFine = bridge.isDrying || bridge.isAhead || isOutside(player)
         // S'arrêter de contourner le temps de l'hameçon le laisserait contre les planches
-        if (rod.isBusy && !bow.isBusy && detour.watches(distance)) return detour.tick(player, opponent, distance, isWaterFine)
+        if (rod.isBusy && !bow.isBusy && detour.watches(distance)) return detour.tick(player, opponent, distance, isWaterFine, chase.isHooked) { chase.sway(player, it, distance) }
         if (isBusy() || parry.isActive || Mouse.isRightDown) return false
         if (cover.tick(player, opponent, distance)) {
             detour.stop()
@@ -307,7 +315,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         }
         // Le chemin mènerait à ses pieds, là où l'épée ne l'atteint pas
         if (isPerched) return false
-        if (!detour.tick(player, opponent, distance, isWaterFine)) return false
+        if (!detour.tick(player, opponent, distance, isWaterFine, chase.isHooked) { chase.sway(player, it, distance) }) return false
         // L'adversaire attend à la sortie des planches, souvent canne en main : lancer la sienne dès qu'il dépasse
         if (detour.watches(distance)) tryRod(player, opponent, distance)
         return true
@@ -369,6 +377,9 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         val ANSWER_DISTANCE = 9f..32f
         const val ARCHER_MS = 1000L
         const val ANSWER_WITHIN_MS = 300L
+
+        /** À portée de sa canne, mais trop loin pour son épée. */
+        val CAMPER_DISTANCE = 5f..12f
 
         /** Pris dans la lave, mieux vaut l'assécher que d'y patauger. De plus près, le coup reçu les yeux baissés coûterait plus cher. */
         const val LAVA_TAKE_DISTANCE = 6f

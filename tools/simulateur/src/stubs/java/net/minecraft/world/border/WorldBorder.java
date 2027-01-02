@@ -1,5 +1,6 @@
 package net.minecraft.world.border;
 
+import net.minecraft.util.BlockPos;
 import java.util.function.LongSupplier;
 
 /** La bordure du monde : un carré, qui peut se resserrer à vitesse constante. */
@@ -37,5 +38,6 @@ public class WorldBorder {
     public double maxX() { return centerX + getDiameter() / 2; }
     public double minZ() { return centerZ - getDiameter() / 2; }
     public double maxZ() { return centerZ + getDiameter() / 2; }
+    public boolean contains(BlockPos p) { return p.getX() + 1 > minX() && p.getX() < maxX() && p.getZ() + 1 > minZ() && p.getZ() < maxZ(); }
     public double getClosestDistance(double x, double z) { return Math.min(Math.min(x - minX(), maxX() - x), Math.min(z - minZ(), maxZ() - z)); }
 }

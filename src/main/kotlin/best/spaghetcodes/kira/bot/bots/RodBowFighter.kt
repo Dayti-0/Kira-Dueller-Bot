@@ -37,7 +37,7 @@ import net.minecraft.entity.player.EntityPlayer
 abstract class RodBowFighter(
     match: Match,
     values: ParamValues,
-    private val chase: Chase = Chase(),
+    protected val chase: Chase = Chase(),
     sideShotFrom: Float = SideShot.CALM_DISTANCE
 ) : Strategy(match) {
 
@@ -86,6 +86,9 @@ abstract class RodBowFighter(
 
     /** Vrai s'il faut rendre ses flèches à un archer qui refuse le contact, avant même de s'abriter ou de les esquiver. */
     protected open fun answersArcher(distance: Float): Boolean = false
+
+    /** Vrai s'il faut tirer, même de près, sur celui que le bot n'arrive pas à rejoindre sous ses hameçons. */
+    protected open fun shootsCamper(distance: Float): Boolean = false
 
     /** Vrai si la vie remonte assez pour qu'il vaille la peine de se tenir à l'écart. */
     protected open val canWaitForHealth: Boolean
@@ -150,6 +153,9 @@ abstract class RodBowFighter(
             return shoot(player, opponent, distance) {}
         }
         if (sideShot.tick(player)) return
+        if (shootsCamper(distance) && !isBusy() && !Mouse.isRightDown && Inventory.count("arrow") > 0 && canShoot(player, opponent)) {
+            return shoot(player, opponent, distance) {}
+        }
         if (avoidHazards(player, opponent, distance)) return
         if (arrows.tick(player, distance, isRodOut = rod.isBusy, keepsAway = defence.isHolding)) return
         if (waitsForOpponent(player, opponent, distance)) return

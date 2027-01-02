@@ -13,6 +13,7 @@ public class Entity {
     private int entityId = nextId++;
 
     public World worldObj;
+    public boolean isOutsideBorder;
     public double prevPosX, prevPosY, prevPosZ, posX, posY, posZ, motionX, motionY, motionZ;
     public double lastTickPosX, lastTickPosY, lastTickPosZ;
     public float rotationYaw, rotationPitch, prevRotationYaw, prevRotationPitch;
