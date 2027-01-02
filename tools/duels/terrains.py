@@ -8,6 +8,7 @@ HALF = 42               # demi-largeur, murs compris
 SIZE = 2 * HALF + 1
 SEEN_OFTEN = 0.6        # un mur vu moins souvent que ça est une planche posée
 WALL = 3                # hauteur donnée à un mur dont on ne voit pas le haut
+OUTSIDE = 8             # hors du terrain, au-dessus du vide : personne ne doit pouvoir y aller
 ALIKE = 0.85            # part des cases communes de même hauteur pour que deux duels soient sur le même terrain
 
 
@@ -15,7 +16,7 @@ class Ground:
     """Ce qu'un duel apprend du sol : des hauteurs sûres, et ailleurs la hauteur à ne pas dépasser."""
 
     def __init__(self, duel):
-        walked, tops, limits, walls, views = defaultdict(Counter), defaultdict(Counter), {}, Counter(), Counter()
+        walked, tops, limits, views, empty = defaultdict(Counter), defaultdict(Counter), {}, Counter(), set()
         for tick in duel.ticks:
             for body in (tick.me, tick.him):
                 if body and 'S' in body.state and abs(body.y - round(body.y)) < 0.01:
@@ -28,8 +29,9 @@ class Ground:
                     if mark == '#':
                         tops[cell][y + 1] += 1
                     elif mark == 'H':
-                        walls[cell] += 1
                         tops[cell][y + 1 + WALL] += 1
+                    elif mark == ' ':
+                        empty.add(cell)
                     else:
                         limits[cell] = min(limits.get(cell, 999), y)
         self.sure, self.limits = {}, limits
@@ -42,6 +44,8 @@ class Ground:
         for seen in walked.values():
             heights += seen
         self.level = heights.most_common(1)[0][0]
+        for cell in empty - self.sure.keys() - limits.keys():
+            self.sure[cell] = self.level + OUTSIDE
 
     def is_alike(self, other):
         common = [cell for cell in self.sure if cell in other.sure]

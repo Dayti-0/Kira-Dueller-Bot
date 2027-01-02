@@ -327,7 +327,9 @@ Deux différences restent : les fantômes touchent un peu moins souvent à l'ép
 ### Les options
 
 - **Les adversaires inventés** sont dans `Styles` : `canne`, `normal`, `fuyard`, `fonceur`, `archer`, `mitrailleur`, qui enchaîne les flèches de près, `esquiveur`, qui refuse le contact, `planches`, qui se cache derrière les siennes, et `tour`. `-Dstyle=strength=1.4` rend leurs coups plus forts, et `toughness=1.2` les rend plus résistants. Pour comparer, il faut des duels serrés : quand le bot gagne presque tout, aucune différence ne se voit.
-- **Les réglages du bot** : `-Dset=recoilJump=true,headHealth=15` change des réglages du menu ou de l'apprentissage.
+- **Les réglages du bot** : `-Dset=recoilJump=false,headHealth=15` change des réglages du menu ou de l'apprentissage. Les autres gardent leur valeur d'origine.
+- **Une constante du bot** : dans une copie de ses sources, remplacer par exemple `0.7` par `simulateur.Changes.knob("hauteur", 0.7)`, compiler avec `construire.sh /tmp/sim /tmp/copie`, puis jouer avec `-Dset=hauteur=0.9`.
+- **Beaucoup de réglages à la fois** : `-Dplan=plan.txt` tire au hasard, à chaque duel, une valeur pour chaque ligne du plan, puis `tools/duels/juger.py` dit laquelle fait gagner. Dix mille duels jugent ainsi 76 réglages d'un coup, à deux ou trois points près. Les meilleurs se rejouent ensuite seuls : avec autant d'essais, quelques-uns brillent par chance.
 - **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP, les deux Classic, Combo, Boxing, Sumo, NoDebuff et Blitz. Du Combo au Blitz, il n'y a ni potions ni perles : seul le combat à l'épée s'y compare. `-Drod=true` donne une canne au Blitz. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
 - **Les situations** : `-Dterrain=plat` ou `vrai` choisit le terrain : chaque fantôme joue d'habitude sur le sien, les autres sur un terrain plat. `-Dplanks=false` et `-Dbuckets=false` enlèvent les planches et les seaux, `-Darrows=0` les flèches. `-Dhalf=20` rétrécit le terrain plat à 40 blocs, `-Dminutes=3` arrête plus tôt un duel sans fin, et `-Dharm=0.001` empêche de mourir. Dans `-Dstyle`, `flee=1` fait fuir l'adversaire avant ses pommes, et `tower=9,reach=1` le perche à neuf blocs de haut sur une tour de trois blocs de large.
 
@@ -338,7 +340,8 @@ Les dégâts, le recul, le délai et ces règles viennent des duels enregistrés
 - Un coup d'épée perd l'élan de la course si elle s'arrête dans le même tick. Sans cette règle, le simulateur ne voyait pas ce que coûte une épée levée en même temps que le coup.
 - Un joueur touché reste protégé huit ou neuf ticks, pas dix.
 - Le coup qui suit un hameçon soulève presque deux fois moins : le serveur garde la vitesse de chute du premier recul. Après un coup d'épée, il la remet comme avant.
-- Un hameçon accroche jusqu'à un bloc autour du joueur, et un sur sept le traverse.
+- Un hameçon accroche trois fois sur quatre quand sa ligne passe à moins de 0,3 bloc du corps, et presque jamais un demi-bloc plus loin.
+- À la canne, un joueur vise devant le bot, et davantage quand le bot court du même côté depuis longtemps.
 
 Il faut au moins mille duels par variante, et trois mille pour croire un écart de moins de quatre points.
 

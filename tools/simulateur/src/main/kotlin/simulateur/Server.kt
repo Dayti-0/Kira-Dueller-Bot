@@ -153,12 +153,12 @@ abstract class Flying(val owner: ServerPlayer, speed: Double, raised: Double = 0
     }
 
     /** Ce que ce vol touche pendant ce tick : l'autre joueur, à [reach] blocs près, un bloc, ou rien. */
-    protected fun meets(world: World, target: ServerPlayer, reach: Double = 0.3): Any? {
+    protected fun meets(world: World, target: ServerPlayer, reach: Double = 0.3, height: Double = reach): Any? {
         val from = Vec3(x, y, z)
         val to = Vec3(x + mx, y + my, z + mz)
         val wall = world.rayTraceBlocks(from, to)
         val end = wall?.hitVec ?: to
-        if (target.health > 0 && target.box.expand(reach, reach, reach).let { it.isVecInside(from) || it.calculateIntercept(from, end) != null }) return target
+        if (target.health > 0 && target.box.expand(reach, height, reach).let { it.isVecInside(from) || it.calculateIntercept(from, end) != null }) return target
         return wall
     }
 
@@ -170,8 +170,8 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
     var inGround = false
 
     /**
-     * Le jeu accroche à 0,3 bloc du joueur. Dans les vrais duels de Nix, l'hameçon accroche encore une fois sur deux à
-     * 0,6 bloc et une fois sur quatre à un bloc, mais en traverse aussi un sur sept : chaque lancer tire donc sa portée au hasard.
+     * Le jeu accroche à 0,3 bloc du joueur. Dans les vrais duels, l'hameçon le fait trois fois sur quatre quand sa ligne passe
+     * aussi près, et presque jamais un demi-bloc plus loin. En hauteur, il accroche d'un peu plus loin.
      */
     private val reach = if (Chance.nextDouble() < MISSES) -0.25 else LEAST_REACH + Chance.nextDouble() * (MOST_REACH - LEAST_REACH)
 
@@ -180,7 +180,7 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
         ticks++
         caught?.let { x = it.x; y = it.y + 1.44; z = it.z; return }
         if (inGround) return
-        when (val hit = meets(server.world, owner.other, reach)) {
+        when (val hit = meets(server.world, owner.other, reach, reach + TALLER)) {
             null -> {}
             is ServerPlayer -> if (server.hurt(hit, owner, 0.0, Harm.HOOK)) { caught = hit; owner.tally.hooked++ }
             else -> inGround = true
@@ -191,9 +191,10 @@ class ServerHook(owner: ServerPlayer) : Flying(owner, 1.5) {
     }
 
     private companion object {
-        const val LEAST_REACH = 0.1
-        const val MOST_REACH = 1.1
-        const val MISSES = 0.14
+        const val LEAST_REACH = 0.3
+        const val MOST_REACH = 0.4
+        const val MISSES = 0.04
+        const val TALLER = 0.25
     }
 }
 

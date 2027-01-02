@@ -129,13 +129,12 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     return Outcome(won, tick / 20.0, Side(kira), Side(rival))
 }
 
-/** Les réglages des duels enregistrés qui changent le combat. */
+/** Les réglages des duels enregistrés qui changent le combat ; les autres gardent leur valeur d'origine. */
 private fun settings() = DefaultSettings().apply {
     mode = Kit.mode
     enableTuner = false
     minCPS = 14; maxCPS = 19; clickStartCPS = 1; wTapChance = 85
-    hitBlock = System.getProperty("block") != "false"; hitBlockMode = 2
-    recoilJump = System.getProperty("recoil") != "false"
+    hitBlock = true; hitBlockMode = 2
     bowSpin = false; jumpSpin = false; greeting = false; airPunch = false; tauntSneak = false; winSpin = false
     sendAutoGG = false
     antiDetection = false

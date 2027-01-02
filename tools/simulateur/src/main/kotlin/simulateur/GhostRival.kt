@@ -17,6 +17,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.sin
 
 /**
@@ -34,6 +35,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     /** Écart de visée gardé du moment précédent : la main passe de l'un à l'autre sans sauter. */
     private var leftYaw = 0.0
+    private var steadyFor = 0
+    private var steadySide = 0.0
     private var leftPitch = 0.0
     private val places = ArrayDeque<Vec3>()
 
@@ -76,6 +79,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         row++
         val look = look()
         if (mustSearch(look)) search(look)
+        seesSide()
         aim()
         if (heals() || douses()) return
         val isHolding = hold()
@@ -270,8 +274,9 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private fun aim() {
         leftYaw *= SETTLE
         leftPitch *= SETTLE
-        val way = aimedAt()
-        val steady = if (heldKind == SWORD) AIM else 1.0
+        val isRodNext = wanted(source, row) == ROD
+        val way = aimedAt().let { if (isRodNext) ahead(it) else it }
+        val steady = if (heldKind == SWORD) AIM else if (isRodNext) ROD_AIM else 1.0
         var yaw = straightYaw(way) + steady * (mirror * done(Ghost.Done.YAW) / 10.0 + leftYaw)
         var pitch = straightPitch(way) + done(Ghost.Done.PITCH) / 10.0 + leftPitch
         if (isDrawing && me.itemInUseDuration <= 1) { missYaw = Chance.nextGaussian() * MISS_YAW; missPitch = Chance.nextGaussian() * MISS_PITCH }
@@ -283,6 +288,24 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         }
         me.rotationYaw += MathHelper.wrapAngleTo180_double(yaw - me.rotationYaw).coerceIn(-MAX_TURN, MAX_TURN).toFloat()
         me.rotationPitch = (me.rotationPitch + (pitch - me.rotationPitch).coerceIn(-MAX_TURN, MAX_TURN)).coerceIn(-90.0, 90.0).toFloat()
+    }
+
+    /**
+     * À la canne, les vrais joueurs visent devant Kira, et davantage quand elle court du même côté depuis longtemps. Un moment
+     * pareil est trop rare dans les duels pour se retrouver tout seul.
+     */
+    private fun ahead(way: Vec3): Vec3 {
+        val lead = ROD_LEAD + STEADY_LEAD * (steadyFor / STEADY_TICKS).coerceAtMost(1.0)
+        return Vec3(way.xCoord + (him.posX - him.prevPosX) * lead, way.yCoord, way.zCoord + (him.posZ - him.prevPosZ) * lead)
+    }
+
+    /** Depuis combien de ticks Kira court du même côté, vue d'ici. */
+    private fun seesSide() {
+        val dx = him.posX - me.posX
+        val dz = him.posZ - me.posZ
+        val side = ((him.posX - him.prevPosX) * dz - (him.posZ - him.prevPosZ) * dx) / hypot(dx, dz).coerceAtLeast(0.05)
+        steadyFor = if (side * steadySide > SLOW_SIDE) steadyFor + 1 else 0
+        steadySide = sign(side)
     }
 
     private val isDrawing get() = heldKind == BOW && me.isUsingItem
@@ -490,6 +513,13 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val LEAD = 0.6
         const val MISS_YAW = 1.5
         const val MISS_PITCH = 0.8
+
+        /** À la canne : ticks de course dont il devance Kira, ceux de plus quand elle garde le même côté, et part gardée de son écart de visée. */
+        const val ROD_LEAD = 3.0
+        const val STEADY_LEAD = 7.0
+        const val STEADY_TICKS = 8.0
+        const val SLOW_SIDE = 0.03
+        const val ROD_AIM = 0.7
 
         /** Écart au-delà duquel le moment rejoué ne ressemble plus à ce qu'il voit. */
         const val STRANGER = 6f

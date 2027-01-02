@@ -260,7 +260,9 @@ object Aim {
      */
     private fun leadRotation(player: EntityPlayer, target: EntityPlayer, projectile: Projectile): FloatArray? {
         val velocity = target.getVelocity()
-        val hitHeight = if (projectile.isArrow) feetHeight.average + ArrowFlight.BODY_CENTER else target.posY + HIT_HEIGHT
+        // Celui qui saute aura monté ou redescendu quand l'hameçon arrivera : viser entre sa place et sa hauteur moyenne
+        val hitHeight = if (projectile.isArrow) feetHeight.average + ArrowFlight.BODY_CENTER
+        else (target.posY + feetHeight.average) / 2 + HIT_HEIGHT
         val height = hitHeight - (player.posY + player.getEyeHeight() - LAUNCH_DROP)
         // Le délai des flèches fait partie de ce que le bot apprend en tirant
         // Celui qui vient d'être touché est projeté : cette vitesse-là ne dure pas
@@ -356,8 +358,8 @@ object Aim {
     /** Part du délai mesuré à prévoir pour la canne : tout prévoir raterait celui qui change souvent de direction. */
     private const val DELAY_SHARE = 0.5
 
-    /** Hauteur visée avec la canne ou une perle. */
-    private const val HIT_HEIGHT = 0.7
+    /** Hauteur visée au-dessus des pieds avec la canne ou une perle. */
+    private const val HIT_HEIGHT = 0.75
 
     /** Un projectile part 10 cm sous les yeux, et 16 cm à droite. */
     const val LAUNCH_DROP = 0.1

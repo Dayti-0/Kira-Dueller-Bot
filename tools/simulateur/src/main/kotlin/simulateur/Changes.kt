@@ -8,7 +8,7 @@ import java.util.Random
 /**
  * Des réglages changés le temps d'un essai, du menu ou de l'apprentissage.
  *
- * « -Dset=recoilJump=true,headHealth=15 » les change pour tous les duels. « -Dplan=plan.txt » en tire d'autres au hasard à
+ * « -Dset=recoilJump=false,headHealth=15 » les change pour tous les duels. « -Dplan=plan.txt » en tire d'autres au hasard à
  * chaque duel, une ligne par réglage : « headHealth 14 11 17 », sa valeur d'origine d'abord. Chaque duel renseigne alors sur
  * tous les réglages à la fois, et « tools/duels/juger.py » dit lesquels comptent.
  */
