@@ -720,7 +720,7 @@ class Duel(
     }
 
     private fun pushOut() {
-        if (fightTicks < CLOSED_BORDER_TICKS || fightTicks % PUSH_TICKS != 0) return
+        if (fightTicks < CLOSED_BORDER_TICKS || fightTicks % PUSH_EVERY != 0) return
         val border = world.worldBorder
         player.playerNetServerHandler.setPlayerLocation(border.maxX() + PUSH_GAP, player.posY, border.maxZ() + PUSH_GAP, player.rotationYaw, player.rotationPitch)
         pushes++
@@ -1250,7 +1250,7 @@ class Duel(
 
         /** Pour [Scene.PUSHED_OUT] : bordure arrêtée, temps entre deux sorties, et distance au bord. */
         const val CLOSED_BORDER_TICKS = 260
-        const val PUSH_TICKS = 80
+        const val PUSH_EVERY = 80
         const val PUSH_GAP = 0.5
 
         /** Vitesse, en blocs par tick, d'une flèche tirée après avoir bandé l'arc un peu plus de 0,8 s. */
