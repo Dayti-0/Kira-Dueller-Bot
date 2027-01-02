@@ -204,7 +204,7 @@ En 1.8, un coup donné en courant repousse presque deux fois plus loin, mais le 
 
 `HitBlock` lève l'épée après un coup donné, dans tous les modes qui en ont une. « Au hasard » et « Par coups » bloquent un court instant après un coup qui a touché. « Prédiction » lève l'épée un tick après le coup et décide à chaque tick s'il faut la baisser, avec trois classes :
 
-- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte un tick après le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Pas dans le même tick : lever l'épée arrête la course, et le coup y perd son élan. Dans de vrais duels, 10 % des coups le gardaient alors, contre 77 % quand l'épée ne montait pas dans le même tick. Elle se baisse au bout de 250 ms (600 ms si l'adversaire a rendu le coup, car il enchaîne), dès que le bot est touché, ou quand c'est de nouveau à lui de frapper. Après un coup reçu, elle peut remonter 100 ms avant la fin de la protection : dans les duels enregistrés sur un vrai serveur, l'adversaire qui enchaîne frappe à ce moment précis, et l'épée levée pile à l'heure arrivait un ou deux ticks trop tard. NoDebuff garde les temps courts : on s'y écarte sans cesse pour se soigner, et bloquer plus longtemps y fait perdre.
+- **`SwordGuard`** connaît le temps. Un joueur touché ne craint plus rien pendant 500 ms : avant, frapper ou parer ne sert à rien. L'épée monte un tick après le clic, sans attendre la réponse du serveur : l'adversaire rend souvent le coup avant de savoir qu'il est repoussé. Pas dans le même tick : lever l'épée arrête la course, et le coup y perd son élan. Dans de vrais duels, 10 % des coups le gardaient alors, contre 77 % quand l'épée ne montait pas dans le même tick. Elle se baisse au bout de 250 ms (600 ms si l'adversaire a rendu le coup, car il enchaîne), dès que le bot est touché, ou quand c'est de nouveau à lui de frapper. La baisser un tick plus tôt fait donner un peu plus de coups, mais ne fait pas gagner plus de duels : 73,4 et 73,5 % sur 17 280 duels simulés pour chacun. Après un coup reçu, elle peut remonter 100 ms avant la fin de la protection : dans les duels enregistrés sur un vrai serveur, l'adversaire qui enchaîne frappe à ce moment précis, et l'épée levée pile à l'heure arrivait un ou deux ticks trop tard. NoDebuff garde les temps courts : on s'y écarte sans cesse pour se soigner, et bloquer plus longtemps y fait perdre.
 - **`GuardSight`** connaît l'espace. L'adversaire voit le bot avec quelques ticks de retard, et le bot aussi : elle calcule la distance que l'adversaire a sous les yeux. Un coup donné à un adversaire qui ne peut pas riposter n'est pas suivi d'un blocage.
 - **`HitDelay`** mesure le temps que met un coup à revenir du serveur, car tout le reste en dépend.
 
@@ -315,14 +315,14 @@ Les fantômes se trouvent dans `fantomes-uhc.gz`, sans aucun nom de joueur. Pour
 
 | | 96 vrais duels | 192 duels simulés |
 |---|---|---|
-| Duels gagnés par le bot | 68 % | 74 % |
-| Durée | 85 s | 88 s |
-| Vie perdue par le bot, par minute | 45 | 46 |
-| Vie perdue par l'adversaire, par minute | 54 | 52 |
+| Duels gagnés par le bot | 68 % | 71 % |
+| Durée | 85 s | 84 s |
+| Vie perdue par le bot, par minute | 45 | 47 |
+| Vie perdue par l'adversaire, par minute | 54 | 53 |
 | Lancers de canne de l'adversaire, par minute | 28 | 31 |
 | Hameçons reçus par le bot, par minute | 14 | 14 |
 
-Deux différences restent : les fantômes touchent un peu moins souvent à l'épée, mais plus fort, et ils reçoivent deux fois plus d'hameçons.
+Deux différences restent : les fantômes touchent un peu moins souvent à l'épée, mais plus fort, et ils reçoivent plus d'hameçons, car le bot lance sa canne plus souvent qu'au moment des duels enregistrés.
 
 ### Les options
 
