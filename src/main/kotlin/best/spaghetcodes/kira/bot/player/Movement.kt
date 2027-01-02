@@ -115,6 +115,22 @@ object Movement {
         stopRight()
     }
 
+    /** Marche vers [point] sans tourner la tête, à l'une des huit directions que permettent les touches. */
+    fun walkTowards(player: EntityPlayer, point: Vec3) {
+        val course = Math.toDegrees(atan2(point.zCoord - player.posZ, point.xCoord - player.posX)).toFloat() - 90f
+        val (forward, left) = turnedKeys(1, 0, player.rotationYaw - course)
+        if (forward > 0) startForward() else if (forward < 0) startBackward() else { stopForward(); stopBackward() }
+        if (left > 0) startLeft() else stopLeft()
+        if (left < 0) startRight() else stopRight()
+    }
+
+    /** Arrête les pas, sans toucher à la course ni au saut. */
+    fun stopWalking() {
+        stopForward()
+        stopBackward()
+        clearLeftRight()
+    }
+
     /** Direction dans laquelle les touches enfoncées emmènent le joueur, ou null s'il ne va nulle part. */
     fun direction(player: EntityPlayer): Vec3? =
         direction(player, down(Key.FORWARD) - down(Key.BACK), down(Key.LEFT) - down(Key.RIGHT))
