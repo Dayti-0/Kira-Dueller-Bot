@@ -33,7 +33,7 @@ class KitPicker(private val onDone: () -> Unit) {
     /** Une seule fois par salle. */
     private var isRoomDone = false
 
-    /** Kits que le serveur n'a pas donnés malgré le clic, et combien de fois. */
+    /** Kits que le serveur n'a pas donnés, malgré le clic ou parce que le menu ne les propose pas, et combien de fois. */
     private val refusals = HashMap<BlitzKit, Int>()
 
     /** Le kit sur lequel le bot a cliqué dans cette salle. */
@@ -80,8 +80,12 @@ class KitPicker(private val onDone: () -> Unit) {
     /** [kit] est celui que le bot a vraiment. */
     fun onRecognized(kit: BlitzKit) {
         val wanted = picked ?: return
-        if (kit == wanted) refusals -= wanted else refusals[wanted] = (refusals[wanted] ?: 0) + 1
-        if (refusals[wanted] == MAX_REFUSALS) KiraLog.warn("Le serveur ne donne pas le kit ${wanted.displayName} : il ne sera plus demandé")
+        if (kit == wanted) refusals -= wanted else refuse(wanted)
+    }
+
+    private fun refuse(kit: BlitzKit) {
+        refusals[kit] = (refusals[kit] ?: 0) + 1
+        if (refusals[kit] == MAX_REFUSALS) KiraLog.warn("Le serveur ne donne pas le kit ${kit.displayName} : il ne sera plus demandé")
     }
 
     private fun finish() {
@@ -121,12 +125,16 @@ class KitPicker(private val onDone: () -> Unit) {
                 val slot = offers.entries.firstOrNull { (_, stack) -> BlitzKit.inText(stack.displayName) == kit && !isLocked(stack) }?.key ?: continue
                 click(slot)
                 picked = kit
+                if (kit != kits.first()) refuse(kits.first())
                 KiraLog.info("Kit demandé : ${kit.displayName}")
                 waitUntil(CLOSE_TIMEOUT_MS) { menu == null }
                 return
             }
             seen += offers.values
-            if (next == null) return KiraLog.warn("Aucun des kits choisis dans le menu : ${describe(seen)}")
+            if (next == null) {
+                refuse(kits.first())
+                return KiraLog.warn("Aucun des kits choisis dans le menu : ${describe(seen)}")
+            }
             click(next)
             pause(250..400)
         }

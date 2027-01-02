@@ -13,6 +13,7 @@ import best.spaghetcodes.kira.bot.control.HitBlock
 import best.spaghetcodes.kira.bot.control.HitDelay
 import best.spaghetcodes.kira.bot.control.HitSelect
 import best.spaghetcodes.kira.bot.control.KitChoice
+import best.spaghetcodes.kira.bot.control.KitTrials
 import best.spaghetcodes.kira.bot.control.LobbyReturn
 import best.spaghetcodes.kira.bot.control.MessageSender
 import best.spaghetcodes.kira.bot.control.ModeRotation
@@ -569,7 +570,9 @@ object Bot {
     /** Prend un kit au hasard, ou un de ceux que le joueur a cochés. Sans kit coché, le bot joue avec celui que le joueur a pris. */
     private fun pickKit() {
         if (mode != BotMode.BLITZ) return
-        if (settings.randomBlitzKit) return kitPicker.start { settings.randomKits.shuffled() }
+        if (settings.randomBlitzKit) return kitPicker.start {
+            if (settings.smartBlitzKit) KitTrials(Stats.kitGames()).order(settings.randomKits) else settings.randomKits.shuffled()
+        }
         val kits = settings.playedKits
         if (kits.isNotEmpty()) kitPicker.start { KitChoice(Stats.recentGames(), Stats.sessionStart).order(kits) }
     }

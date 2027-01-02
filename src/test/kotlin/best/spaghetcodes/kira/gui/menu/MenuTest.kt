@@ -118,6 +118,26 @@ class MenuTest {
     }
 
     @Test
+    fun `smart random is another choice, with the same disabled kits, and shows what it dropped`() {
+        repeat(3) { Stats.record(GameRecord(System.currentTimeMillis(), "Blitz", false, kit = "Phoenix")) }
+        settings.choose(BotMode.BLITZ)
+        menu.click("Aléatoire")
+        menu.click("Rogue")
+        assertFalse(tr("kira.home.kits.dropped") in menu.screen)
+        menu.click("Aléatoire intelligent")
+        assertTrue(settings.randomBlitzKit && settings.smartBlitzKit)
+        menu.find(tr("kira.home.kits.smart.tried", 1, 41))
+        menu.find(tr("kira.home.kits.dropped"))
+        assertEquals(setOf(BlitzKit.ROGUE), BlitzKit.values().toSet() - settings.randomKits)
+
+        menu.click("Aléatoire")
+        assertTrue(settings.randomBlitzKit && !settings.smartBlitzKit)
+        menu.click("Aléatoire intelligent")
+        menu.click("Aléatoire intelligent")
+        assertFalse(settings.randomBlitzKit)
+    }
+
+    @Test
     fun `the last random kit cannot be turned off`() {
         settings.choose(BotMode.BLITZ)
         settings.randomBlitzKit = true
