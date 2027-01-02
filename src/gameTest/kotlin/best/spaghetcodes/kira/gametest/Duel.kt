@@ -205,6 +205,10 @@ class Duel(
     @Volatile var wateredAt = 0
         private set
 
+    /** Ticks avant que le joueur soit sorti du trou de [Scene.HOLE], ou 0. */
+    @Volatile var outOfHoleAt = 0
+        private set
+
     /** Ticks avant que la lave de [Scene.LAVA_TRAP] soit reprise, ou 0. */
     @Volatile var trapEmptiedAt = 0
         private set
@@ -585,7 +589,7 @@ class Duel(
                     if (item?.item === Items.water_bucket) player.inventory.setInventorySlotContents(slot, ItemStack(Items.bucket))
                 }
             }
-            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_HOOK, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
+            Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_HOOK, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.LAVA_WALL, Scene.SIEGE, Scene.TOWER_ARCHER, Scene.TOWER_HOOK, Scene.BORDER, Scene.RUNNER -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)
                     val isPlank = item?.item === Item.getItemFromBlock(Blocks.planks)
@@ -699,6 +703,7 @@ class Duel(
             Scene.PINNED -> rules.setBackWall(world, isChanged)
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
+            Scene.HOLE -> rules.setHole(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.TOWER_HOOK -> rules.setTower(world, isChanged, scene)
             Scene.BORDER -> {
@@ -847,6 +852,7 @@ class Duel(
         // Noté pendant le combat : le terrain est nettoyé dès la fin
         if (scene == Scene.WATER_MIDDLE && world.getBlockState(rules.center).block === Blocks.planks) isMiddleDry = true
         if (scene == Scene.WATERLESS && wateredAt == 0 && player.inventory.mainInventory.any { it?.item === Items.water_bucket }) wateredAt = fightTicks
+        if (scene == Scene.HOLE && outOfHoleAt == 0 && player.onGround && player.posY > rules.start.yCoord + Rules.HOLE_DEPTH - 0.1) outOfHoleAt = fightTicks
         if (scene == Scene.LAVA_TRAP && trapEmptiedAt == 0 && !rules.isTrapFull(world)) trapEmptiedAt = fightTicks
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }

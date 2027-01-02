@@ -11,6 +11,7 @@ import best.spaghetcodes.kira.bot.features.Cover
 import best.spaghetcodes.kira.bot.features.Detour
 import best.spaghetcodes.kira.bot.features.EFFECT_DELAY_MS
 import best.spaghetcodes.kira.bot.features.GoldenHeads
+import best.spaghetcodes.kira.bot.features.HoleClimb
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
@@ -51,6 +52,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val legs = LegStrike()
     private val detour = Detour()
     private val bridge = WaterBridge()
+    private val hole = HoleClimb()
     private val standoff = Standoff(bow, rod, opponentWatch)
     private val cover = Cover(opponentWatch)
     private val lowGround = LowGround()
@@ -102,13 +104,13 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     override fun onSearch(player: EntityPlayer) = updateJump(player, Float.MAX_VALUE)
 
     private val isUsingItems: Boolean
-        get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding
+        get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding || hole.isRunning
 
     override fun gestures() = super.gestures() + ongoing(
         "seau" to buckets.isActive, "attend-qu'il-descende" to (isPerched && !standoff.isBesieging), "assiège-sa-tour" to standoff.isBesieging, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
         "couvre-sa-source" to buckets.isCovering, "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
-        "range-la-barre" to setup.isActive, "mange" to meal.isRunning
+        "sort-du-trou" to hole.isRunning, "range-la-barre" to setup.isActive, "mange" to meal.isRunning
     )
 
     override val areHandsFree: Boolean
@@ -121,6 +123,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         if (isUsingItems) return
         val isFree = !isBusy() && !parry.isActive
         if (isFree && useItems(player, opponent, distance)) return
+        if (isFree && hole.tick(player, opponent, distance, ::makeWay)) return
         if ((bridge.isRunning || isFree) && crossWater(player, opponent, distance)) return
         if (isFree && !isPerched) {
             if (strikeLegs(player, opponent)) return
@@ -200,13 +203,17 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         sources.toCover(player, opponent, distance, keepsWater = !buckets.hasWater)
 
     private inline fun begin(gesture: () -> Unit) {
+        makeWay()
+        gesture()
+    }
+
+    private fun makeWay() {
         detour.stop()
         legs.stop()
         bridge.stop()
         // Avant le geste : il reprend l'épée
         breach.stop()
         standDown()
-        gesture()
     }
 
     // --- Manger

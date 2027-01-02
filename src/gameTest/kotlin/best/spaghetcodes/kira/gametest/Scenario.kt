@@ -86,6 +86,7 @@ object Scenario {
             Chapter("Dos au mur") { uhcPinned() },
             Chapter("Dans un coin") { uhcCorner() },
             Chapter("Plafond bas") { uhcTunnel() },
+            Chapter("Au fond d'un trou") { uhcHole() },
             Chapter("Lave au sol") { uhcLava() },
             Chapter("Eau au sol") { uhcWater() },
             Chapter("Canne derrière l'eau") { uhcWaterHook() },

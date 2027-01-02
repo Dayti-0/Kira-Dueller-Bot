@@ -470,7 +470,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         private const val LONG_STAY = 30
         private const val CHARGE_END = 3.5f
 
-        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
+        private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.HOLE, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
 
         /** La hauteur d'un saut ordinaire, en une douzaine de ticks. */
         private const val CLING_HEIGHT = 1.2
