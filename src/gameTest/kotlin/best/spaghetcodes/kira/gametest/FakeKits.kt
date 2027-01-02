@@ -12,8 +12,8 @@ import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
 
-/** Quatre des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
-enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
+/** Cinq des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item?>) {
     ARMORER(
         "Armurier",
         listOf(
@@ -48,12 +48,20 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.iron_helmet, Items.iron_chestplate)
+    ),
+    DONKEYTAMER(
+        "Dompteur d'ânes",
+        listOf(
+            ItemStack(Items.stone_axe), ItemStack(Items.stone_sword), ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5),
+            ItemStack(Items.spawn_egg, 1, DONKEY).setStackDisplayName("Spawn Donkey"), ItemStack(Items.wheat, 32), ItemStack(Items.saddle)
+        ),
+        listOf(null, null, Items.leather_leggings, Items.iron_boots)
     );
 
     fun equip(player: EntityPlayerMP) {
         player.inventory.clear()
         hotbar.forEachIndexed { slot, item -> player.inventory.setInventorySlotContents(slot, item.copy()) }
-        armor.forEachIndexed { slot, item -> player.inventory.armorInventory[3 - slot] = ItemStack(item) }
+        armor.forEachIndexed { slot, item -> player.inventory.armorInventory[3 - slot] = item?.let { ItemStack(it) } }
         player.inventory.currentItem = 0
     }
 }
@@ -183,3 +191,6 @@ private const val SPLASH_HEALING = 16453
 
 /** Le numéro vu dans les duels enregistrés. */
 private const val SPLASH_MILK = 16398
+
+/** Celui de l'âne sur le serveur. Dans le jeu d'origine, cet œuf donne une autre bête. */
+const val DONKEY = 67

@@ -14,6 +14,7 @@ import best.spaghetcodes.kira.bot.features.Evasion
 import best.spaghetcodes.kira.bot.features.FlaskThrow
 import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.KitPicker
+import best.spaghetcodes.kira.bot.features.Mount
 import best.spaghetcodes.kira.bot.features.PotionSwirls
 import best.spaghetcodes.kira.bot.features.Potions
 import best.spaghetcodes.kira.bot.features.SplashHealing
@@ -66,6 +67,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private val beasts = Beasts()
     private val evasion = Evasion()
     private val setup = HotbarSetup(NEEDED)
+    private val mount = Mount()
 
     /** Boire, manger, jeter ou poser : une seule chose à la fois, et sans frapper pendant ce temps. */
     private val action = Script()
@@ -93,16 +95,38 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         Movement.startSprinting()
     }
 
-    override fun onEnd(won: Boolean?) = setup.close()
+    override fun onEnd(won: Boolean?) {
+        setup.close()
+        if (mount.isBusy) mount.stop()
+    }
 
-    override fun onSearch(player: EntityPlayer) = updateJump(player, Float.MAX_VALUE)
+    override fun onSearch(player: EntityPlayer) {
+        if (!rides(player, Float.MAX_VALUE, seesOpponent = false)) updateJump(player, Float.MAX_VALUE)
+    }
+
+    // --- La monture
+
+    /** S'accroupir ferait descendre de la bête. */
+    override val maySneak: Boolean
+        get() = !mount.isRiding
+
+    /** Vrai tant que le bot s'occupe de sa bête. Il la prépare dès le départ, pendant que l'adversaire arrive. */
+    private fun rides(player: EntityPlayer, distance: Float, seesOpponent: Boolean): Boolean {
+        if (settings.rideDonkey && match.kit == BlitzKit.DONKEYTAMER && mount.isWanted(distance)) begin { mount.start(::distanceToOpponent) }
+        val opponent = match.opponent
+        if (!mount.isBusy && opponent != null && mount.isOver(opponent, distance)) begin { mount.leave() }
+        if (!mount.isBusy) return false
+        mount.tick(player, seesOpponent)
+        return true
+    }
 
     private val isUsingItems: Boolean
-        get() = action.isRunning || setup.isActive || healing.isActive || boosting.isActive
+        get() = action.isRunning || mount.isBusy || setup.isActive || healing.isActive || boosting.isActive
 
     override fun gestures() = super.gestures() + ongoing(
         "soin" to healing.isActive, "renfort" to boosting.isActive, "objet" to action.isRunning,
-        "détour" to detour.isRunning, "saut-de-lave" to detour.isLeaping, "casse-un-bloc" to breach.isActive, "fuite" to evasion.isRunning, "range-la-barre" to setup.isActive
+        "détour" to detour.isRunning, "saut-de-lave" to detour.isLeaping, "casse-un-bloc" to breach.isActive, "fuite" to evasion.isRunning, "range-la-barre" to setup.isActive,
+        "monture" to mount.isBusy, "en-selle" to mount.isRiding
     )
 
     override val areHandsFree: Boolean
@@ -114,6 +138,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
 
     override fun onTick(player: EntityPlayer, opponent: EntityPlayer, distance: Float) {
         if (closingOf(player, opponent, distance) > COMING || distance < CONTACT) comingAt = now()
+        if (rides(player, distance, seesOpponent = true)) return
         if (isUsingItems) return
         if (!isBusy() && !parry.isActive && usesMilk(player, opponent, distance)) return
         if (evade(player, opponent, distance)) return
@@ -122,6 +147,8 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
             if (!detour.isRunning && breach.tick(player, opponent)) return
         }
         super.onTick(player, opponent, distance)
+        // La touche tenue prépare un grand bond de la bête
+        if (mount.isRiding) Movement.releaseJump()
         // Foncer maintenant ferait se battre loin de sa TNT : l'adversaire vient à lui
         if (plan.trapDistance != null && now() - trapAt < TNT_MS && distance > CONTACT && !isBusy()) Movement.stopForward()
     }
@@ -374,7 +401,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
     private fun flasks(): Int = Inventory.count(Inventory.HOTBAR) { it.item is ItemPotion }
 
     /** Case d'un œuf dont le monstre se bat. Les vaches, poules, chevaux et autres ne feraient que perdre du temps. */
-    private fun eggSlot(): Int = Inventory.find { it.item is ItemMonsterPlacer && (it.metadata !in PEACEFUL || match.kit == BlitzKit.JOCKEY) }
+    private fun eggSlot(): Int = Inventory.find { it.item is ItemMonsterPlacer && match.kit != BlitzKit.DONKEYTAMER && (it.metadata !in PEACEFUL || match.kit == BlitzKit.JOCKEY) }
 
     /**
      * Pose tous ses monstres devant lui dès le départ : ils s'en prennent à l'adversaire. Bouton tenu, le jeu en pose cinq
@@ -634,7 +661,7 @@ class Blitz(match: Match, values: ParamValues) : RodBowFighter(match, values) {
         const val SETUP_DISTANCE = 13f
         const val SETUP_CLOSE_DISTANCE = 8f
 
-        /** Cochon, vache, poule, vache champignon, ocelot, cheval ou âne, lapin. */
+        /** Cochon, vache, poule, vache champignon, ocelot, cheval, lapin. */
         val PEACEFUL = setOf(90, 92, 93, 96, 98, 100, 101)
         val EGG_PITCH = 42..50
         const val EGG_CLICK_MS = 250

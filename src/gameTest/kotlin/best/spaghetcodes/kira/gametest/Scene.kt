@@ -180,5 +180,8 @@ enum class Scene {
     MILKMAN,
 
     /** En Blitz, le joueur a le kit Rogue : trois potions de faiblesse pour l'adversaire, trois de vitesse pour lui. */
-    ROGUE
+    ROGUE,
+
+    /** En Blitz, le joueur a le kit Dompteur d'ânes : un âne apprivoisé dans un œuf, et sa selle à part. */
+    DONKEY
 }

@@ -599,6 +599,18 @@ suspend fun Steps.blitzRogue() {
     )
 }
 
+/** Le Dompteur d'ânes selle son âne, va dessus à la rencontre de l'adversaire, et en descend pour se battre. */
+suspend fun Steps.blitzDonkey() {
+    val duel = scene(BotMode.BLITZ, Scene.DONKEY, seconds = 30) { it.leftAt != null && it.swordHits >= 3 } ?: return
+    val leftAt = duel.leftAt
+    val detail = "%.1f blocs en ${duel.ridingTicks} ticks en selle, descente à ${leftAt?.let { "%.1f blocs".format(it) } ?: "jamais"}".format(duel.ridden)
+    explain(
+        Report.check("Blitz : il selle son âne et avance dessus", duel.ridingTicks >= 10 && duel.ridden >= 2, detail),
+        Report.check("Blitz : il descend avant le contact", leftAt != null && leftAt > 5, detail),
+        Report.check("Blitz : il se bat ensuite à pied", duel.swordHits >= 3, "${duel.swordHits} coups en ${duel.seconds} s")
+    )
+}
+
 /** Le Paladin n'a que trois petites potions : il les jette toutes, et elles éclatent sur lui. */
 suspend fun Steps.blitzPaladin() {
     var ticksSinceLast = 0
