@@ -28,8 +28,7 @@ import kotlin.math.hypot
 /**
  * Se sert des seaux : la lave sous les pieds de l'adversaire, l'eau sous les siens quand il brûle.
  *
- * Dans les deux cas, le liquide est repris aussitôt : le même seau sert tout le duel, et la lave ne reste pas en
- * travers du chemin.
+ * L'eau est reprise aussitôt, et la lave quelques secondes plus tard : le même seau sert tout le duel.
  */
 class Buckets {
 
@@ -63,11 +62,15 @@ class Buckets {
     /** Vrai si la case où sera l'adversaire est à portée du seau. */
     fun canReach(player: EntityPlayer, opponent: EntityPlayer): Boolean = isInReach(player, spotUnder(opponent))
 
-    /** Verse la lave là où l'adversaire va passer, et la reprend dans le même geste : laissée là, il la volerait. */
-    fun pourLava(player: EntityPlayer, opponent: EntityPlayer) = pour(player) { spotUnder(opponent) }
+    /**
+     * Verse la lave là où l'adversaire va passer, et l'y laisse un moment. La reprendre aussitôt lui laissait les yeux baissés
+     * une demi-seconde, juste quand l'adversaire se débat : en simulation, reprendre l'épée à la place fait gagner quatre
+     * duels de plus sur cent, même si l'adversaire contourne la lave ou la vole.
+     */
+    fun pourLava(player: EntityPlayer, opponent: EntityPlayer) = pour(player, LAVA_LEFT_MS) { spotUnder(opponent) }
 
-    /** Verse la lave en un point précis, comme par un trou dans ses planches, et la reprend dans le même geste. */
-    fun pourLava(player: EntityPlayer, point: Vec3) = pour(player) { point }
+    /** Verse la lave en un point précis, comme par un trou dans ses planches, et la reprend dans le même geste : elle coulerait jusqu'à lui. */
+    fun pourLava(player: EntityPlayer, point: Vec3) = pour(player, 0) { point }
 
     /**
      * Le point du mur, derrière la tête de l'adversaire collé contre lui, où la lave coulera sur lui : le seau vise les
@@ -87,10 +90,11 @@ class Buckets {
         return hit.hitVec.takeIf { isOnHim && isInReach(player, it) }
     }
 
-    /** Verse la lave sur l'adversaire collé à un mur, à hauteur de ses yeux, et la reprend dans le même geste. */
-    fun pourLavaOnWall(player: EntityPlayer, opponent: EntityPlayer) = pour(player) { wallBehind(player, opponent) }
+    /** Verse la lave sur l'adversaire collé à un mur, à hauteur de ses yeux, et l'y laisse un moment. */
+    fun pourLavaOnWall(player: EntityPlayer, opponent: EntityPlayer) = pour(player, LAVA_LEFT_MS) { wallBehind(player, opponent) }
 
-    private fun pour(player: EntityPlayer, spot: () -> Vec3?) = gesture.run {
+    /** @param stayMs temps que la lave reste au sol, ou 0 pour la reprendre dans le même geste */
+    private fun pour(player: EntityPlayer, stayMs: Int, spot: () -> Vec3?) = gesture.run {
         val slot = Inventory.find { it.item === Items.lava_bucket }
         takeInHand(slot)
         Movement.stopForward()
@@ -98,9 +102,11 @@ class Buckets {
         val target = if (holdAim(MAX_AIM_MS, point = spot)) spot() else null
         if (target != null && isInReach(player, target)) {
             if (click(slot)) {
-                remember(LAVAS, target, 0)
-                yield(LAVA_STAY_MS)
-                poured?.let { scoop(player, it) }
+                remember(LAVAS, target, stayMs)
+                if (stayMs == 0) {
+                    yield(LAVA_STAY_MS)
+                    poured?.let { scoop(player, it) }
+                }
             }
         }
         release()
@@ -464,7 +470,10 @@ class Buckets {
         /** Retard de l'affichage, puis temps que met le clic à compter. */
         const val LEAD_TICKS = 5.0
 
-        /** Temps que la lave reste au sol : l'adversaire prend feu dès qu'il la touche. */
+        /** Temps que la lave reste sous l'adversaire avant que le bot pense à la reprendre. De 2 à 20 secondes, le gain est le même. */
+        const val LAVA_LEFT_MS = 3000
+
+        /** Temps que reste la lave reprise dans le même geste : l'adversaire prend feu dès qu'il la touche. */
         const val LAVA_STAY_MS = 100L
 
         /** Le piège pas fini, la lave se reprend après ce temps. */

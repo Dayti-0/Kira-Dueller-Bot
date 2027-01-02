@@ -84,7 +84,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mustSearch(look)) search(look)
         seesSide()
         aim()
-        if (heals() || dines() || douses() || burns() || ignites() || ambushes()) return
+        if (heals() || dines() || douses() || steals() || burns() || ignites() || ambushes()) return
         val isHolding = hold()
         act(isHolding)
     }
@@ -141,6 +141,27 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         play(isUseDown = false, holdsSprint = false) { moveForward = 0f; moveStrafe = 0f; jump = false }
         return true
     }
+
+    /**
+     * Une source de lave à portée et un seau vide : il la prend, et l'a pour lui. Kira reprenait toujours la sienne aussitôt,
+     * donc aucun vrai duel ne dit combien le feraient : « -Dthieves » donne sa chance d'y penser à chaque tick.
+     */
+    private fun steals(): Boolean {
+        if (!Kit.isUhc || THIEVES <= 0) return false
+        if (stealAt == 0) {
+            if (!has(EMPTY) || me.isUsingItem || isFlying || ticks < eatsUntil || sourceNear(Material.lava) == null || Chance.nextDouble() > THIEVES) return false
+            stealAt = ticks
+        }
+        val lava = sourceNear(Material.lava)
+        if (lava == null || !has(EMPTY) || ticks - stealAt > LAVA_TICKS + 2) { stealAt = 0; return false }
+        me.inventory.currentItem = slotOf(EMPTY)
+        val to = Vec3(lava.x + 0.5 - me.posX, lava.y + 0.5 - me.posY - EYES, lava.z + 0.5 - me.posZ)
+        turnTo(straightYaw(to), straightPitch(to))
+        if (ticks - stealAt >= LAVA_TICKS) { rightClick(); stealAt = 0 }
+        move(uses = false)
+        return true
+    }
+    private var stealAt = 0
 
     /**
      * En Classic, quatre adversaires sur six attendent Kira l'arc bandé, entre deux échanges, et lâchent la corde quand elle arrive
@@ -469,10 +490,10 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
 
     private fun isScoopingSoon() = (row..minOf(row + SCOOP_TICKS, source.size - 1)).any { source.get(Ghost.Done.ACT, it) == Ghost.POUR }
 
-    private fun sourceNear(): BlockPos? {
+    private fun sourceNear(only: Material? = null): BlockPos? {
         val feet = BlockPos(me.posX, me.posY + 0.01, me.posZ)
         return BlockPos.getAllInBox(feet.add(-4, -1, -4), feet.add(4, 1, 4))
-            .filter { world.blockAt(it.x, it.y, it.z).material.isLiquid && world.levelAt(it.x, it.y, it.z) == 0 && me.getDistanceSq(it) < SCOOP_REACH * SCOOP_REACH }
+            .filter { world.blockAt(it.x, it.y, it.z).material.let { found -> if (only == null) found.isLiquid else found === only } && world.levelAt(it.x, it.y, it.z) == 0 && me.getDistanceSq(it) < SCOOP_REACH * SCOOP_REACH }
             .minByOrNull { me.getDistanceSq(it) }
     }
 
@@ -567,6 +588,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (stuck > STUCK_TICKS) { val way = wayOut(); forward = way.first; left = way.second }
         val escape = if (isLava(0.0, 0.0)) outOfLava() else null
         if (escape != null) { forward = escape.first; left = escape.second }
+        else if (isCareful && (me.onGround || me.isInWater)) besideLava(forward, left)?.let { forward = it.first; left = it.second }
         play(uses, holdsSprint = sprintsOn) {
             moveForward = forward.toFloat(); moveStrafe = left.toFloat()
             jump = done(Ghost.Done.JUMP) == 1 || stuck > 1 && isStep() || me.isInWater || escape != null
@@ -585,6 +607,30 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val feet = BlockPos(me.posX + dx, me.posY + 0.01, me.posZ + dz)
         return world.blockAt(feet.x, feet.y, feet.z).material === Material.lava
     }
+
+    /**
+     * Un vrai joueur voit la lave devant lui et la contourne. Les gestes rejoués ne la connaissent pas : sans cela, une lave
+     * laissée par terre le brûlerait sans fin. Null si son pas ne l'y mène pas.
+     */
+    private fun besideLava(forward: Int, left: Int): Pair<Int, Int>? {
+        val ahead = Math.toRadians(me.rotationYaw + 90.0)
+        val slideX = (me.posX - me.prevPosX) * SLIDE
+        val slideZ = (me.posZ - me.prevPosZ) * SLIDE
+        fun burns(way: Pair<Int, Int>): Boolean {
+            val still = way.first == 0 && way.second == 0
+            val to = ahead + atan2(-way.second.toDouble(), way.first.toDouble())
+            return LAVA_STEPS.any { step ->
+                val x = slideX * minOf(1.0, step) + if (still) 0.0 else cos(to) * step
+                val z = slideZ * minOf(1.0, step) + if (still) 0.0 else sin(to) * step
+                BODY.any { a -> BODY.any { b -> isLava(x + a, z + b) } }
+            }
+        }
+        val wanted = forward to left
+        if (!burns(wanted)) return null
+        // Le moins d'écart avec ce qu'il voulait faire
+        return ALL_WAYS.filterNot(::burns).minByOrNull { abs(it.first - forward) + abs(it.second - left) + Chance.nextDouble() * 0.5 } ?: (0 to 0)
+    }
+    private val isCareful = Kit.isUhc && Chance.nextDouble() < CAREFUL
 
     /** Pris dans la lave, il en sort par le plus court, sans quitter Kira des yeux. */
     private fun outOfLava(): Pair<Int, Int>? {
@@ -683,6 +729,15 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val BURN = 0.01
         const val LAVA_TICKS = 3
         const val LAVA_LEAD = 2.0
+
+        /** Part des adversaires qui contournent la lave, ce que devient leur élan, jusqu'où ils regardent, et leur demi-largeur. */
+        val CAREFUL = System.getProperty("careful")?.toDouble() ?: 1.0
+        const val SLIDE = 2.0
+        val LAVA_STEPS = doubleArrayOf(0.4, 0.8, 1.2)
+        val BODY = doubleArrayOf(-0.25, 0.25)
+
+        /** Chance, à chaque tick, de prendre une lave à portée quand il a un seau vide. */
+        val THIEVES = System.getProperty("thieves")?.toDouble() ?: 0.0
 
         /** Le briquet : part des adversaires qui s'en servent, distance, clic, temps en main et pause, en ticks. */
         val ARSONISTS = System.getProperty("arsonists")?.toDouble() ?: 0.5
