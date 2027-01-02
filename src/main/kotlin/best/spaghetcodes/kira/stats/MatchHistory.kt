@@ -9,7 +9,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 /**
- * Historique des parties, une ligne par partie, dans un fichier qui s'ouvre avec Excel ou LibreOffice.
+ * Historique des parties, une ligne par partie et sans le nom de l'adversaire, dans un fichier qui s'ouvre avec Excel ou LibreOffice.
  */
 internal class MatchHistory(private val file: File) {
 
@@ -56,7 +56,8 @@ internal class MatchHistory(private val file: File) {
             game.mode,
             if (game.won) WON else LOST,
             game.durationMs?.let { "%d:%02d".format(it / 60_000, it / 1000 % 60) }.orEmpty(),
-            game.opponent.orEmpty(),
+            // Le nom de l'adversaire reste dans le jeu, le temps de la session : la colonne ne sert plus qu'aux anciennes lignes
+            "",
             if (game.byBot) BOT else PLAYER,
             game.kit.orEmpty()
         ).joinToString(SEPARATOR) { it.replace(SEPARATOR, " ") }
