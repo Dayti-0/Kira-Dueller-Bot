@@ -242,9 +242,10 @@ suspend fun Steps.evaders() {
     scene(BotMode.CLASSIC_V2, Scene.FUGITIVE, seconds = 75) { it.swordHits >= 12 }?.let {
         Report.check("Il rattrape un adversaire qui court sans s'arrêter", it.swordHits >= 6, "${it.swordHits} coups d'épée en ${it.seconds} s")
     }
-    scene(BotMode.CLASSIC_V2, Scene.KITER, seconds = 75) { it.swordHits >= 12 }?.let {
+    // Chaque contact donne plusieurs coups, mais ils sont rares : en 75 secondes, le même bot en donnait de 4 à plus de 12
+    scene(BotMode.CLASSIC_V2, Scene.KITER, seconds = 120) { it.swordHits >= 12 }?.let {
         val detail = "${it.swordHits} coups d'épée en ${it.seconds} s, touché par ${it.hooksTaken} hameçons sur ${it.hooksFaced}"
-        Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 6, detail)
+        Report.check("Il rejoint un adversaire qui recule en lançant sa canne", it.swordHits >= 8, detail)
         Report.check("La canne de l'adversaire le repousse vraiment", it.hooksTaken > 0, it.hooksTaken)
         val isWatched = it.facedTicks < 20 || it.lookAwayTicks * 3 <= it.facedTicks
         Report.check("Il ne quitte pas des yeux un adversaire proche qui lui fait face", isWatched, "${it.lookAwayTicks} ticks sur ${it.facedTicks}")
