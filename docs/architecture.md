@@ -292,19 +292,55 @@ Les coups et les places se lisent dans le jeu, mais pas les intentions : chaque 
 
 ## Les duels simulés
 
-`tools/simulateur` fait jouer des duels entiers au vrai code du bot, sans Minecraft : environ dix par seconde et par cœur. Il sert à comparer deux façons de jouer, car un vrai duel dépend trop du hasard. Des classes de remplacement imitent la partie du jeu que le bot utilise, sur un terrain plat, avec l'épée, la canne, l'arc, les pommes et les têtes en or. L'eau, la lave et les potions manquent. L'option `-Dplanks=true` donne à chacun ses planches et sa hache, et l'adversaire « planches » s'en sert : il en pose devant le bot, mange et attend derrière, puis le frappe à la sortie.
+`tools/simulateur` fait jouer des duels entiers au vrai code du bot, sans Minecraft : cinq à quinze par seconde et par cœur. Il sert à comparer deux façons de jouer, car un vrai duel dépend trop du hasard. Des classes de remplacement imitent la partie du jeu que le bot utilise, avec l'épée, la canne, l'arc, les pommes et les têtes en or, et en UHC les planches, la hache, l'eau et la lave, qui coulent, brûlent et se reprennent.
 
 ```bash
-tools/simulateur/construire.sh /tmp/sim                      # compile le bot et le simulateur, avec le Kotlin livré dans Gradle
-tools/simulateur/lancer.sh /tmp/sim 100 canne,fonceur,normal  # 100 duels contre chacun de ces adversaires
+tools/simulateur/construire.sh /tmp/sim                       # compile le bot et le simulateur, avec le Kotlin livré dans Gradle
+tools/simulateur/lancer.sh /tmp/sim 96 fantomes 0             # un duel contre chacun des 96 vrais adversaires d'UHC
+tools/simulateur/lancer.sh /tmp/sim 100 canne,fonceur,normal  # 100 duels contre chacun de ces adversaires inventés
 ```
 
-- **Les adversaires** sont dans `Styles` : `canne`, `normal`, `fuyard`, `fonceur`, `archer`, `esquiveur`, qui refuse le contact, et `tour`. `-Dstyle=strength=1.4` rend leurs coups plus forts. Pour comparer, il faut des duels serrés : quand le bot gagne presque tout, aucune différence ne se voit.
-- **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP, les deux Classic, Combo, Boxing, Sumo, NoDebuff et Blitz. Du Combo au Blitz, il n'y a ni potions ni perles : seul le combat à l'épée s'y compare. `-Drod=true` donne une canne au Blitz. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
-- **Les situations** : `-Darrows=0` enlève les flèches, `-Dhalf=20` rétrécit le terrain à 40 blocs, `-Dminutes=3` arrête plus tôt un duel sans fin, et `-Dharm=0.001` empêche de mourir. Dans `-Dstyle`, `flee=1` fait fuir l'adversaire avant ses pommes, et `tower=9,reach=1` le perche à neuf blocs de haut sur une tour de trois blocs de large.
-- **Les mesures** viennent des vrais duels : dégâts, recul, délai. Une règle compte plus que les autres : sur un serveur, un coup d'épée perd l'élan de la course si elle s'arrête dans le même tick. Sans elle, le simulateur ne voyait pas ce que coûte une épée levée en même temps que le coup.
+### Les fantômes
 
-Il faut plusieurs centaines de duels par variante : avec 400, un écart de moins de sept points peut venir du hasard. Le bot y gagne aussi plus souvent qu'en vrai. Seule la comparaison compte, pas le résultat lui-même.
+Les adversaires inventés ne jouent pas comme de vrais joueurs : contre eux, le bot gagnait presque tout, et un réglage qui y rapportait dix points pouvait ne rien valoir en ligne. Les `fantomes` rejouent donc les 96 adversaires des duels d'UHC enregistrés par le bot.
+
+- `tools/duels/fantomes.py` relit un duel du côté de l'adversaire : ce qu'il voyait à chaque tick, et ce qu'il faisait de ses touches, de sa souris et de ses objets. Les touches n'y sont pas notées : elles se déduisent de ses pas. `tools/duels/terrains.py` refait le terrain à partir des cases où les joueurs ont marché.
+- `GhostRival` cherche à chaque instant, dans ces duels, le moment qui ressemble le plus à ce qu'il voit : distance, vitesses, coups récents, objets en main, vies. Il refait alors les gestes qui ont suivi, puis cherche de nouveau quand la suite ne se ressemble plus. Il préfère son propre duel, et prend dans ceux des autres ce qui lui manque.
+- Un réflexe trop bref pour se retrouver ainsi est écrit à la main : manger une tête, éteindre son feu, viser à l'arc, relancer sa course avant un coup.
+- Les gestes ne disent pas tout du niveau. Chaque fantôme inflige et encaisse donc autant de dégâts, par rapport aux autres, que dans son vrai duel.
+
+Les fantômes se trouvent dans `fantomes-uhc.gz`, sans aucun nom de joueur. Pour en refaire avec d'autres duels : `python3 tools/duels/fantomes.py fantomes.gz duels/*UHC_*.csv`, puis `-Dghosts=fantomes.gz`. `-Dstyle=ghost=12` rejoue toujours le même.
+
+`tools/duels/comparer.py` met côte à côte les vrais duels et les simulés, pour savoir si l'on peut croire le simulateur :
+
+| | 96 vrais duels | 192 duels simulés |
+|---|---|---|
+| Duels gagnés par le bot | 68 % | 74 % |
+| Durée | 85 s | 88 s |
+| Vie perdue par le bot, par minute | 45 | 46 |
+| Vie perdue par l'adversaire, par minute | 54 | 52 |
+| Lancers de canne de l'adversaire, par minute | 28 | 31 |
+| Hameçons reçus par le bot, par minute | 14 | 14 |
+
+Deux différences restent : les fantômes touchent un peu moins souvent à l'épée, mais plus fort, et ils reçoivent deux fois plus d'hameçons.
+
+### Les options
+
+- **Les adversaires inventés** sont dans `Styles` : `canne`, `normal`, `fuyard`, `fonceur`, `archer`, `mitrailleur`, qui enchaîne les flèches de près, `esquiveur`, qui refuse le contact, `planches`, qui se cache derrière les siennes, et `tour`. `-Dstyle=strength=1.4` rend leurs coups plus forts, et `toughness=1.2` les rend plus résistants. Pour comparer, il faut des duels serrés : quand le bot gagne presque tout, aucune différence ne se voit.
+- **Les réglages du bot** : `-Dset=recoilJump=true,headHealth=15` change des réglages du menu ou de l'apprentissage.
+- **Le mode** se choisit avec `-Dmode=CLASSIC_V2`, parmi UHC, OP, les deux Classic, Combo, Boxing, Sumo, NoDebuff et Blitz. Du Combo au Blitz, il n'y a ni potions ni perles : seul le combat à l'épée s'y compare. `-Drod=true` donne une canne au Blitz. `-Ddelay=50` change le délai de la connexion, et `-Drecord=<dossier>` enregistre les duels, pour les relire comme les vrais.
+- **Les situations** : `-Dterrain=plat` ou `vrai` choisit le terrain : chaque fantôme joue d'habitude sur le sien, les autres sur un terrain plat. `-Dplanks=false` et `-Dbuckets=false` enlèvent les planches et les seaux, `-Darrows=0` les flèches. `-Dhalf=20` rétrécit le terrain plat à 40 blocs, `-Dminutes=3` arrête plus tôt un duel sans fin, et `-Dharm=0.001` empêche de mourir. Dans `-Dstyle`, `flee=1` fait fuir l'adversaire avant ses pommes, et `tower=9,reach=1` le perche à neuf blocs de haut sur une tour de trois blocs de large.
+
+### Ce que les vrais duels ont appris au simulateur
+
+Les dégâts, le recul, le délai et ces règles viennent des duels enregistrés :
+
+- Un coup d'épée perd l'élan de la course si elle s'arrête dans le même tick. Sans cette règle, le simulateur ne voyait pas ce que coûte une épée levée en même temps que le coup.
+- Un joueur touché reste protégé huit ou neuf ticks, pas dix.
+- Le coup qui suit un hameçon soulève presque deux fois moins : le serveur garde la vitesse de chute du premier recul. Après un coup d'épée, il la remet comme avant.
+- Un hameçon accroche jusqu'à un bloc autour du joueur, et un sur sept le traverse.
+
+Il faut au moins mille duels par variante, et trois mille pour croire un écart de moins de quatre points.
 
 ## Les tests
 

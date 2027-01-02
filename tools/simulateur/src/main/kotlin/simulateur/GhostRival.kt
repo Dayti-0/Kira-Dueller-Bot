@@ -1,5 +1,6 @@
 package simulateur
 
+import net.minecraft.block.material.Material
 import net.minecraft.client.multiplayer.WorldClient
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.init.Blocks
@@ -206,7 +207,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (since < LONGEST && (row..minOf(row + CAST_TICKS, source.size - 1)).any { source.get(Ghost.Done.ACT, it) == Ghost.CAST }) return false
         if (hurtAgo <= 1 || hisHurtAgo <= 1) return true
         if (since % STEP != 0) return false
-        return since >= LONGEST || look.distanceTo(source.looks[row], mirror, 1e9f) > STRANGER
+        return since >= LONGEST || look.distanceTo(source.looks, row, mirror) > STRANGER
     }
 
     private fun search(look: Look) {
@@ -214,12 +215,15 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val life = me.health + me.absorptionAmount
         val found = Best()
         // Le moment présent a l'avantage : changer d'idée à tout instant ne ressemble à personne
-        if (row < source.size - 1 && ticks > 1 && canHold[wanted(source, row)]) found.offer(look.distanceTo(source.looks[row], mirror, 1e9f) - LOYALTY, source, row, mirror)
+        if (row < source.size - 1 && ticks > 1 && canHold[wanted(source, row)]) found.offer(look.distanceTo(source.looks, row, mirror) - LOYALTY, source, row, mirror)
         fun visit(other: Ghost, at: Int, malus: Float) {
-            val item = if (at < other.size - SHORTEST) wanted(other, at + 1) else return
+            if (at >= other.size - SHORTEST) return
+            val base = other.looks.base(look, at, found.worst - malus) + malus
+            if (base >= found.worst) return
+            val item = wanted(other, at + 1)
             if (!canHold[item] || item == APPLE && life - other.get(Ghost.Seen.LIFE, at) / 10f > WOUNDED) return
             for (m in MIRRORS) {
-                val cost = look.distanceTo(other.looks[at], m, found.worst - malus) + malus
+                val cost = base + other.looks.sides(look, at, m)
                 if (cost < found.worst) found.offer(cost, other, at, m)
             }
         }
@@ -406,9 +410,11 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (me.isSprinting && !sprintsOn && forward > 0) forward = 0
         stuck = if (me.isCollidedHorizontally && (forward != 0 || left != 0)) stuck + 1 else 0
         if (stuck > STUCK_TICKS) { val way = wayOut(); forward = way.first; left = way.second }
+        val escape = if (isLava(0.0, 0.0)) outOfLava() else null
+        if (escape != null) { forward = escape.first; left = escape.second }
         play(uses, holdsSprint = sprintsOn) {
             moveForward = forward.toFloat(); moveStrafe = left.toFloat()
-            jump = done(Ghost.Done.JUMP) == 1 || stuck > 1 && isStep() || me.isInWater
+            jump = done(Ghost.Done.JUMP) == 1 || stuck > 1 && isStep() || me.isInWater || escape != null
         }
     }
 
@@ -418,6 +424,21 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val x = me.posX + (him.posX - me.posX).coerceIn(-0.6, 0.6)
         val z = me.posZ + (him.posZ - me.posZ).coerceIn(-0.6, 0.6)
         return world.getCollidingBoundingBoxes(me, box.offset(x - me.posX, 1.1, z - me.posZ)).isEmpty()
+    }
+
+    private fun isLava(dx: Double, dz: Double): Boolean {
+        val feet = BlockPos(me.posX + dx, me.posY + 0.01, me.posZ + dz)
+        return world.blockAt(feet.x, feet.y, feet.z).material === Material.lava
+    }
+
+    /** Pris dans la lave, il en sort par le plus court, sans quitter Kira des yeux. */
+    private fun outOfLava(): Pair<Int, Int>? {
+        val ahead = Math.toRadians(me.rotationYaw + 90.0)
+        for (away in 1..3) {
+            val ways = ALL_WAYS.filter { (forward, left) -> (ahead + atan2(-left.toDouble(), forward.toDouble())).let { !isLava(cos(it) * away, sin(it) * away) } }
+            if (ways.isNotEmpty()) return ways[Chance.nextInt(ways.size)]
+        }
+        return null
     }
 
     /** Contre un mur ou des planches : le côté où il reste le plus de place. */
@@ -432,6 +453,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val LAVA = 6; const val AXE = 7; const val OTHER = 8; const val WATER = 9; const val EMPTY = 10
         val BUCKETS = setOf(LAVA, WATER, EMPTY)
         val MIRRORS = floatArrayOf(1f, -1f)
+        val ALL_WAYS = (-1..1).flatMap { f -> (-1..1).map { f to it } } - (0 to 0)
 
         /** Le tick où un coup vient d'apparaître à l'écran. */
         const val FRESH = 10

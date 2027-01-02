@@ -22,7 +22,7 @@ class Ghost(
     val delayMs = (60 + (lateTicks - 14) * 25.0).coerceIn(20.0, 130.0)
 
     /** Ce qu'il voyait à chaque tick, mis à l'échelle de [Look]. */
-    val looks = Array(size) { row -> Look.of { get(it, row) } }
+    val looks = Looks(size) { row -> Look.of { get(it, row) } }
 
     /** Prénoms des colonnes : distance, vitesse de Kira vers lui et de côté, la sienne, temps depuis les coups… */
     object Seen {
@@ -82,28 +82,14 @@ class Look(val item: Int, val hisItem: Int, val side: Float, val hisSide: Float,
      * À quel point cette situation ressemble à [other]. En miroir, la gauche et la droite sont échangées : un joueur qui tourne
      * à gauche réagit comme il le ferait à droite.
      */
-    fun distanceTo(other: Look, mirror: Float, least: Float): Float {
-        var sum = 0f
-        if (item != other.item) sum += ITEM
-        if (hisItem != other.hisItem) sum += HIS_ITEM
-        val a = side - mirror * other.side
-        val b = hisSide - mirror * other.hisSide
-        val c = yaw - mirror * other.yaw
-        sum += a * a + b * b + c * c
-        for (i in parts.indices) {
-            if (sum > least) return sum
-            val gap = parts[i] - other.parts[i]
-            sum += gap * gap
-        }
-        return sum
-    }
+    fun distanceTo(other: Looks, row: Int, mirror: Float): Float = other.base(this, row, Float.MAX_VALUE) + other.sides(this, row, mirror)
 
     companion object {
-        private const val ITEM = 6f
+        const val ITEM = 6f
         private const val SPEED = 150f
         private const val LIFE = 40f
         private const val HIS_LIFE = 80f
-        private const val HIS_ITEM = 1f
+        const val HIS_ITEM = 1f
 
         fun of(get: (Int) -> Int): Look {
             val s = Ghost.Seen
@@ -123,5 +109,54 @@ class Look(val item: Int, val hisItem: Int, val side: Float, val hisSide: Float,
 
         /** Épée, canne, arc, à manger, ou autre chose. */
         private fun group(item: Int) = when (item) { 0, 1, 2 -> item; 3, 4 -> 3; else -> 5 }
+    }
+}
+
+/** Toutes les situations d'un duel, à la suite en mémoire : chaque recherche en parcourt des milliers. */
+class Looks(size: Int, at: (Int) -> Look) {
+    private val items = ByteArray(size)
+    private val hisItems = ByteArray(size)
+    private val cells: FloatArray
+    private val width: Int
+
+    init {
+        val first = at(0)
+        width = SIDES + first.parts.size
+        cells = FloatArray(size * width)
+        for (row in 0 until size) {
+            val look = at(row)
+            items[row] = look.item.toByte()
+            hisItems[row] = look.hisItem.toByte()
+            val start = row * width
+            cells[start] = look.side; cells[start + 1] = look.hisSide; cells[start + 2] = look.yaw
+            look.parts.copyInto(cells, start + SIDES)
+        }
+    }
+
+    /** L'écart sans la gauche ni la droite, le même dans les deux sens. S'arrête dès qu'il dépasse [least]. */
+    fun base(look: Look, row: Int, least: Float): Float {
+        var sum = 0f
+        if (look.item != items[row].toInt()) sum += Look.ITEM
+        if (look.hisItem != hisItems[row].toInt()) sum += Look.HIS_ITEM
+        val parts = look.parts
+        val start = row * width + SIDES
+        for (i in parts.indices) {
+            if (sum > least) return sum
+            val gap = parts[i] - cells[start + i]
+            sum += gap * gap
+        }
+        return sum
+    }
+
+    fun sides(look: Look, row: Int, mirror: Float): Float {
+        val start = row * width
+        val a = look.side - mirror * cells[start]
+        val b = look.hisSide - mirror * cells[start + 1]
+        val c = look.yaw - mirror * cells[start + 2]
+        return a * a + b * b + c * c
+    }
+
+    private companion object {
+        const val SIDES = 3
     }
 }

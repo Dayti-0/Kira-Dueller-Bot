@@ -30,7 +30,9 @@ private const val WALL = 8
 internal val HALF = System.getProperty("half")?.toInt() ?: 40
 private val MAX_MINUTES = System.getProperty("minutes")?.toDouble() ?: 8.0
 
-private class Outcome(val won: Boolean?, val seconds: Double, val kira: ServerPlayer, val rival: ServerPlayer, val ghost: Ghost?)
+/** Ce qu'il reste d'un duel : seulement des nombres, sinon des centaines de terrains rempliraient la mémoire. */
+private class Outcome(val won: Boolean?, val seconds: Double, val kira: Side, val rival: Side)
+private class Side(player: ServerPlayer) { val tally = player.tally; val health = player.health }
 
 /** Le terrain d'un vrai duel, un terrain plat entouré de murs, ou la plateforme du Sumo. */
 private fun arena(world: World, real: Ground?) {
@@ -124,7 +126,7 @@ private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     if (won != null) eyes.say(if (won) "     Kira WINNER!  Rival" else "     Rival WINNER!  Kira")
     eyes.leave()
     startsAt += 5000
-    return Outcome(won, tick / 20.0, kira, rival, ghost)
+    return Outcome(won, tick / 20.0, Side(kira), Side(rival))
 }
 
 /** Les réglages des duels enregistrés qui changent le combat. */
@@ -138,6 +140,7 @@ private fun settings() = DefaultSettings().apply {
     sendAutoGG = false
     antiDetection = false
     recordDuels = System.getProperty("record") != null
+    Changes.applyTo(this)
 }
 
 fun main(args: Array<String>) {
@@ -153,6 +156,7 @@ fun main(args: Array<String>) {
     for (name in names) {
         val style = Styles.all.first { it.name == name }.with(System.getProperty("style").orEmpty())
         val outcomes = (0 until games).map { play(firstSeed + it, style, delay) }
+        Changes.check()
         fun mean(value: (Outcome) -> Double) = outcomes.map(value).average()
         val minutes = mean { it.seconds } / 60
         if (System.getProperty("list") == "true") println("coups d'épée de Kira, duel par duel : " + outcomes.map { it.kira.tally.swordHits }.sorted())

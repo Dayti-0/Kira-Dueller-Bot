@@ -79,6 +79,9 @@ data class Style(
     /** Et ce qu'il encaisse : 1,2 divise par 1,2 les dégâts que Kira lui fait. */
     val toughness: Double = 1.0,
 
+    /** Il enchaîne les flèches à moitié bandées, même de près. */
+    val spam: Boolean = false,
+
     /** Vrai pour rejouer de vrais adversaires, voir [GhostRival]. [ghost] en choisit un seul, ou -1 pour les prendre tous à tour de rôle. */
     val isGhost: Boolean = false,
     val ghost: Int = -1
@@ -108,6 +111,7 @@ data class Style(
             "stay" -> style.copy(stay = value)
             "bow" -> style.copy(bowFrom = value)
             "flee" -> style.copy(flee = value)
+            "spam" -> style.copy(spam = value > 0)
             "strength" -> style.copy(strength = value)
             "toughness" -> style.copy(toughness = value)
             "ghost" -> style.copy(ghost = value.toInt())
@@ -133,7 +137,8 @@ object Styles {
     val builder = Style("planches", rodShare = 0.5, chain = 0.3, castDistance = 3.4..8.5, aim = 3.5, cps = 11.0, advance = 0.6, retreat = 0.2, tap = 0.8, bowFrom = 9.0, planks = 0.5)
     /** Les vrais adversaires des duels d'UHC enregistrés. */
     val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = 1.5, toughness = 1.2)
-    val all = listOf(ghosts, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
+    val spammer = Style("mitrailleur", rodShare = 0.15, chain = 0.1, castDistance = 3.8..7.0, aim = 4.0, cps = 9.0, advance = 0.3, retreat = 0.5, bowFrom = 3.8, spam = true)
+    val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
@@ -222,14 +227,14 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         val isShooting = act == Act.BOW
         val ahead = when {
             isThrowing -> (flight(distance) + style.delayMs * 2 / 50 + 2) * lead
-            isShooting -> (distance / 2.8 + style.delayMs * 2 / 50 + 2) * lead
+            isShooting -> (distance / (if (style.spam) 2.0 else 2.8) + style.delayMs * 2 / 50 + 2) * lead
             else -> 1.0
         }
         if (style.planks > 0) seenSide = findSide()
         val across = atan2(him.posZ - me.posZ, him.posX - me.posX) + Math.PI / 2
         val x = him.posX + speedX * ahead - me.posX + cos(across) * (seenSide ?: 0.0)
         val z = him.posZ + speedZ * ahead - me.posZ + sin(across) * (seenSide ?: 0.0)
-        val drop = if (isThrowing) 0.018 * flight(distance).let { it * it } else if (isShooting) 0.0035 * distance * distance else 0.0
+        val drop = if (isThrowing) 0.018 * flight(distance).let { it * it } else if (isShooting) (if (style.spam) 0.0068 else 0.0035) * distance * distance else 0.0
         val y = him.posY + 1.1 + drop - (me.posY + 1.62)
         // De près, la même erreur de main vise encore le corps : il est plus large à l'écran
         val yaw = Math.toDegrees(atan2(z, x)) - 90 + errorYaw
@@ -293,11 +298,14 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             }
             Act.BOW -> {
                 hold(Kit.BOW)
-                holdsUse = step in 2..23
-                if (step >= 25 || distance < 6) { hold(Kit.SWORD); act = Act.FREE; nextDecision = ticks + between(5, 20) }
+                if (step == 1) drawEnd = if (style.spam) between(10, 19) else 23
+                holdsUse = step in 2..drawEnd
+                if (step >= drawEnd + 2 || distance < (if (style.spam) 2.8 else 6.0)) { hold(Kit.SWORD); act = Act.FREE; nextDecision = ticks + if (style.spam) between(1, 8) else between(5, 20) }
             }
         }
     }
+
+    private var drawEnd = 23
 
     private fun decide(distance: Double) {
         if (!hasOpened && distance > 20 && count(Kit.APPLES) > 0) { hasOpened = true; return start(Act.APPLE) }
@@ -329,7 +337,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             lead = style.lead + Chance.nextGaussian() * 0.25
             return start(Act.CAST)
         }
-        if (distance > style.bowFrom && count(Kit.ARROWS) > 0 && Chance.nextDouble() < 0.3) { lead = 0.9 + Chance.nextGaussian() * 0.2; start(Act.BOW) }
+        if (distance > style.bowFrom && count(Kit.ARROWS) > 0 && Chance.nextDouble() < (if (style.spam) 0.85 else 0.3)) { lead = 0.9 + Chance.nextGaussian() * 0.2; start(Act.BOW) }
     }
 
     private fun isComing(distance: Double) = (speedX * (me.posX - him.posX) + speedZ * (me.posZ - him.posZ)) / distance > 0.1
