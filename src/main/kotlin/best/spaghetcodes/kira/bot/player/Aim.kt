@@ -9,8 +9,8 @@ import best.spaghetcodes.kira.utils.EntityUtils
 import best.spaghetcodes.kira.utils.Extensions.getVelocity
 import best.spaghetcodes.kira.utils.RandomUtils
 import net.minecraft.entity.player.EntityPlayer
-import net.minecraft.util.AxisAlignedBB
 import net.minecraft.util.MathHelper
+import net.minecraft.util.Vec3
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -203,13 +203,19 @@ object Aim {
      *
      * De loin, quand le viseur est déjà à moins de 6°, renvoie l'orientation actuelle : inutile de trembler
      * autour de la cible. À portée d'échange, 6° suffisent à frapper à côté.
+     *
+     * Le clic part au prochain tick : chacun aura alors avancé d'un pas, le bot aussi. Oublier le sien faisait passer un
+     * coup sur cinq à côté ou trop loin.
      */
     fun rotationTo(player: EntityPlayer, target: EntityPlayer): FloatArray {
-        val point = hitboxPoint(player, target)
+        val mine = player.nextStep()
+        val eyes = Vec3(player.posX + mine.xCoord, player.posY + player.eyeHeight, player.posZ + mine.zCoord)
+        val his = target.nextStep()
+        val point = HitPoint.nearest(eyes, target.entityBoundingBox.offset(his.xCoord, 0.0, his.zCoord))
 
-        val dx = point[0] - player.posX
-        val dy = point[1] - (player.posY + player.getEyeHeight())
-        val dz = point[2] - player.posZ
+        val dx = point.xCoord - eyes.xCoord
+        val dy = point.yCoord - eyes.yCoord
+        val dz = point.zCoord - eyes.zCoord
         val distance = MathHelper.sqrt_double(dx * dx + dz * dz).toDouble()
         val yaw = (atan2(dz, dx) * 180.0 / Math.PI).toFloat() - 90.0f
         val pitch = (-(atan2(dy, distance) * 180.0 / Math.PI)).toFloat()
@@ -223,35 +229,10 @@ object Aim {
         )
     }
 
-    /**
-     * Le point du corps le plus proche, à une hauteur qui dépend de la différence de niveau. Pas tout au bord, d'où
-     * le moindre écart ferait sortir le viseur, et là où l'adversaire sera au prochain tick : le clic part après lui.
-     */
-    private fun hitboxPoint(player: EntityPlayer, target: EntityPlayer): DoubleArray {
-        val headHeight = target.posY + target.eyeHeight
-        val y = when {
-            !player.onGround -> headHeight
-            abs(target.posY - player.posY) > player.eyeHeight -> target.posY + target.eyeHeight / 2f
-            player.posY - target.posY > 0.3 -> headHeight
-            else -> player.posY + player.eyeHeight
-        }
-        val body = target.entityBoundingBox.contract(EDGE, 0.0, EDGE)
-        val (x, z) = nearestOnOutline(body, player.posX, player.posZ)
-        val step = target.getVelocity()
-        // Après une téléportation, ce n'est pas une course : rien à anticiper
-        if (hypot(step.xCoord, step.zCoord) > FASTEST_RUN) return doubleArrayOf(x, y, z)
-        return doubleArrayOf(x + step.xCoord, y, z + step.zCoord)
-    }
-
-    private fun nearestOnOutline(box: AxisAlignedBB, x: Double, z: Double): Pair<Double, Double> {
-        val nearX = x.coerceIn(box.minX, box.maxX)
-        val nearZ = z.coerceIn(box.minZ, box.maxZ)
-        if (nearX != x || nearZ != z) return nearX to nearZ
-
-        // Les deux joueurs se chevauchent : on vise le côté le plus proche
-        val sideX = if (x - box.minX < box.maxX - x) box.minX else box.maxX
-        val sideZ = if (z - box.minZ < box.maxZ - z) box.minZ else box.maxZ
-        return if (abs(x - sideX) < abs(z - sideZ)) sideX to z else x to sideZ
+    /** De combien ce joueur aura bougé au prochain tick. Après une téléportation, ce n'est pas une course : rien à prévoir. */
+    private fun EntityPlayer.nextStep(): Vec3 {
+        val step = getVelocity()
+        return if (hypot(step.xCoord, step.zCoord) > FASTEST_RUN) Vec3(0.0, 0.0, 0.0) else step
     }
 
     /**
@@ -345,8 +326,6 @@ object Aim {
     private const val CLOSE_TOLERANCE = 1f
     private const val FAR_TOLERANCE = 6f
 
-    /** Marge gardée à l'intérieur du corps, large de 60 cm. */
-    private const val EDGE = 0.15
 
     /** En blocs par tick, bien plus qu'un joueur qui court et saute avec une potion de vitesse. */
     private const val FASTEST_RUN = 1.2
