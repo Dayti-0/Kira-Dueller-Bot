@@ -17,7 +17,7 @@ class OpParams(v: ParamValues) {
             param("rodMainMax", 5, 7.2, 0.1, 6)
             param("rodInterceptMin", 4.5, 6.5, 0.1, 5.8)
             param("rodInterceptMax", 6, 7.6, 0.1, 7.2)
-            param("rodMaxRangeHard", 6.2, 7.8, 0.1, 7.2)
+            param("rodMaxRangeHard", 7.4, 9.8, 0.1, 8.5)
             param("rodMidInstantMin", 4.8, 6.4, 0.1, 5.5)
             param("rodMidInstantMax", 6, 7.6, 0.1, 7)
             param("farThreshold", 9, 13, 0.2, 11)

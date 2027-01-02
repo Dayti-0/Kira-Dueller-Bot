@@ -148,7 +148,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
             isAmbushing = true
         }
         val drawn = if (isDrawing) me.itemInUseDuration else 0
-        isAmbushing = drawn < AMBUSH_DRAW && (drawn < POINT_BLANK_DRAW || far > POINT_BLANK) && has(BOW)
+        isAmbushing = drawn < AMBUSH_DRAW && (drawn < patience || far > POINT_BLANK) && has(BOW)
         me.inventory.currentItem = slotOf(BOW)
         play(isUseDown = isAmbushing, holdsSprint = false) { moveForward = 0f; moveStrafe = done(Ghost.Done.LEFT) * mirror; jump = false }
         return true
@@ -160,7 +160,10 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private val far get() = hypot(him.posX - me.posX, him.posZ - me.posZ)
 
     /** En Classic, il lâche sa flèche au moment où Kira arrive sur lui. Peu tirent de loin : il n'y en a que cinq. */
-    private val isPointBlank get() = Kit.isClassic && isDrawing && far < POINT_BLANK && me.itemInUseDuration >= POINT_BLANK_DRAW
+    private val isPointBlank get() = Kit.isClassic && isDrawing && far < POINT_BLANK && me.itemInUseDuration >= patience
+
+    /** Ticks pendant lesquels il bande au moins son arc avant de lâcher sur Kira : souvent trop peu pour un coup critique. */
+    private var patience = POINT_BLANK_DRAW.first
     private val snipes = Kit.isClassic && Chance.nextDouble() < SNIPERS
 
     // --- Ce qu'il voit
@@ -328,7 +331,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val steady = if (heldKind == SWORD) AIM else if (isRodNext) ROD_AIM else 1.0
         var yaw = straightYaw(way) + steady * (mirror * done(Ghost.Done.YAW) / 10.0 + leftYaw)
         var pitch = straightPitch(way) + done(Ghost.Done.PITCH) / 10.0 + leftPitch
-        if (isDrawing && me.itemInUseDuration <= 1) { missYaw = Chance.nextGaussian() * MISS_YAW; missPitch = Chance.nextGaussian() * MISS_PITCH }
+        if (isDrawing && me.itemInUseDuration <= 1) { patience = POINT_BLANK_DRAW.first + Chance.nextInt(POINT_BLANK_DRAW.last - POINT_BLANK_DRAW.first + 1); missYaw = Chance.nextGaussian() * MISS_YAW; missPitch = Chance.nextGaussian() * MISS_PITCH }
         if (isShootingSoon()) shot().let { yaw = it.first; pitch = it.second }
         // Une source se reprend là où elle est vraiment
         if (heldKind == EMPTY && isScoopingSoon()) sourceNear()?.let {
@@ -569,7 +572,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         /** À l'arc : il ne lâche pas une flèche encochée, sauf si Kira est tout près. */
         const val TOO_CLOSE = 4.0
         const val LONGEST_DRAW = 45
-        const val POINT_BLANK_DRAW = 14
+        val POINT_BLANK_DRAW = 6..21
         const val POINT_BLANK = 4.5
         const val ARCHERS = 0.67
         val AMBUSH = 6.0..12.0

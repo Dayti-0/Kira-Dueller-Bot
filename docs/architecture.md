@@ -328,7 +328,7 @@ Deux différences restent : les fantômes touchent un peu moins souvent à l'ép
 
 Ces modes n'ont que six et deux duels enregistrés. Leurs adversaires sont dans `fantomes-classic.gz` et `fantomes-op.gz`, faits avec le même `fantomes.py`. Un duel simulé sur deux en Classic, et un sur quatre en OP, se joue contre l'un d'eux ; les autres, contre un adversaire d'UHC qui reçoit l'équipement et le terrain du mode. De près, chacun puise d'abord dans les gestes des joueurs du mode. Trois réflexes viennent de ces duels et s'écrivent à la main :
 
-- en Classic, quatre joueurs sur six attendent le bot l'arc bandé, entre deux échanges, et lâchent la flèche quand il arrive sur eux. Elle touche quatre fois sur cinq, et coûte autant de vie au bot que les coups d'épée ;
+- en Classic, quatre joueurs sur six attendent le bot l'arc bandé, entre deux échanges, et lâchent la flèche quand il arrive sur eux. Elle touche quatre fois sur cinq, et les flèches coûtent ainsi plus d'un quart de la vie que perd le bot ;
 - hors de l'UHC, près d'un joueur sur deux s'écarte en voyant partir une flèche ;
 - en OP, l'adversaire mange quatre ou cinq pommes en or, vers neuf points de vie, dès que le bot est un peu loin. Ses potions agissent toutes seules, et il ne pose pas de feu.
 
