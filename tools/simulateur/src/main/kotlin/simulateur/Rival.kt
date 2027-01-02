@@ -136,7 +136,7 @@ object Styles {
     /** Il pose ses planches devant Kira, l'attend au coin et le frappe quand il en sort. Lancer avec « -Dplanks=true ». */
     val builder = Style("planches", rodShare = 0.5, chain = 0.3, castDistance = 3.4..8.5, aim = 3.5, cps = 11.0, advance = 0.6, retreat = 0.2, tap = 0.8, bowFrom = 9.0, planks = 0.5)
     /** Les vrais adversaires des duels enregistrés. Rejoués, ils touchent un peu moins souvent qu'en vrai : chaque coup compte davantage. */
-    val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = if (Kit.isClassic) 1.2 else 1.5, toughness = 1.2)
+    val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = if (Kit.isClassic) 1.2 else if (Kit.isOp) 1.1 else 1.5, toughness = if (Kit.isOp) 1.0 else 1.2)
     val spammer = Style("mitrailleur", rodShare = 0.15, chain = 0.1, castDistance = 3.8..7.0, aim = 4.0, cps = 9.0, advance = 0.3, retreat = 0.5, bowFrom = 3.8, spam = true)
     val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, percher)
 }

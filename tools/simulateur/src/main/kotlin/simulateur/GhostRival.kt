@@ -81,7 +81,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mustSearch(look)) search(look)
         seesSide()
         aim()
-        if (heals() || douses() || ambushes()) return
+        if (heals() || dines() || douses() || ambushes()) return
         val isHolding = hold()
         act(isHolding)
     }
@@ -100,6 +100,26 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         move(uses = false)
         return true
     }
+
+    /**
+     * En OP, une pomme en or remplace la tête : ses adversaires en mangent quatre ou cinq par duel, vers neuf points de vie, dès
+     * que Kira est un peu loin. Les duels d'UHC, où la tête suffit, n'en montrent pas assez.
+     */
+    private fun dines(): Boolean {
+        if (!Kit.isOp) return false
+        if (mealUntil <= ticks) {
+            if (me.health + me.absorptionAmount > mealLife || far !in MEAL_RANGE || hurtAgo < 3 || me.isUsingItem || isFlying || !has(APPLE)) return false
+            mealUntil = ticks + MEAL_TICKS
+            mealLife = (MEAL_LIFE + Chance.nextGaussian() * MEAL_SPREAD).coerceIn(4.0, 15.0)
+            applesLeft = me.inventory.mainInventory[slotOf(APPLE)]?.stackSize ?: 0
+        }
+        if (!has(APPLE) || (me.inventory.mainInventory[slotOf(APPLE)]?.stackSize ?: 0) < applesLeft) { mealUntil = 0; return false }
+        me.inventory.currentItem = slotOf(APPLE)
+        move(uses = true)
+        return true
+    }
+    private var mealUntil = 0
+    private var mealLife = (MEAL_LIFE + Chance.nextGaussian() * MEAL_SPREAD).coerceIn(4.0, 15.0)
 
     /** En feu et sans Kira sur lui, il verse son eau à ses pieds, puis la reprend. */
     private fun douses(): Boolean {
@@ -594,6 +614,9 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         const val HEAD_LIFE = 6.5
         const val HEAD_SPREAD = 3.0
         const val WOUNDED = 3f
+        const val MEAL_LIFE = 9.0
+        const val MEAL_SPREAD = 2.5
+        val MEAL_RANGE = 4.5..25.0
 
         /** Chance, à chaque tick, de penser à s'éteindre. */
         const val DOUSE = 0.15
