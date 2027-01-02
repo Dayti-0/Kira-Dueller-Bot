@@ -612,7 +612,9 @@ class Server(val world: World, val a: ServerPlayer, val b: ServerPlayer) {
 
     companion object {
         const val FIST = 1.0
-        const val BLITZ_ARROW = 8.0
+
+        /** « -Dbow=25 » : l'arc de celui qui a battu Kira du haut de sa tour enlevait près de douze points de vie par flèche. */
+        val BLITZ_ARROW = System.getProperty("bow")?.toDouble() ?: 8.0
         const val BLITZ_CRITICAL = 1.4
         const val BLOCKED = 0.5
         const val BORDER = 2.0

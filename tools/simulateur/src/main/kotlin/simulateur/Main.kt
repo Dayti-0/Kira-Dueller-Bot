@@ -89,7 +89,7 @@ private fun hole(world: World, kira: ServerPlayer) {
 
 private fun play(seed: Long, style: Style, kiraDelay: Double): Outcome {
     Chance.setSeed(seed)
-    val start = if (Kit.isPlatform) 4.5 else minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
+    val start = if (Kit.isPlatform) 4.5 else System.getProperty("start")?.toDouble() ?: minOf(if (Kit.isUhc) 36.5 else 32.0, HALF - 1.5)
     val ghost = if (style.isGhost) if (style.ghost >= 0) Ghost.all[style.ghost] else Ghost.of(seed) else null
     // Un fantôme joue là où il a joué en vrai, ou sur un terrain du mode simulé. Les autres adversaires, sur un terrain plat, sauf demande contraire.
     val real = if (isHilly ?: (ghost != null)) (ghost?.takeIf { it.isLocal } ?: Ghost.locals.ifEmpty { Ghost.all }.let { it[(seed % it.size).toInt()] }).ground else null
@@ -205,9 +205,9 @@ fun main(args: Array<String>) {
             mean { it.rival.tally.fires.toDouble() }, mean { it.kira.tally.fires.toDouble() }, mean { it.rival.tally.burnt }, mean { it.kira.tally.burnt }))
         if (Kit.isBlitz && outcomes.any { it.kira.tally.rides > 0 }) println(String.format(Locale.ROOT, "         en selle %.0f %% du temps, monté dans %.0f %% des duels, coups reçus par la bête %.1f",
             100 * mean { it.kira.tally.ticksRiding / 20.0 } / (minutes * 60), 100.0 * outcomes.count { it.kira.tally.rides > 0 } / games, mean { it.rival.tally.mountHits.toDouble() }))
-        if (Kit.isBlitz) println(String.format(Locale.ROOT, "         potions jetées %.1f (sur moi %.1f, sur lui %.1f, soin reçu %.1f), bues ou mangées %.1f, feux %.1f (dégâts %.1f), boules %.1f",
+        if (Kit.isBlitz) println(String.format(Locale.ROOT, "         potions jetées %.1f (sur moi %.1f, sur lui %.1f, soin reçu %.1f), bues ou mangées %.1f, feux %.1f (dégâts %.1f), boules %.1f ; flèches reçues %.1f",
             mean { it.kira.tally.flasks.toDouble() }, mean { it.kira.tally.onMe }, mean { it.kira.tally.onHim }, mean { it.kira.tally.flaskHealing }, mean { it.kira.tally.drunk.toDouble() },
-            mean { it.kira.tally.fires.toDouble() }, mean { it.kira.tally.fireDamage }, mean { it.kira.tally.balls.toDouble() }))
+            mean { it.kira.tally.fires.toDouble() }, mean { it.kira.tally.fireDamage }, mean { it.kira.tally.balls.toDouble() }, mean { it.rival.tally.arrowHits.toDouble() }))
     }
     Background.flush()
 }

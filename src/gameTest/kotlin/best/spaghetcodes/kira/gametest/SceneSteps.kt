@@ -557,6 +557,21 @@ suspend fun Steps.blitzPlanks() {
     stopBot()
 }
 
+/** En Blitz aussi : sans flèches ni canne, rester au pied de la tour d'un archer fait perdre en quelques secondes. */
+suspend fun Steps.blitzTower() {
+    scene(BotMode.BLITZ, Scene.TOWER_ARCHER, seconds = 60) { it.swordHits >= 3 }?.let {
+        val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
+        val hits = arrows.count { arrow -> arrow.isHit }
+        Report.note("Blitz : sous le tir d'un adversaire perché, sans flèches, touché $hits fois sur ${arrows.size}, ${it.planksUsed} planches")
+        explain(
+            Report.check("Blitz : il ne reste pas au pied d'un adversaire perché", it.underTowerTicks <= 40, "${it.underTowerTicks} ticks"),
+            Report.check("Blitz : il s'abrite de ses flèches derrière des planches", it.planksUsed >= 2, "${it.planksUsed} planches"),
+            Report.check("Blitz : il revient se battre une fois l'adversaire redescendu", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
+    stopBot()
+}
+
 /** Un Démoniste plein de force frappe deux fois plus fort : le bot court jusqu'à ce que sa potion passe, puis revient. */
 suspend fun Steps.blitzFury() {
     val duel = scene(BotMode.BLITZ, Scene.FURY, seconds = 45) { it.hitsAfterFury >= 3 } ?: return
