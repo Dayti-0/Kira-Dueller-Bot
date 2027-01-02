@@ -12,7 +12,7 @@ import net.minecraft.nbt.NBTTagList
 import net.minecraft.nbt.NBTTagString
 import net.minecraft.potion.Potion
 
-/** Quatre des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
+/** Cinq des kits du Blitz, avec leurs vrais objets. [title] : leur nom dans le menu du serveur. */
 enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, private val armor: List<Item>) {
     ARMORER(
         "Armurier",
@@ -48,6 +48,14 @@ enum class FakeKit(val title: String, private val hotbar: List<ItemStack>, priva
             ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.cooked_beef, 5)
         ),
         listOf(Items.iron_helmet, Items.iron_chestplate)
+    ),
+    FISHERMAN(
+        "Pêcheur",
+        listOf(
+            ItemStack(Items.stone_sword), ItemStack(Items.fishing_rod).apply { addEnchantment(Enchantment.sharpness, 5) },
+            ItemStack(Item.getItemFromBlock(Blocks.planks), 64), ItemStack(Items.stone_axe), ItemStack(Items.cooked_beef, 5), ItemStack(Items.cooked_fish, 8)
+        ),
+        listOf(Items.chainmail_helmet, Items.chainmail_chestplate, Items.chainmail_leggings, Items.diamond_boots)
     );
 
     fun equip(player: EntityPlayerMP) {
@@ -137,7 +145,8 @@ class KitMenu(private val player: EntityPlayerMP) {
         private const val CURRENT = 49
         private const val NEXT = 53
 
-        private const val FIRST_CHOICE = "Pêcheur"
+        /** Un kit dont l'essai n'a pas les objets : le joueur garde alors ceux des règles. */
+        private const val FIRST_CHOICE = "Viking"
 
         /** Celui de la partie suivante aussi. */
         @Volatile private var selected = FIRST_CHOICE
