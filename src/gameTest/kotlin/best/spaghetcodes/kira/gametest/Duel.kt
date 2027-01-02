@@ -712,6 +712,7 @@ class Duel(
             Scene.CORNERED -> rules.setCorner(world, isChanged)
             Scene.TUNNEL -> rules.setTunnel(world, isChanged)
             Scene.HOLE -> rules.setHole(world, isChanged)
+            Scene.SPLEEF_CORNER -> rules.setSpleefCorner(world, isChanged)
             Scene.PERCHED, Scene.TOWER_ARCHER -> rules.setTower(world, isChanged)
             Scene.TOWER_HOOK -> rules.setTower(world, isChanged, scene)
             Scene.BORDER -> {
@@ -865,7 +866,7 @@ class Duel(
         if (player.inventory.mainInventory.any { it?.item === Items.bucket }) emptyBucketTicks++
         val planksLeft = player.inventory.mainInventory.sumOf { if (it?.item === Item.getItemFromBlock(Blocks.planks)) it.stackSize else 0 }
         // Un inventaire vide n'est pas encore garni, ou ne l'est déjà plus
-        if (planksLeft > 0) planksUsed = maxOf(planksUsed, PLANKS - planksLeft)
+        if (planksLeft > 0) planksUsed = maxOf(planksUsed, (if (rules == Rules.BLITZ) BLITZ_PLANKS else PLANKS) - planksLeft)
         if (BlockPos.getAllInBox(BlockPos(player.posX - 1.3, player.posY, player.posZ - 1.3), BlockPos(player.posX + 1.3, player.posY, player.posZ + 1.3))
                 .any { place -> world.getBlockState(place).block.let { it === Blocks.lava || it === Blocks.flowing_lava } }) nearLavaTicks++
         for (item in player.inventory.mainInventory) if (item?.item === Items.fishing_rod) rodWear = maxOf(rodWear, item.itemDamage)
@@ -1289,6 +1290,7 @@ class Duel(
 
         /** Deux piles, dans le kit du mode UHC. */
         const val PLANKS = 128
+        const val BLITZ_PLANKS = 64
         const val PAPER_SLOT = 7
         const val KIT_SLOT = 0
 

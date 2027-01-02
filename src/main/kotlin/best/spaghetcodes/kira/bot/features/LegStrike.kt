@@ -1,6 +1,7 @@
 package best.spaghetcodes.kira.bot.features
 
 import best.spaghetcodes.kira.bot.player.Aim
+import best.spaghetcodes.kira.bot.player.HitPoint
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.core.mc
@@ -40,8 +41,8 @@ class LegStrike {
         isActive = true
         Strafe.stop()
         Movement.stopJumping()
-        val pitch = pitchToLegs(eyesOf(player), opponent)
-        if (pitch != null) reachedAt = now
+        val aim = aimAtLegs(eyesOf(player), opponent)
+        if (aim != null) reachedAt = now
         if (now - reachedAt > PATIENCE_MS) {
             // Il ne trouve pas sa place : ouvrir aussi le bloc du dessus
             pausedUntil = now + PAUSE_MS
@@ -51,13 +52,13 @@ class LegStrike {
         // La bonne place ne fait que deux dixièmes de bloc : juger de là où l'élan le mène, sinon il la traverse sans fin
         val eyes = eyesOf(player).addVector(player.motionX * SLIDE, 0.0, player.motionZ * SLIDE)
         when {
-            pitchToLegs(eyes, opponent) != null -> { Movement.stopForward(); Movement.stopBackward() }
+            aimAtLegs(eyes, opponent) != null -> { Movement.stopForward(); Movement.stopBackward() }
             // De trop loin, l'épée n'y arrive pas ; collé au mur, le bloc du dessus cache les jambes
             eyes.distanceTo(lowest(eyes, opponent)) > REACH || !isAccepted(eyes, opponent) -> { Movement.stopBackward(); Movement.startForward() }
             else -> { Movement.stopForward(); Movement.startBackward() }
         }
-        Aim.heldYaw = null
-        Aim.heldPitch = pitch
+        Aim.heldYaw = aim?.yaw
+        Aim.heldPitch = aim?.pitch
         if (!Inventory.isHolding("sword")) Inventory.select("sword")
         return true
     }
@@ -76,6 +77,7 @@ class LegStrike {
     fun stop() {
         if (!isActive) return
         isActive = false
+        Aim.heldYaw = null
         Aim.heldPitch = null
         Movement.stopBackward()
         Movement.startForward()
@@ -87,14 +89,29 @@ class LegStrike {
         return isClear(Vec3(player.posX, y, player.posZ), Vec3(opponent.posX, y, opponent.posZ))
     }
 
-    /** Hauteur du regard qui, depuis [eyes], mène à ses jambes, le plus haut possible, ou null si rien n'en est à portée. */
-    private fun pitchToLegs(eyes: Vec3, opponent: EntityPlayer): Float? {
+    /**
+     * Le regard qui, depuis [eyes], mène à ses jambes, ou null si rien n'en est à portée. Le milieu de son corps d'abord,
+     * le plus haut possible, puis son bord.
+     *
+     * Le cap compte autant que la hauteur : de biais, un regard vers le milieu peut buter sur la planche d'à côté, et les
+     * coups finiraient par la casser.
+     */
+    private fun aimAtLegs(eyes: Vec3, opponent: EntityPlayer): Look? {
         if (!isAccepted(eyes, opponent)) return null
-        val near = lowest(eyes, opponent)
-        return HEIGHTS.map { Vec3(near.xCoord, opponent.posY + it, near.zCoord) }.firstOrNull { eyes.distanceTo(it) <= REACH && isClear(eyes, it) }?.let {
-            -Math.toDegrees(atan2(it.yCoord - eyes.yCoord, hypot(it.xCoord - eyes.xCoord, it.zCoord - eyes.zCoord))).toFloat()
+        val body = opponent.entityBoundingBox
+        return listOf(HitPoint.nearest(eyes, body), lowest(eyes, opponent)).firstNotNullOfOrNull { near ->
+            HEIGHTS.map { Vec3(near.xCoord, opponent.posY + it, near.zCoord) }.firstOrNull { spot ->
+                val skin = body.expand(EDGE, EDGE, EDGE).calculateIntercept(eyes, spot)?.hitVec ?: spot
+                eyes.distanceTo(skin) <= REACH && isClear(eyes, skin)
+            }
+        }?.let {
+            val x = it.xCoord - eyes.xCoord
+            val z = it.zCoord - eyes.zCoord
+            Look((Math.toDegrees(atan2(z, x)) - 90.0).toFloat(), -Math.toDegrees(atan2(it.yCoord - eyes.yCoord, hypot(x, z))).toFloat())
         }
     }
+
+    private class Look(val yaw: Float, val pitch: Float)
 
     /** Le serveur refuse un coup donné à un joueur caché à plus de trois blocs, mesurés de pieds à pieds, même si l'épée l'atteint. */
     private fun isAccepted(eyes: Vec3, opponent: EntityPlayer): Boolean =

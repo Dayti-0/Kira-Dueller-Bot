@@ -57,6 +57,10 @@ object Camera {
     val shownStopReason: String?
         get() = (read(Hud, "content") as HudContent?)?.stopReason
 
+    /** Le kit écrit dans ce même panneau. */
+    val shownKit: String?
+        get() = (read(Hud, "content") as HudContent?)?.kit
+
     /** Quand les cœurs de la caméra cinématique ont été dessinés pour la dernière fois. */
     val heartsDrawnAt: Long
         get() = read(LifeHud, "drawnAt") as Long

@@ -1,7 +1,6 @@
 package best.spaghetcodes.kira.gui
 
 import best.spaghetcodes.kira.Kira
-import best.spaghetcodes.kira.bot.Bot
 import best.spaghetcodes.kira.core.KeyBindings
 import best.spaghetcodes.kira.core.KiraLog
 import best.spaghetcodes.kira.core.mc
@@ -155,7 +154,7 @@ private class HudEditorScreen(private val parent: GuiScreen?) : KiraScreen() {
 
     override fun drawUi() {
         Hud.draw()
-        editor.draw(mc.displayWidth, mc.displayHeight, hasReason = Bot.stopReason != null)
+        editor.draw(mc.displayWidth, mc.displayHeight, Hud.extraLines)
     }
 
     override fun onKey(key: KeyPress) {

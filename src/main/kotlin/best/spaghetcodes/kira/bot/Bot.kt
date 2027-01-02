@@ -171,6 +171,10 @@ object Bot {
     var match: Match? = null
         private set
 
+    /** Le kit du duel de Blitz en cours ou, dans la salle d'attente, celui que le bot vient de prendre. Null s'il n'en sait rien. */
+    val kit: BlitzKit?
+        get() = match?.kit ?: kitPicker.picked
+
     val phase: Phase
         get() = flow.phase
 

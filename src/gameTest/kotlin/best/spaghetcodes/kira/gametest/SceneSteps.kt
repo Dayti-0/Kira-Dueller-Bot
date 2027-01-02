@@ -557,6 +557,21 @@ suspend fun Steps.blitzPlanks() {
     stopBot()
 }
 
+/** En Blitz aussi : sans flèches ni canne, rester au pied de la tour d'un archer fait perdre en quelques secondes. */
+suspend fun Steps.blitzTower() {
+    scene(BotMode.BLITZ, Scene.TOWER_ARCHER, seconds = 60) { it.swordHits >= 3 }?.let {
+        val arrows = it.arrowsFaced.filter { arrow -> arrow.isOver }
+        val hits = arrows.count { arrow -> arrow.isHit }
+        Report.note("Blitz : sous le tir d'un adversaire perché, sans flèches, touché $hits fois sur ${arrows.size}, ${it.planksUsed} planches")
+        explain(
+            Report.check("Blitz : il ne reste pas au pied d'un adversaire perché", it.underTowerTicks <= 40, "${it.underTowerTicks} ticks"),
+            Report.check("Blitz : il s'abrite de ses flèches derrière des planches", it.planksUsed >= 2, "${it.planksUsed} planches"),
+            Report.check("Blitz : il revient se battre une fois l'adversaire redescendu", it.swordHits >= 3, "${it.swordHits} coups en ${it.seconds} s")
+        )
+    }
+    stopBot()
+}
+
 /** Un Démoniste plein de force frappe deux fois plus fort : le bot court jusqu'à ce que sa potion passe, puis revient. */
 suspend fun Steps.blitzFury() {
     val duel = scene(BotMode.BLITZ, Scene.FURY, seconds = 45) { it.hitsAfterFury >= 3 } ?: return
@@ -882,6 +897,22 @@ suspend fun Steps.spleefChasms() {
         Report.check("Bow Spleef : il ne gaspille pas ses doubles sauts avec $way", game.jumps <= game.chasms + 1, detail)
     }
 }
+
+/** Dans un coin de deux murs, entouré de trous : il doit en sortir, au lieu de pousser sur les murs. */
+suspend fun Steps.spleefCorner() {
+    var farthest = 0.0
+    val start = Rules.BOW_SPLEEF.start
+    val duel = scene(BotMode.BOW_SPLEEF, Scene.SPLEEF_CORNER, seconds = 10) {
+        // Le temps que le jeu le place au départ. Tomber dans un trou n'est pas sortir : seul le sol compte
+        if (it.fightTicks > 10 && mc.thePlayer.onGround) farthest = maxOf(farthest, hypot(mc.thePlayer.posX - start.xCoord, mc.thePlayer.posZ - start.zCoord))
+        farthest > OUT_OF_CORNER
+    } ?: return
+    val detail = "à %.1f blocs du coin en %.1f s".format(farthest, duel.fightTicks / 20f)
+    Report.check("Bow Spleef : il sort d'un coin de murs", farthest > OUT_OF_CORNER && duel.fightTicks <= 120, detail)
+}
+
+/** À cette distance du coin, en blocs, il en est bien sorti. */
+private const val OUT_OF_CORNER = 3.5
 
 /** Les coups n'existent pas en Bow Spleef : même collé par l'adversaire, aucun de ses clics ne doit le toucher. */
 suspend fun Steps.spleefContact() {

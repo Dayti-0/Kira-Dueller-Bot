@@ -53,14 +53,17 @@ class SpleefFloor(private val level: Double = Double.MAX_VALUE, private val read
         return true
     }
 
-    /** Nombre de blocs du sol de hauteur [top] à moins de deux blocs et demi de cet endroit : 25 au plus. */
+    /** Vrai si un joueur peut se poser sur ce bloc : sous un mur, il y a du sol, mais pas de place. */
+    private fun isLanding(x: Int, y: Int, z: Int, ticks: Int): Boolean = isSolid(x, y, z, ticks) && !isSolid(x, y + 1, z) && !isSolid(x, y + 2, z)
+
+    /** Nombre de blocs où se poser, sur le sol de hauteur [top], à moins de deux blocs et demi de cet endroit : 25 au plus. */
     fun roomAround(x: Double, top: Double, z: Double, ticks: Int = 0): Int {
         val y = below(top)
         val centerX = floor(x).toInt()
         val centerZ = floor(z).toInt()
         var count = 0
         for (blockX in centerX - VIEW..centerX + VIEW) for (blockZ in centerZ - VIEW..centerZ + VIEW) {
-            if (isSolid(blockX, y, blockZ, ticks)) count++
+            if (isLanding(blockX, y, blockZ, ticks)) count++
         }
         return count
     }
@@ -73,7 +76,7 @@ class SpleefFloor(private val level: Double = Double.MAX_VALUE, private val read
         var nearest = FAR
         for (blockX in centerX - REACH..centerX + REACH) for (blockZ in centerZ - REACH..centerZ + REACH) {
             val gap = hypot(blockX + 0.5 - x, blockZ + 0.5 - z)
-            if (gap < nearest && isSolid(blockX, y, blockZ, ticks)) nearest = gap
+            if (gap < nearest && isLanding(blockX, y, blockZ, ticks)) nearest = gap
         }
         return nearest
     }

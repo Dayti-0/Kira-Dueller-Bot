@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui.hud
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.core.Settings
 import best.spaghetcodes.kira.gui.icon
@@ -25,18 +26,27 @@ data class HudContent(
     /** Pourquoi le bot s'est arrêté, quand ce n'est pas le joueur qui l'a fait. */
     val stopReason: String?,
     /** Temps de réponse du serveur, ou null tant que le bot ne l'a pas mesuré. */
-    val ping: String? = null
+    val ping: String? = null,
+    /** Le kit joué en Blitz, ou un tiret tant qu'il n'est pas choisi. Null dans les autres modes, et à l'arrêt. */
+    val kit: String? = null
 ) {
+
+    /** Lignes en plus entre l'en-tête et les chiffres. */
+    val extraLines: Int
+        get() = listOfNotNull(kit, stopReason).size
 
     companion object {
         private const val HOUR_MS = 3_600_000f
+
+        /** Un chiffre ou un nom que le bot ne connaît pas encore. */
+        private const val UNKNOWN = "–"
 
         /** Avant, le nombre de victoires par heure n'a pas de sens. */
         private const val MIN_TIME_FOR_PACE_MS = 5 * 60_000L
 
         fun of(
             isRunning: Boolean, mode: BotMode, record: WinLoss, runningMs: Long, clicksPerSecond: Int, hasDetails: Boolean,
-            stopReason: String? = null, pingMs: Long? = null
+            stopReason: String? = null, pingMs: Long? = null, kit: BlitzKit? = null
         ): HudContent {
             val cells = arrayListOf(
                 HudCell(record.wins.toString(), tr("kira.stats.wins")),
@@ -44,13 +54,14 @@ data class HudContent(
                 HudCell(Format.percent(record.winRate), tr("kira.hud.winRate"))
             )
             if (hasDetails) {
-                val pace = if (runningMs < MIN_TIME_FOR_PACE_MS) "–" else Format.number(record.wins * HOUR_MS / runningMs)
+                val pace = if (runningMs < MIN_TIME_FOR_PACE_MS) UNKNOWN else Format.number(record.wins * HOUR_MS / runningMs)
                 cells += HudCell(Format.ratio(record.ratio), tr("kira.hud.ratio"))
                 cells += HudCell(pace, tr("kira.hud.winsPerHour"))
                 cells += HudCell(clicksPerSecond.toString(), tr("kira.hud.clicks"))
             }
             val ping = pingMs?.takeIf { isRunning }?.let { tr("kira.hud.ping", it) }
-            return HudContent(isRunning, mode, Format.duration(runningMs), cells, stopReason, ping)
+            val kitName = if (isRunning && mode == BotMode.BLITZ) kit?.let { tr("kira.kit.${it.key}") } ?: UNKNOWN else null
+            return HudContent(isRunning, mode, Format.duration(runningMs), cells, stopReason, ping, kitName)
         }
     }
 }
@@ -60,7 +71,7 @@ object HudPanel {
 
     private const val WIDTH = 198f
     private const val HEADER_HEIGHT = 27f
-    private const val REASON_HEIGHT = 18f
+    private const val LINE_HEIGHT = 18f
     private const val ROW_HEIGHT = 35f
     private const val BOTTOM = 4f
     private const val CELLS_PER_ROW = 3
@@ -82,17 +93,17 @@ object HudPanel {
     fun scale(pixelWidth: Int, pixelHeight: Int, settings: Settings): Float =
         ScreenScale.of(pixelWidth, pixelHeight) * NORMAL_SCALE * settings.hudScale
 
-    private fun height(hasDetails: Boolean, hasReason: Boolean) =
-        HEADER_HEIGHT + (if (hasReason) REASON_HEIGHT else 0f) + (if (hasDetails) 2 else 1) * ROW_HEIGHT + BOTTOM
+    private fun height(hasDetails: Boolean, extraLines: Int) =
+        HEADER_HEIGHT + extraLines * LINE_HEIGHT + (if (hasDetails) 2 else 1) * ROW_HEIGHT + BOTTOM
 
     /**
      * Place du panneau sur un écran de cette taille, dans ses propres unités. `hudX` et `hudY` partagent
      * l'espace libre : 0 à gauche ou en haut, 1 à droite ou en bas. Il ne sort donc jamais de l'écran.
      *
-     * @param hasReason le panneau a une ligne de plus, qui dit pourquoi le bot s'est arrêté
+     * @param extraLines celles de [HudContent.extraLines], qui agrandissent le panneau
      */
-    fun place(width: Float, height: Float, settings: Settings, hasReason: Boolean = false): Box {
-        val panelHeight = height(settings.hudDetails, hasReason)
+    fun place(width: Float, height: Float, settings: Settings, extraLines: Int = 0): Box {
+        val panelHeight = height(settings.hudDetails, extraLines)
         return Box(
             SCREEN_MARGIN + settings.hudX.coerceIn(0f, 1f) * freeSpace(width, WIDTH),
             SCREEN_MARGIN + settings.hudY.coerceIn(0f, 1f) * freeSpace(height, panelHeight),
@@ -101,9 +112,9 @@ object HudPanel {
     }
 
     /** Déplace le panneau pour que son coin en haut à gauche soit à ce point, ou au plus près. */
-    fun moveTo(x: Float, y: Float, width: Float, height: Float, settings: Settings, hasReason: Boolean = false) {
+    fun moveTo(x: Float, y: Float, width: Float, height: Float, settings: Settings, extraLines: Int = 0) {
         settings.hudX = share(x, freeSpace(width, WIDTH))
-        settings.hudY = share(y, freeSpace(height, height(settings.hudDetails, hasReason)))
+        settings.hudY = share(y, freeSpace(height, height(settings.hudDetails, extraLines)))
     }
 
     private fun freeSpace(screen: Float, panel: Float) = maxOf(0f, screen - panel - 2 * SCREEN_MARGIN)
@@ -125,11 +136,17 @@ object HudPanel {
         }
 
         var cellsY = box.y + HEADER_HEIGHT
+        if (content.kit != null) {
+            val kitY = cellsY + LINE_HEIGHT / 2 - 2f
+            canvas.text(tr("kira.hud.kit"), box.x + 29f, kitY, Theme.SMALL, Theme.TEXT_SOFT)
+            canvas.text(content.kit, box.right - 11f, kitY, Theme.SMALL, Theme.TEXT, Align.RIGHT)
+            cellsY += LINE_HEIGHT
+        }
         if (content.stopReason != null) {
-            val reasonY = cellsY + REASON_HEIGHT / 2 - 2f
+            val reasonY = cellsY + LINE_HEIGHT / 2 - 2f
             canvas.icon(Icon.INFO, box.x + 17f, reasonY, 12f, Theme.WARNING)
             canvas.text(content.stopReason, box.x + 29f, reasonY, LABEL, Theme.WARNING, maxWidth = box.width - 40f)
-            cellsY += REASON_HEIGHT
+            cellsY += LINE_HEIGHT
         }
 
         val cellWidth = (box.width - 12f) / CELLS_PER_ROW

@@ -16,6 +16,7 @@ import best.spaghetcodes.kira.bot.features.HotbarSetup
 import best.spaghetcodes.kira.bot.features.LegStrike
 import best.spaghetcodes.kira.bot.features.LowGround
 import best.spaghetcodes.kira.bot.features.OpponentSources
+import best.spaghetcodes.kira.bot.features.Perch
 import best.spaghetcodes.kira.bot.features.SideShot
 import best.spaghetcodes.kira.bot.features.Standoff
 import best.spaghetcodes.kira.bot.features.WaterBridge
@@ -55,6 +56,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
     private val hole = HoleClimb()
     private val standoff = Standoff(bow, rod, opponentWatch)
     private val cover = Cover(opponentWatch)
+    private val perch = Perch()
     private val lowGround = LowGround()
     private val trust = BowTrust()
     private val setup = HotbarSetup(NEEDED)
@@ -107,7 +109,7 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         get() = buckets.isActive || meal.isRunning || setup.isActive || cover.isBuilding || hole.isRunning
 
     override fun gestures() = super.gestures() + ongoing(
-        "seau" to buckets.isActive, "attend-qu'il-descende" to (isPerched && !standoff.isBesieging), "assiège-sa-tour" to standoff.isBesieging, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
+        "seau" to buckets.isActive, "attend-qu'il-descende" to (isPerched && !standoff.isBesieging && !standoff.isFleeing), "assiège-sa-tour" to standoff.isBesieging, "s'éloigne-de-sa-tour" to standoff.isFleeing, "casse-un-bloc" to breach.isActive, "frappe-les-jambes" to legs.isActive,
         "couvre-sa-source" to buckets.isCovering, "détour" to detour.isRunning, "planches-sur-l'eau" to bridge.isRunning,
         "saut-de-lave" to detour.isLeaping, "pose-un-mur" to cover.isBuilding, "derrière-son-mur" to cover.isHiding,
         "sort-du-trou" to hole.isRunning, "range-la-barre" to setup.isActive, "mange" to meal.isRunning
@@ -282,17 +284,12 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
     // --- L'adversaire est monté sur ses blocs
 
-    private var perchedSince = 0L
-
-    /** Vrai s'il est là-haut depuis un moment : celui qu'un coup a projeté en l'air retombe tout de suite. */
     private val isPerched: Boolean
-        get() = perchedSince != 0L && now() - perchedSince >= PERCH_MS
+        get() = perch.isOccupied
 
     private fun watchPerch(player: EntityPlayer, opponent: EntityPlayer) {
         val wasPerched = isPerched
-        // Plus haut sur le terrain lui-même, il y a un chemin pour le rejoindre
-        val isUp = opponent.posY - player.posY >= PERCH_HEIGHT && (!opponent.onGround || Cover.isUnder(opponent))
-        if (!isUp) perchedSince = 0L else if (perchedSince == 0L) perchedSince = now()
+        perch.update(player, opponent)
         if (!isPerched) standoff.stop()
         else if (!wasPerched) {
             standDown()
@@ -316,7 +313,8 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
         // S'arrêter de contourner le temps de l'hameçon le laisserait contre les planches
         if (rod.isBusy && !bow.isBusy && detour.watches(distance)) return detour.tick(player, opponent, distance, isWaterFine, chase.isHooked) { chase.sway(player, it, distance) }
         if (isBusy() || parry.isActive || Mouse.isRightDown) return false
-        if (cover.tick(player, opponent, distance)) {
+        if (isPerched && !cover.isHiding && standoff.flees(player, opponent, distance)) return true
+        if (cover.tick(player, opponent, distance, isPerched)) {
             detour.stop()
             return true
         }
@@ -419,9 +417,6 @@ class UHC(match: Match, values: ParamValues) : RodBowFighter(match, values, Chas
 
         /** Place à garder avec la lave, en blocs. */
         const val LAVA_MARGIN = 1.5
-
-        const val PERCH_HEIGHT = 2.4
-        const val PERCH_MS = 600L
 
         /** Une régénération presque finie n'empêche pas de manger. */
         const val ENDING_TICKS = 10
