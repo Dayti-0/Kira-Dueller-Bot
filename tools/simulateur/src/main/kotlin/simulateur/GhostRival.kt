@@ -168,6 +168,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
      * sur eux. Dans les duels d'UHC, ce geste est trop rare pour se retrouver assez souvent.
      */
     private fun ambushes(): Boolean {
+        if (Kit.isOp) return spamsBow()
         if (!isAmbushing) {
             if (!isArcher || far !in AMBUSH || hurtAgo < 4 || me.isUsingItem || isFlying || !has(BOW) || Chance.nextDouble() > AMBUSHES) return false
             isAmbushing = true
@@ -180,6 +181,34 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
     private var isAmbushing = false
     private val isArcher = Kit.isClassic && Chance.nextDouble() < ARCHERS
+
+    /**
+     * En OP, deux adversaires sur huit enchaînent les flèches dès que Kira est un peu loin, en reculant : l'arc est presque à fond
+     * à chaque fois, et la flèche suivante s'encoche aussitôt. Une épée qui touche les arrête.
+     */
+    private fun spamsBow(): Boolean {
+        if (!isSpammer || ticks < eatsUntil) return false
+        if (volley == 0) {
+            if (far !in AMBUSH_OP || hurtAgo < 4 || me.isUsingItem || isFlying || !has(BOW) || Chance.nextDouble() > VOLLEYS) return false
+            volley = 1 + Chance.nextInt(VOLLEY_LENGTH)
+            patience = drawOf()
+            pauseUntil = 0
+        }
+        if (!has(BOW) || far < SWORD_RANGE) { volley = 0; isAmbushing = false; return false }
+        me.inventory.currentItem = slotOf(BOW)
+        if (isDrawing && me.itemInUseDuration >= patience) {
+            volley--
+            patience = drawOf()
+            pauseUntil = ticks + VOLLEY_PAUSE.first + Chance.nextInt(VOLLEY_PAUSE.last - VOLLEY_PAUSE.first + 1)
+        }
+        isAmbushing = ticks >= pauseUntil && volley > 0
+        play(isUseDown = isAmbushing, holdsSprint = false) { moveForward = -1f; moveStrafe = done(Ghost.Done.LEFT) * mirror; jump = false }
+        return true
+    }
+    private val isSpammer = Kit.isOp && Chance.nextDouble() < SPAMMERS
+    private var volley = 0
+    private var pauseUntil = 0
+    private fun drawOf() = VOLLEY_DRAW.first + Chance.nextInt(VOLLEY_DRAW.last - VOLLEY_DRAW.first + 1)
 
     /**
      * Sa lave sous les pieds de Kira, aussi souvent que les vrais. Rejouer leurs gestes ne suffirait pas : ils visent un endroit
@@ -465,7 +494,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         var x = him.posX - me.posX
         var z = him.posZ - me.posZ
         val flight = -ln((1 - hypot(x, z) * 0.01 / speed).coerceAtLeast(0.3)) / 0.01
-        val ahead = (flight + LAG_TICKS) * LEAD
+        val ahead = (flight + LAG_TICKS) * if (isSpammer) SPAMMER_LEAD else LEAD
         x += (him.posX - him.prevPosX) * ahead
         z += (him.posZ - him.prevPosZ) * ahead
         val far = hypot(x, z)
@@ -693,6 +722,19 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         val AMBUSH = 6.0..12.0
         const val AMBUSHES = 0.08
         const val AMBUSH_DRAW = 26
+
+        /** L'arc en rafales, en OP : part des adversaires qui le font, quand, combien de flèches, bandées et espacées de combien de ticks. */
+        val SPAMMERS = System.getProperty("spammers")?.toDouble() ?: 0.25
+        val AMBUSH_OP = 5.5..15.0
+        const val VOLLEYS = 0.02
+        const val VOLLEY_LENGTH = 6
+        val VOLLEY_DRAW = 20..28
+        val VOLLEY_PAUSE = 2..6
+        const val SWORD_RANGE = 4.5
+
+        /** Part de la course de Kira que ces adversaires-là devancent : celle qui touche à coup sûr si elle garde le même côté. */
+        const val SPAMMER_LEAD = 0.42
+
         const val SNIPING = 20.0
         const val SNIPERS = 0.2
         const val LAG_TICKS = 9

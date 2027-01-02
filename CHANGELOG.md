@@ -43,12 +43,12 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - La canne tient compte du délai de connexion. Le bot le mesure tout seul à chaque lancer et à chaque coup d'épée, et le suit quand il change.
 - Les flèches ne passent plus sous les pieds d'un adversaire qui saute.
 - De loin, le bot esquive les flèches : il se tourne sur le côté, saute en courant, puis revient sur l'adversaire. Avant, il parait en se décalant à peine.
-- De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, pendant que l'adversaire bande son arc : il baisse l'épée, se tourne et saute de côté en courant pour aller le plus loin possible, puis revient face à lui et pare. Le côté et le moment du départ changent au hasard. S'il peut arriver au contact avant que l'arc soit bandé, il fonce.
+- De plus près, en Classic, OP et Blitz, il esquive aussi les flèches, pendant que l'adversaire bande son arc : il baisse l'épée, se tourne et saute de côté en courant pour aller le plus loin possible, puis revient face à lui et pare. Le côté et le moment du départ changent au hasard. À moins de 14 blocs, il avance en zigzag sans quitter l'adversaire des yeux.
 - Avant de cliquer, le bot regarde ce qu'il vise à cet instant, et non sur la dernière image affichée. Il perdait des coups quand le jeu affichait peu d'images par seconde.
 - De près, le bot vise un peu à l'intérieur du corps de l'adversaire, et là où il sera au prochain tick, en comptant aussi son propre déplacement. Avant, il visait le bord, et beaucoup de coups passaient à côté, surtout en Combo.
 - Une pomme ou une potion ne compte que si elle a vraiment été consommée. En OP, si le repas est coupé, le bot recommence une seconde après.
 - Le bot ne garde plus son viseur sur l'adversaire quand cela ne sert à rien. De loin, si personne n'a d'arc en main, il regarde où il court, en Classic, OP et Blitz.
-- Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux. Tout près d'un arc bandé, le bot bloque en plein saut pour continuer d'avancer.
+- Une flèche impossible à esquiver est parée à l'épée, ce qui divise ses dégâts par deux.
 - Le bot saute les marches dans tous les modes, même quand l'adversaire n'est pas encore visible. Il restait bloqué devant.
 - Sous un plafond de deux blocs de haut, le bot saute sans arrêt en courant : il passe plus vite.
 - Le bot évite le feu allumé au briquet, dans tous les modes : il le contourne, saute par-dessus ou en sort. Il ne sautait qu'en OP, et souvent trop tôt.
@@ -104,7 +104,7 @@ Le mod est réécrit : nouveau menu, nouveau moteur de combat, nouvel apprentiss
 - En UHC, repoussé hors de la bordure du monde, le bot y mangeait ou contournait une flaque en perdant un cœur par seconde, ou restait figé au bord : le jeu y met des blocs invisibles, qu'il prenait pour des murs. Il rentre maintenant d'abord.
 - En UHC, le bot sortait sa hache contre un bloc du terrain posé sur une marche, alors qu'elle ne le casse presque pas. Il ne casse plus que les planches, et fait le tour du reste, même quand il faut monter pour cela.
 - Le bot frappait parfois avec sa canne quand l'adversaire arrivait sur lui avant l'hameçon. Il reprend maintenant l'épée dès qu'il est à portée, et ne clique jamais la canne en main. Il ne la garde plus trois secondes contre un adversaire qui s'enfuit.
-- Face à un adversaire qui enchaîne des flèches à peine bandées, le bot parait trop tard, et deux flèches sur trois le touchaient de près. Il retient le temps que l'adversaire met à tirer, et avance alors en changeant de côté.
+- Face à un adversaire qui enchaîne les flèches de près, le bot courait tout droit ou parait trop tard, et deux flèches sur trois le touchaient. Il croyait pouvoir arriver avant le tir, alors que l'adversaire recule en tirant. Il avance maintenant en zigzag, et change de côté au hasard.
 - En UHC, Classic, OP et Blitz, le bot restait presque sur place en bandant son arc. Il saute maintenant de côté, comme en Bow.
 - En UHC et en Blitz, le bot contourne l'eau versée par l'adversaire, ou en sort au plus court. Avant, il avançait contre le courant, presque sur place.
 - Avec un ping élevé, il mangeait parfois deux pommes de suite en UHC et en Blitz, faute d'avoir vu l'effet de la première.

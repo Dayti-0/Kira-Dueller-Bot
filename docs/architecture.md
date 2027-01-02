@@ -266,7 +266,7 @@ Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son dem
 
 `SideShot` fait tirer en saut de côté dans les modes où l'adversaire a aussi une épée : bander l'arc ralentit cinq fois, sauf en l'air. Face à un archer, dès 10 blocs. Face à un adversaire qui accourt sans arc, le saut ne ferait que retarder la flèche : dès 20 blocs seulement, sauf en UHC, où il ne coûte rien.
 
-`ArrowDefence` protège des flèches de l'adversaire dans ces mêmes modes. `OpponentWatch.usualDrawMs` retient combien de temps il a bandé son arc pour son dernier tir. À moins de 0,8 seconde, il enchaîne des flèches faibles : la parade arriverait trop tard, et le bot avance en changeant de côté au hasard. Entre 4 et 8 blocs, une flèche sur deux le touche alors, au lieu de trois sur quatre en simulation.
+`ArrowDefence` protège des flèches de l'adversaire dans ces mêmes modes. À moins de 14 blocs, le bot avance en zigzag tant que l'arc se bande, et change de côté au hasard toutes les 0,4 à 0,8 seconde. La flèche arrive deux ou trois ticks après son départ : il n'aurait pas le temps de réagir, et la parade viendrait trop tard. Il fonçait auparavant tout droit quand il pensait arriver avant le tir, puis bloquait en sautant. Mais un archer recule en tirant, et le rattraper prenait trop longtemps : dans un vrai duel d'OP, 14 flèches sur 19 l'ont touché, la plupart ainsi. Contre un adversaire simulé qui joue comme celui-là, le zigzag fait passer de 72 à 36 % les flèches qui touchent entre 4,5 et 10 blocs, et gagne environ un point et demi de victoires, sur 4 200 duels par version. En UHC et en Classic, il ne change pas les victoires. Essayé sans rien gagner : parer dès 0,8 seconde à moins de sept blocs, sauter de côté en parant, zigzaguer jusqu'à 3,5 blocs, lancer la canne en zigzaguant.
 
 `RodCaster` rend l'épée dès que l'adversaire est à portée, même si l'hameçon vole encore, et `Mouse` ne clique jamais la canne en main : ce coup ne blesse pas, et protège l'adversaire du suivant.
 
@@ -337,27 +337,29 @@ Deux différences restent : les fantômes touchent un peu moins souvent à l'ép
 
 #### En Classic et en OP
 
-Ces modes n'ont que six et deux duels enregistrés. Leurs adversaires sont dans `fantomes-classic.gz` et `fantomes-op.gz`, faits avec le même `fantomes.py`. Un duel simulé sur deux en Classic, et un sur quatre en OP, se joue contre l'un d'eux ; les autres, contre un adversaire d'UHC qui reçoit l'équipement et le terrain du mode. De près, chacun puise d'abord dans les gestes des joueurs du mode. Trois réflexes viennent de ces duels et s'écrivent à la main :
+Ces modes n'ont que douze et huit duels enregistrés. Leurs adversaires sont dans `fantomes-classic.gz` et `fantomes-op.gz`, faits avec le même `fantomes.py`. Un duel simulé sur deux se joue contre l'un d'eux, ou tous avec `-Dlocals=1` ; les autres, contre un adversaire d'UHC qui reçoit l'équipement et le terrain du mode. De près, chacun puise d'abord dans les gestes des joueurs du mode. Quatre réflexes viennent de ces duels et s'écrivent à la main :
 
 - en Classic, quatre joueurs sur six attendent le bot l'arc bandé, entre deux échanges, et lâchent la flèche quand il arrive sur eux. Elle touche quatre fois sur cinq, et les flèches coûtent ainsi plus d'un quart de la vie que perd le bot ;
 - hors de l'UHC, près d'un joueur sur deux s'écarte en voyant partir une flèche ;
-- en OP, l'adversaire mange quatre ou cinq pommes en or, vers neuf points de vie, dès que le bot est un peu loin. Ses potions agissent toutes seules. Un adversaire sur deux pose aussi du feu devant le bot avec son briquet. Celui du bot n'atteint qu'un adversaire sur deux, parce que les gestes rejoués ne savent pas l'éviter.
+- en OP, l'adversaire mange quatre ou cinq pommes en or, vers neuf points de vie, dès que le bot est un peu loin. Ses potions agissent toutes seules. Un adversaire sur deux pose aussi du feu devant le bot avec son briquet. Celui du bot n'atteint qu'un adversaire sur deux, parce que les gestes rejoués ne savent pas l'éviter ;
+- en OP, deux adversaires sur huit enchaînent les flèches dès que le bot est à plus de cinq blocs, en reculant. Chacune est bandée à fond, une seconde ou un peu plus, et la suivante s'encoche aussitôt. `-Dspammers=1` leur donne à tous cette habitude, `-Dspammers=0` à aucun.
 
-Comparés avec le Kira du jour des vrais duels, et toujours par minute :
+Comparés aux vrais, et toujours par minute :
 
-| | 6 vrais Classic | 198 simulés | 2 vrais OP | 90 simulés |
+| | 12 vrais Classic | 120 simulés | 8 vrais OP | 90 simulés |
 |---|---|---|---|---|
-| Durée | 24 s | 23 s | 73 s | 51 s |
-| Vie perdue par le bot | 31 | 35 | 31 | 43 |
-| Vie perdue par l'adversaire | 47 | 50 | 64 | 75 |
-| Coups d'épée reçus par le bot | 9 | 9 | 17 | 22 |
-| Flèches reçues par le bot | 5,4 | 4,9 | 0,4 | 1,3 |
-| Hameçons reçus par le bot | 7,5 | 10 | 11,5 | 11 |
-| Brûlures reçues par le bot | 0 | 0 | 6 | 4 |
-| Coups d'épée reçus par l'adversaire | 16 | 18,5 | 32,5 | 39 |
-| Hameçons reçus par l'adversaire | 7 | 7,5 | 5 | 9 |
+| Duels gagnés par le bot | 92 % | 87 % | 75 % | 71 % |
+| Durée | 22 s | 27 s | 72 s | 63 s |
+| Vie perdue par le bot | 29 | 26 | 40 | 47 |
+| Vie perdue par l'adversaire | 54 | 46 | 55 | 60 |
+| Coups d'épée reçus par le bot | 9 | 6 | 18 | 15 |
+| Flèches reçues par le bot | 4,5 | 3,7 | 3,6 | 2,7 |
+| Hameçons reçus par le bot | 7 | 9 | 14 | 11 |
+| Brûlures reçues par le bot | 0 | 0 | 5 | 2 |
+| Coups d'épée reçus par l'adversaire | 17 | 16 | 26 | 31 |
+| Hameçons reçus par l'adversaire | 7 | 13 | 9 | 12 |
 
-Le Classic est donc crédible. L'OP l'est pour les gestes, mais deux duels, tous deux gagnés, ne disent pas à quel point les adversaires y sont forts : n'y croire que les écarts nets, et les vérifier avec plusieurs valeurs de `-Dstyle=strength=…`.
+Le Classic est crédible. L'OP se joue ici avec `-Dstyle=strength=1.8`, qui donne à ces adversaires la force des vrais. Huit duels restent peu : n'y croire que les écarts nets, et les vérifier avec plusieurs valeurs de `strength`.
 
 ### Les options
 
