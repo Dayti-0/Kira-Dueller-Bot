@@ -91,8 +91,11 @@ class SwordGuard(private val delay: HitDelay, private val expectsChain: Boolean 
          */
         const val EARLY_MS = 100L
 
-        /** Le jeu ignore les clics tant que l'épée est levée, et encore pendant le tick où elle se baisse. */
-        const val RELEASE_MS = 50L
+        /**
+         * Le jeu ignore les clics tant que l'épée est levée, et encore pendant le tick où elle se baisse. Un tick de plus, car
+         * la protection finit souvent un peu plus tôt : dans de vrais duels, Kira perdait un demi-tick à chaque coup d'un enchaînement.
+         */
+        const val RELEASE_MS = 100L
 
         /** Au-delà, l'adversaire est repoussé trop loin pour rendre le coup. */
         const val HOLD_MS = 250L

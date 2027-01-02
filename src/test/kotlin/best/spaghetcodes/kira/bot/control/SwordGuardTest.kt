@@ -55,9 +55,9 @@ class SwordGuardTest {
     }
 
     @Test
-    fun `it comes down one tick before the next hit counts`() {
+    fun `it comes down two ticks before the next hit counts`() {
         hit()
-        pass(300)
+        pass(250)
         assertTrue(isUp(parriesNow = true, canStrike = true))
         pass(50)
         assertFalse(isUp(parriesNow = true, canStrike = true))
