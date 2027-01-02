@@ -54,6 +54,22 @@ class LavaMapTest {
         assertTrue(path!!.none { it.to.z == 0 && abs(it.to.x) <= 3 })
     }
 
+    @Test
+    fun `stops in sight of the goal instead of right behind the wall`() {
+        val map = LavaMap { x, z -> if (z == 0 && abs(x) <= 3) Ground.WALL else Ground.FREE }
+        assertTrue(map.path(0.5, -4.5, 0.5, 1.5) { 3.0 }!!.all { it.to.z < 0 })
+        val path = map.path(0.5, -4.5, 0.5, 1.5, isInSight = true) { 3.0 }!!
+        val end = path.last().to
+        assertFalse(map.isWallOnWay(end.centerX, end.centerZ, 0.5, 1.5, -0.3))
+    }
+
+    @Test
+    fun `finds no place in sight of a goal walled in`() {
+        val map = LavaMap { x, z -> if (maxOf(abs(x), abs(z)) == 1) Ground.WALL else Ground.FREE }
+        assertNull(map.path(0.5, -9.5, 0.5, 0.5, isInSight = true) { 3.0 })
+        assertNotNull(map.path(0.5, -9.5, 0.5, 0.5) { 3.0 })
+    }
+
     /** Une source d'eau sur du plat s'étale de sept blocs. */
     private fun water(halfWidth: Int) = LavaMap { x, z ->
         if (abs(x) > halfWidth) Ground.WALL else if (abs(x) + abs(z) <= 7) Ground.WATER else Ground.FREE

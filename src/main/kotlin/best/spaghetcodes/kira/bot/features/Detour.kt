@@ -97,14 +97,18 @@ class Detour {
         searchedAt = Clock.now()
         path = emptyList()
         isClimbing = false
-        if (distance <= LavaMap.REACHED + 0.5 || distance > MAX_DISTANCE) return hold()
+        if (distance > MAX_DISTANCE) return hold()
+        // Tout près mais derrière un mur, il resterait à pousser dessus
+        val isClose = distance <= LavaMap.REACHED + 0.5
+        if (isClose && player.canEntityBeSeen(opponent)) return hold()
         val ground = WorldUtils.groundBelow(player)
-        if (searchAroundWall(player, opponent, distance, mapAround(player, ground, STEP))) return
+        if (searchAroundWall(player, opponent, distance, isClose, mapAround(player, ground, STEP))) return
         // Un bloc posé sur une marche : monter à côté plutôt que de rester devant
-        if (searchAroundWall(player, opponent, distance, mapAround(player, ground, CLIMB, climbsPlanks = false))) {
+        if (searchAroundWall(player, opponent, distance, isClose, mapAround(player, ground, CLIMB, climbsPlanks = false))) {
             isClimbing = true
             return
         }
+        if (isClose) return hold()
         val map = mapAround(player, ground, CLIMB)
         this.map = map
         if (!map.isLavaOnWay(player.posX, player.posZ, opponent.posX, opponent.posZ, 0.0)) {
@@ -125,19 +129,24 @@ class Detour {
      * mur ou sauter dessus laisserait frapper l'adversaire. Même quand il le voit déjà : foncer droit sur lui le ferait
      * buter contre le coin.
      */
-    private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, map: LavaMap): Boolean {
+    private fun searchAroundWall(player: EntityPlayer, opponent: EntityPlayer, distance: Float, isClose: Boolean, map: LavaMap): Boolean {
         // Le mur auquel l'adversaire est adossé ne barre rien
         val share = (1 - BEHIND / distance).coerceAtLeast(0.0)
         val nearX = player.posX + (opponent.posX - player.posX) * share
         val nearZ = player.posZ + (opponent.posZ - player.posZ) * share
-        if (!map.isWallOnWay(player.posX, player.posZ, nearX, nearZ, 0.0)) return false
-        val around = map.path(player.posX, player.posZ, opponent.posX, opponent.posZ) { LEAP_COST }.orEmpty()
-        val length = around.sumOf { hypot(it.to.centerX - it.from.centerX, it.to.centerZ - it.from.centerZ) }
-        if (around.isEmpty() || length > distance * MAX_STRETCH + MAX_EXTRA) return false
+        if (!isClose && !map.isWallOnWay(player.posX, player.posZ, nearX, nearZ, 0.0)) return false
+        // Là où il le touchera ou, s'il est enfermé, au pied de son mur
+        val around = (if (isClose) listOf(true) else listOf(true, false)).firstNotNullOfOrNull { isInSight ->
+            map.path(player.posX, player.posZ, opponent.posX, opponent.posZ, isInSight) { LEAP_COST }
+                ?.takeIf { it.isNotEmpty() && lengthOf(it) <= distance * MAX_STRETCH + MAX_EXTRA }
+        } ?: return false
         this.map = map
         path = around
         return true
     }
+
+    private fun lengthOf(path: List<LavaMap.Step>): Double =
+        path.sumOf { hypot(it.to.centerX - it.from.centerX, it.to.centerZ - it.from.centerZ) }
 
     /**
      * L'eau versée par l'adversaire : contre le courant, le bot n'avance presque plus. Il en sort au plus court, ou la
@@ -174,7 +183,8 @@ class Detour {
         val feet = floor(ground + 0.01).toInt()
         return when {
             willBeLava(x, z) { cellX, cellZ -> reaches.getOrPut(BlockPos(cellX, 0, cellZ)) { reachAt(cellX, feet, cellZ) } } -> Ground.LAVA
-            (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } -> Ground.WATER
+            // Une planche posée au-dessus de l'eau barre le passage
+            (0..1).any { mc.theWorld.getBlockState(BlockPos(x, feet + it, z)).block in WATERS } && !WorldUtils.isFloor(x, feet + 1, z) -> Ground.WATER
             WorldUtils.floorAt(player, x, z, ground, climb, MAX_DROP) == null -> Ground.WALL
             else -> Ground.FREE
         }

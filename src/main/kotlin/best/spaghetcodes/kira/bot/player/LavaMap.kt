@@ -74,9 +74,13 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
     /**
      * Le chemin le moins cher jusqu'à [REACHED] blocs du but, ou null s'il n'y en a pas.
      *
+     * @param isInSight vrai pour n'arriver que là où aucun mur ne sépare du but : à deux blocs de lui, derrière une planche,
+     * rien ne le touche
      * @param leapCost prix, en blocs, d'un saut au-dessus de la lave qui retombe sur cette case
      */
-    fun path(fromX: Double, fromZ: Double, toX: Double, toZ: Double, leapCost: (Cell) -> Double): List<Step>? {
+    fun path(
+        fromX: Double, fromZ: Double, toX: Double, toZ: Double, isInSight: Boolean = false, leapCost: (Cell) -> Double
+    ): List<Step>? {
         val start = Cell(floor(fromX).toInt(), floor(fromZ).toInt())
         val columns = floor(minOf(fromX, toX)).toInt() - DETOUR..floor(maxOf(fromX, toX)).toInt() + DETOUR
         val rows = floor(minOf(fromZ, toZ)).toInt() - DETOUR..floor(maxOf(fromZ, toZ)).toInt() + DETOUR
@@ -90,7 +94,7 @@ class LavaMap(private val groundAt: (x: Int, z: Int) -> Ground) {
         while (open.isNotEmpty()) {
             val cell = open.poll().first
             if (!closed.add(cell)) continue
-            if (remaining(cell) == 0.0) return unwind(steps, cell)
+            if (remaining(cell) == 0.0 && !(isInSight && isWallOnWay(cell.centerX, cell.centerZ, toX, toZ, -HALF_BODY))) return unwind(steps, cell)
             for (step in stepsFrom(cell)) {
                 val next = step.to
                 if (next in closed || next.x !in columns || next.z !in rows) continue
