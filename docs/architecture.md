@@ -191,7 +191,9 @@ Sur un grand terrain, il compare dix virages et prend celui qui laisse le plus d
 - **Les clics** partent quand l'intégrale de la cadence atteint 1. La moyenne est donc juste, alors que le jeu n'agit que tous les 50 ms. Le retard n'est jamais rattrapé : au plus un clic par tick.
 - **L'avance.** Quand l'adversaire est au bout de l'épée et n'est plus protégé, le clic part tout de suite, sans attendre la cadence, et recommence à chaque tick jusqu'à ce que le coup porte. `ClickReserve` compte ces clics : au plus trois d'avance, et la moyenne reste à la cadence réglée. Avec une cadence de départ de 1, c'est le plus gros gain trouvé en simulation : 79 % de victoires au lieu de 74 % contre les vrais adversaires rejoués en UHC, et 7 à 16 points de plus dans les autres modes, contre des adversaires inventés.
 
-`Mouse` s'en sert si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
+Avant de décider, `Mouse` redemande au jeu ce que le bot vise (`EntityRenderer.getMouseOver`), comme le jeu le fait lui-même avant de traiter les clics d'un joueur. Sinon, le bot se fierait à la dernière image affichée, donc à des places un peu anciennes : en simulation, cela lui coûtait 1,5 point de victoires en UHC à soixante images par seconde, et près de 3 à trente.
+
+`Mouse` se sert de `ClickCadence` si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
 
 ## Z-tap et choix des coups
 
