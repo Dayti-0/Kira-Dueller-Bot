@@ -58,17 +58,21 @@ class Ground:
             self.limits[cell] = min(limit, self.limits.get(cell, 999))
 
     def heights(self):
-        """Une hauteur par case, à partir de la plus basse. Une case jamais vue prend celle de la plus proche."""
-        known = np.full((SIZE, SIZE), np.nan)
-        for cells in (self.limits, self.sure):
+        """
+        Une hauteur par case, à partir de la plus basse. Une case dont la hauteur n'est pas sûre prend celle de la plus proche,
+        sans dépasser sa limite : prendre la limite elle-même ferait un mur de chaque endroit vu pendant un saut.
+        """
+        known, most = np.full((SIZE, SIZE), np.nan), np.full((SIZE, SIZE), 999)
+        for cells, grid in ((self.limits, most), (self.sure, known)):
             for (x, z), top in cells.items():
                 if abs(x) <= HALF and abs(z) <= HALF:
-                    known[z + HALF, x + HALF] = top
+                    grid[z + HALF, x + HALF] = top
         zs, xs = np.nonzero(~np.isnan(known))
         values = known[zs, xs]
         out = np.empty((SIZE, SIZE), int)
         for z in range(SIZE):
             out[z] = values[((zs[:, None] - z) ** 2 + (xs[:, None] - np.arange(SIZE)) ** 2).argmin(0)]
+        out = np.where(np.isnan(known), np.minimum(out, most), out)
         return np.clip(out - self.level, -8, 12).astype('i1')
 
 

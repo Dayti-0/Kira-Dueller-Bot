@@ -81,7 +81,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (mustSearch(look)) search(look)
         seesSide()
         aim()
-        if (heals() || douses()) return
+        if (heals() || douses() || ambushes()) return
         val isHolding = hold()
         act(isHolding)
     }
@@ -118,7 +118,30 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         return true
     }
 
+    /**
+     * En Classic, quatre adversaires sur six attendent Kira l'arc bandé, entre deux échanges, et lâchent la corde quand elle arrive
+     * sur eux. Dans les duels d'UHC, ce geste est trop rare pour se retrouver assez souvent.
+     */
+    private fun ambushes(): Boolean {
+        if (!isAmbushing) {
+            if (!isArcher || far !in AMBUSH || hurtAgo < 4 || me.isUsingItem || isFlying || !has(BOW) || Chance.nextDouble() > AMBUSHES) return false
+            isAmbushing = true
+        }
+        val drawn = if (isDrawing) me.itemInUseDuration else 0
+        isAmbushing = drawn < AMBUSH_DRAW && (drawn < POINT_BLANK_DRAW || far > POINT_BLANK) && has(BOW)
+        me.inventory.currentItem = slotOf(BOW)
+        play(isUseDown = isAmbushing, holdsSprint = false) { moveForward = 0f; moveStrafe = done(Ghost.Done.LEFT) * mirror; jump = false }
+        return true
+    }
+    private var isAmbushing = false
+    private val isArcher = Kit.isClassic && Chance.nextDouble() < ARCHERS
+
     private fun done(field: Int) = source.get(field, row)
+    private val far get() = hypot(him.posX - me.posX, him.posZ - me.posZ)
+
+    /** En Classic, il lâche sa flèche au moment où Kira arrive sur lui. Peu tirent de loin : il n'y en a que cinq. */
+    private val isPointBlank get() = Kit.isClassic && isDrawing && far < POINT_BLANK && me.itemInUseDuration >= POINT_BLANK_DRAW
+    private val snipes = Kit.isClassic && Chance.nextDouble() < SNIPERS
 
     // --- Ce qu'il voit
 
@@ -135,6 +158,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         Items.water_bucket -> WATER
         Items.bucket -> EMPTY
         Items.diamond_axe -> AXE
+        Items.flint_and_steel -> FLINT
         Item.getItemFromBlock(Blocks.planks) -> PLANKS
         else -> OTHER
     }
@@ -206,7 +230,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (ticks < eatsUntil || done(Ghost.Seen.ITEM) in BUCKETS && since < LONGEST) return false
         if (since < SHORTEST) return false
         // Une flèche encochée part, sauf si Kira arrive sur lui
-        if (isDrawing && hypot(him.posX - me.posX, him.posZ - me.posZ) > TOO_CLOSE && me.itemInUseDuration < LONGEST_DRAW) return false
+        if (isDrawing && (Kit.isClassic || far > TOO_CLOSE) && me.itemInUseDuration < LONGEST_DRAW) return false
         // Un lancer préparé part : la canne sort, et l'hameçon suit un ou deux ticks plus tard
         if (since < LONGEST && (row..minOf(row + CAST_TICKS, source.size - 1)).any { source.get(Ghost.Done.ACT, it) == Ghost.CAST }) return false
         if (hurtAgo <= 1 || hisHurtAgo <= 1) return true
@@ -215,7 +239,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     }
 
     private fun search(look: Look) {
-        val canHold = BooleanArray(11, ::has)
+        val canHold = BooleanArray(KINDS, ::has)
         val life = me.health + me.absorptionAmount
         val found = Best()
         // Le moment présent a l'avantage : changer d'idée à tout instant ne ressemble à personne
@@ -225,6 +249,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
             val base = other.looks.base(look, at, found.worst - malus) + malus
             if (base >= found.worst) return
             val item = wanted(other, at + 1)
+            // Avec cinq flèches, l'arc ne sert pas comme en UHC : en Classic, la corde se tend surtout quand Kira arrive
+            if (item == BOW && !other.isLocal) return
             if (!canHold[item] || item == APPLE && life - other.get(Ghost.Seen.LIFE, at) / 10f > WOUNDED) return
             for (m in MIRRORS) {
                 val cost = base + other.looks.sides(look, at, m)
@@ -233,8 +259,11 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         }
         for (at in 0 until ghost.size) visit(ghost, at, 0f)
         repeat(OTHERS) {
-            val other = Ghost.all[Chance.nextInt(Ghost.all.size)]
-            if (other !== ghost) visit(other, Chance.nextInt(other.size), if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
+            // Ce que font les joueurs du mode simulé passe avant : leur équipement est le même. De loin, ils sont trop peu : tous
+            // joueraient comme le seul d'entre eux qui s'est arrêté en chemin.
+            val pool = if (Ghost.locals.isNotEmpty() && it % 2 == 0 && (far < LOCAL_RANGE || heldKind == BOW)) Ghost.locals else Ghost.all
+            val other = pool[Chance.nextInt(pool.size)]
+            if (other !== ghost) visit(other, Chance.nextInt(other.size), if (other.isLocal && !ghost.isLocal && far < LOCAL_RANGE) LOCAL_MALUS else if (other.beatKira == ghost.beatKira) STRANGER_MALUS else STRANGER_MALUS * 2)
         }
         found.pick()?.let { (_, other, at, side) ->
             if (other === source && at == row) { since = 0; return }
@@ -311,7 +340,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private val isDrawing get() = heldKind == BOW && me.isUsingItem
 
     /** Il va lâcher sa flèche dans les ticks qui viennent. */
-    private fun isShootingSoon() = isDrawing && (row..minOf(row + AIM_TICKS, source.size - 1)).any { source.get(Ghost.Done.USE, it) == 0 }
+    private fun isShootingSoon() = isDrawing && (isAmbushing || (row..minOf(row + AIM_TICKS, source.size - 1)).any { source.get(Ghost.Done.USE, it) == 0 })
 
     /**
      * Le regard qui mène la flèche là où Kira sera. Rejouer l'écart de visée d'un autre moment ne suffirait pas : il dépend de
@@ -368,7 +397,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private fun wanted(from: Ghost, at: Int) = from.get(Ghost.Seen.ITEM, if (from.get(Ghost.Done.ACT, at) == Ghost.POUR) maxOf(0, at - 1) else at)
 
     private fun slotOf(kind: Int): Int = if (kind == OTHER) Kit.SWORD else (0..8).firstOrNull { kind(me.inventory.mainInventory[it]) == kind } ?: -1
-    private fun has(kind: Int) = slotOf(kind) >= 0
+    private fun has(kind: Int) = slotOf(kind) >= 0 && (kind != BOW || Kit.isUhc || Kit.arrowSlot(me.inventory.mainInventory) >= 0)
 
     private fun act(isHolding: Boolean) {
         val kind = heldKind
@@ -377,9 +406,9 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         when (kind) {
             SWORD -> { uses = done(Ghost.Done.USE) == 1; if (clicks && !uses && !me.isUsingItem) strikes() }
             ROD -> if (done(Ghost.Done.ACT) == Ghost.CAST && !isFlying) casts()
-            BOW -> uses = done(Ghost.Done.USE) == 1
+            BOW -> uses = done(Ghost.Done.USE) == 1 && (me.isUsingItem || Kit.isUhc || far < SNIPING || snipes) && !isPointBlank
             APPLE -> uses = eats()
-            PLANKS -> uses = clicks
+            PLANKS, FLINT -> uses = clicks
             LAVA, WATER, EMPTY -> if (isHolding && done(Ghost.Done.ACT) == Ghost.POUR) rightClick()
             AXE, HEAD -> {}
         }
@@ -409,6 +438,16 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         landsAt = ticks + 1 + (ln((1 - far * 0.08 / 1.5).coerceAtLeast(0.2)) / ln(0.92)).roundToInt()
     }
 
+    /** Un pas de côté se décide trop vite pour se retrouver par ressemblance. */
+    override fun arrowAppears(id: Int, owner: ServerPlayer, x: Double, y: Double, z: Double, mx: Double, my: Double, mz: Double) {
+        super.arrowAppears(id, owner, x, y, z, mx, my, mz)
+        if (owner === self || Kit.isUhc || far < DODGE_FROM || Chance.nextDouble() > DODGE) return
+        dodgeUntil = ticks + (far / 2.6).roundToInt() + 2
+        dodgeSide = if (Chance.nextDouble() < 0.5) 1 else -1
+    }
+    private var dodgeUntil = 0
+    private var dodgeSide = 1
+
     private fun strikes() {
         me.swingItem()
         if (lookedAt(me, him, 1f)?.entityHit !== him) return
@@ -431,6 +470,7 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         if (hisHurtAgo < CHASE_TICKS && hurtAgo > 3 && heldKind <= ROD && chases) { forward = 1; if (me.onGround || hurtAgo > 8) sprintsOn = true }
         // Lâcher la course : le jeu ne l'arrête que si la touche « avancer » se relève
         if (me.isSprinting && !sprintsOn && forward > 0) forward = 0
+        if (ticks < dodgeUntil) left = dodgeSide
         stuck = if (me.isCollidedHorizontally && (forward != 0 || left != 0)) stuck + 1 else 0
         if (stuck > STUCK_TICKS) { val way = wayOut(); forward = way.first; left = way.second }
         val escape = if (isLava(0.0, 0.0)) outOfLava() else null
@@ -474,6 +514,8 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
     private companion object {
         const val SWORD = 0; const val ROD = 1; const val BOW = 2; const val APPLE = 3; const val HEAD = 4; const val PLANKS = 5
         const val LAVA = 6; const val AXE = 7; const val OTHER = 8; const val WATER = 9; const val EMPTY = 10
+        const val FLINT = 11
+        const val KINDS = 13
         val BUCKETS = setOf(LAVA, WATER, EMPTY)
         val MIRRORS = floatArrayOf(1f, -1f)
         val ALL_WAYS = (-1..1).flatMap { f -> (-1..1).map { f to it } } - (0 to 0)
@@ -507,6 +549,14 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         /** À l'arc : il ne lâche pas une flèche encochée, sauf si Kira est tout près. */
         const val TOO_CLOSE = 4.0
         const val LONGEST_DRAW = 45
+        const val POINT_BLANK_DRAW = 14
+        const val POINT_BLANK = 4.5
+        const val ARCHERS = 0.67
+        val AMBUSH = 6.0..12.0
+        const val AMBUSHES = 0.08
+        const val AMBUSH_DRAW = 26
+        const val SNIPING = 20.0
+        const val SNIPERS = 0.2
         const val LAG_TICKS = 9
 
         /** Part de la course de Kira qu'il devance à l'arc, et ses erreurs de visée, en degrés : de quoi toucher une flèche sur deux de près, une sur trois de loin. */
@@ -528,6 +578,12 @@ class GhostRival(server: Server, self: ServerPlayer, world: WorldClient, private
         /** Moments tirés des autres duels à chaque recherche, et ce qui leur manque pour valoir un des siens. */
         const val OTHERS = 1500
         const val STRANGER_MALUS = 1.5f
+        const val LOCAL_MALUS = 0.5f
+        const val LOCAL_RANGE = 14.0
+
+        /** Chance de s'écarter d'une flèche de Kira en la voyant partir, et de combien de ticks de course. */
+        const val DODGE = 0.45
+        const val DODGE_FROM = 7.0
         const val KEPT = 6
 
         const val SETTLE = 0.7

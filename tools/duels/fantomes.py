@@ -25,9 +25,9 @@ OWN_PLACE = 2       # sa main suit ce qu'il voit avec un peu de retard
 OWN_GESTURE = 2     # un objet sorti se voit avant le pas fait au même moment
 EYES = 1.62
 CHEST = 1.0
-SWORD, ROD, BOW, APPLE, HEAD, PLANKS, LAVA, AXE, OTHER, WATER, EMPTY = range(11)
+SWORD, ROD, BOW, APPLE, HEAD, PLANKS, LAVA, AXE, OTHER, WATER, EMPTY, FLINT, FLASK = range(13)
 KINDS = (('sword', SWORD), ('fish', ROD), ('bow', BOW), ('apple', APPLE), ('skull', HEAD), ('wood', PLANKS), ('stone', PLANKS),
-         ('log', PLANKS), ('cobble', PLANKS), ('bucketLava', LAVA), ('bucketWater', WATER), ('bucket', EMPTY), ('hatchet', AXE))
+         ('log', PLANKS), ('cobble', PLANKS), ('bucketLava', LAVA), ('bucketWater', WATER), ('bucket', EMPTY), ('hatchet', AXE), ('flint', FLINT), ('potion', FLASK))
 BUCKETS = (LAVA, WATER, EMPTY)
 CAST, POUR = 1, 2
 JITTER = 2
@@ -35,6 +35,7 @@ LIFTED = 7
 CALM = 0.08
 MY_JUMPS, HIS_JUMPS = 0.16, 0.32    # ceux de Kira, les siens
 FIELDS = 28
+SHORTEST = 200     # ticks : un duel de Classic se finit parfois en quinze secondes
 SCRATCH = 0.3      # une baisse de vie plus petite vient de l'arrondi
 DOUBT = 0.5        # minutes de duel moyen ajoutées à chacun, pour juger son niveau
 DIRECTIONS = [(f, s) for f in (-1, 0, 1) for s in (-1, 0, 1)]
@@ -168,7 +169,7 @@ def since_near(hit, i):
 def rows(duel):
     """Une ligne par tick : d'abord ce que voyait l'adversaire, puis ce qu'il faisait."""
     t = [x for x in duel.ticks if x.him]
-    if len(t) < 300:
+    if len(t) < SHORTEST:
         return None
     t = even(t)
     n = len(t)

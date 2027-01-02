@@ -253,7 +253,7 @@ abstract class Client(protected val server: Server, val self: ServerPlayer, val 
         if (hook.angler.fishEntity === hook) hook.angler.fishEntity = null
     }
 
-    fun arrowAppears(id: Int, owner: ServerPlayer, x: Double, y: Double, z: Double, mx: Double, my: Double, mz: Double) {
+    open fun arrowAppears(id: Int, owner: ServerPlayer, x: Double, y: Double, z: Double, mx: Double, my: Double, mz: Double) {
         val arrow = EntityArrow(world)
         arrow.shootingEntity = if (owner === self) me else him
         arrow.setPosition(x, y, z)
