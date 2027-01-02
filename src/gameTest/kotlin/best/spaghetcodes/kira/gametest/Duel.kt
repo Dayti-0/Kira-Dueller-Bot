@@ -604,6 +604,7 @@ class Duel(
             Scene.PALADIN -> FakeKit.PALADIN.equip(player)
             Scene.MILKMAN -> FakeKit.MILKMAN.equip(player)
             Scene.ROGUE -> FakeKit.ROGUE.equip(player)
+            Scene.FISHERMAN -> FakeKit.FISHERMAN.equip(player)
             Scene.MONSTERS -> {
                 for ((slot, item) in player.inventory.mainInventory.withIndex()) {
                     if (item?.item === Items.arrow) player.inventory.setInventorySlotContents(slot, null)

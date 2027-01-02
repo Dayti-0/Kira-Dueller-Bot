@@ -614,6 +614,17 @@ suspend fun Steps.blitzRogue() {
     )
 }
 
+/** La canne du Pêcheur est enchantée au point de valoir plus que son épée : il ne doit quand même frapper qu'à l'épée. */
+suspend fun Steps.blitzFisherman() {
+    val duel = scene(BotMode.BLITZ, Scene.FISHERMAN, seconds = 45) { it.swordHits >= 10 && it.rods >= 5 } ?: return
+    val detail = "${duel.swordHits} coups donnés en ${duel.seconds} s, ${duel.hitsTaken} reçus, ${duel.rodHits} hameçons sur ${duel.rods} ont touché"
+    explain(
+        Report.check("Blitz : le Pêcheur attaque", duel.swordHits >= 8, detail),
+        Report.check("Blitz : il ne frappe jamais avec sa canne", duel.rodStrikes == 0, "${duel.rodStrikes} coups"),
+        Report.check("Blitz : il relance sa canne", duel.rods >= 3, detail)
+    )
+}
+
 /** Le Paladin n'a que trois petites potions : il les jette toutes, et elles éclatent sur lui. */
 suspend fun Steps.blitzPaladin() {
     var ticksSinceLast = 0
