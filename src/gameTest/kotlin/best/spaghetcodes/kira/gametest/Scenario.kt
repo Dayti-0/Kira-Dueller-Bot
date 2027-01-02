@@ -108,6 +108,7 @@ object Scenario {
             Chapter("Kits du Blitz") { blitzKits() },
             Chapter("Planches du Blitz") { blitzPlanks() },
             Chapter("Archer perché en Blitz") { blitzTower() },
+            Chapter("Archer au sol en Blitz") { blitzArcher() },
             Chapter("Démoniste plein de force") { blitzFury() },
             Chapter("Monstres du Blitz") { blitzMonsters() },
             Chapter("Lait du Laitier") { blitzMilkman() },
