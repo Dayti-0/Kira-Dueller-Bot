@@ -179,6 +179,7 @@ kira.hud.ratio=Ratio V/D
 kira.hud.winsPerHour=Par heure
 kira.hud.clicks=Clics/s
 kira.hud.ping=%s ms
+kira.hud.kit=Kit
 kira.hudEditor.help=Glisser pour déplacer, molette pour agrandir
 kira.hudEditor.reset=Réinitialiser
 kira.hudEditor.done=Terminé

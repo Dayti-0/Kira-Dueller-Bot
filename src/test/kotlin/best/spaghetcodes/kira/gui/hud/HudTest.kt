@@ -1,5 +1,6 @@
 package best.spaghetcodes.kira.gui.hud
 
+import best.spaghetcodes.kira.bot.BlitzKit
 import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.core.DefaultSettings
 import best.spaghetcodes.kira.gui.ReadableCanvas
@@ -87,7 +88,7 @@ class HudTest {
                 settings.hudDetails = hasDetails
                 val record = WinLoss(1234, 987)
                 val content = HudContent.of(reason == null, BotMode.CLASSIC_V2, record, 36_000_000, 19, hasDetails, reason)
-                val box = HudPanel.place(canvas.width, canvas.height, settings, hasReason = reason != null)
+                val box = HudPanel.place(canvas.width, canvas.height, settings, content.extraLines)
                 HudPanel.draw(canvas, box, content)
                 assertEquals(emptyList(), canvas.texts.filter { it.isCut }.map { it.text }, language)
                 assertTrue(canvas.texts.all { it.area.x >= box.x && it.area.right <= box.right && it.area.bottom <= box.bottom }, language)
@@ -120,7 +121,7 @@ class HudTest {
             val canvas = ReadableCanvas(Atlas())
             canvas.begin(width, height, HudPanel.scale(width, height, settings))
             val content = HudContent.of(false, BotMode.CLASSIC, WinLoss(12, 8), 3_600_000, 0, hasDetails = true, stopReason = reason)
-            HudPanel.draw(canvas, HudPanel.place(canvas.width, canvas.height, settings, hasReason = reason != null), content)
+            HudPanel.draw(canvas, HudPanel.place(canvas.width, canvas.height, settings, content.extraLines), content)
             return canvas.texts.sortedBy { it.area.centerY }.map { it.text }
         }
         assertEquals(setOf("Classic", "À l'arrêt"), texts("15 défaites de suite").take(2).toSet())
@@ -129,9 +130,41 @@ class HudTest {
     }
 
     @Test
+    fun `in Blitz, the panel names the kit under the mode`() {
+        fun lines(mode: BotMode, kit: BlitzKit?, isRunning: Boolean = true): List<String> {
+            val canvas = ReadableCanvas(Atlas())
+            canvas.begin(width, height, HudPanel.scale(width, height, settings))
+            val content = HudContent.of(isRunning, mode, WinLoss(4, 0), 120_000, 0, hasDetails = true, pingMs = 193, kit = kit)
+            val box = HudPanel.place(canvas.width, canvas.height, settings, content.extraLines)
+            HudPanel.draw(canvas, box, content)
+            assertTrue(canvas.texts.all { it.area.bottom <= box.bottom })
+            return canvas.texts.sortedBy { it.area.centerY }.map { it.text }
+        }
+        assertEquals(setOf("Kit", "Pêcheur"), lines(BotMode.BLITZ, BlitzKit.FISHERMAN).subList(3, 5).toSet())
+        assertEquals(setOf("Kit", "–"), lines(BotMode.BLITZ, null).subList(3, 5).toSet())
+        assertFalse("Kit" in lines(BotMode.CLASSIC, null))
+        assertFalse("Kit" in lines(BotMode.BLITZ, null, isRunning = false))
+    }
+
+    @Test
+    fun `every kit name fits next to its label`() {
+        for (language in TestTexts.LANGUAGES) {
+            TestTexts.use(language)
+            val canvas = ReadableCanvas(Atlas())
+            for (kit in BlitzKit.values()) {
+                canvas.begin(width, height, HudPanel.scale(width, height, settings))
+                val content = HudContent.of(true, BotMode.BLITZ, WinLoss(4, 0), 120_000, 0, hasDetails = true, kit = kit)
+                HudPanel.draw(canvas, HudPanel.place(canvas.width, canvas.height, settings, content.extraLines), content)
+                val (label, name) = listOf(tr("kira.hud.kit"), tr("kira.kit.${kit.key}")).map { text -> canvas.texts.first { it.text == text }.area }
+                assertTrue(name.x - label.right >= 5f, "$language : $kit")
+            }
+        }
+    }
+
+    @Test
     fun `at the bottom of the screen, the panel grows upwards`() {
         settings.hudY = 1f
-        val (plain, longer) = listOf(false, true).map { HudPanel.place(854f, 480f, settings, hasReason = it) }
+        val (plain, longer) = listOf(0, 1).map { HudPanel.place(854f, 480f, settings, extraLines = it) }
         assertTrue(longer.height > plain.height)
         assertEquals(plain.bottom, longer.bottom, 0.01f)
     }

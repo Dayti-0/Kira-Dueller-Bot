@@ -9,6 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class SpleefTest {
 
@@ -128,6 +129,59 @@ class SpleefTest {
         val start = walk(0.5, TOP + 6, 0.5)
 
         assertTrue(best(start, floor, bowTicks = 40).cost > best(start, floor).cost)
+    }
+
+    // --- Les murs
+
+    /** Le coin d'un vrai duel, vu de dessus, où Kira est resté onze secondes : du sol, des murs (`H`) et des trous. Il est au milieu. */
+    private val corner = listOf(
+        "....HHHHHHHH   ", ".....HHHHHHHH  ", ".....HHHHHHHH  ", "..... HHHHHHH  ", "..    .HHHHHHH ",
+        "      .HHHHHHH ", "  ..  .HHHHHHH ", "........HHHHHHH", ". .    .HHHHHHH", "  .    .HHHHHHH",
+        "  .    . HHHHHH", ".....  . HHHHHH", "..... ...HH....", "...  ....HH....", "...   ...HH...."
+    )
+
+    private val cornerFloor = SpleefFloor { x, y, z ->
+        when (corner.getOrNull(z + 7)?.getOrNull(x + 7)) {
+            '.' -> y == 65
+            'H' -> y in 65..69
+            else -> false
+        }
+    }
+
+    @Test
+    fun `there is no floor to use under a wall`() {
+        // Deux rangées de sol, et trois sous un mur
+        val floor = SpleefFloor { x, y, _ -> y == 65 || y in 66..68 && x > 0 }
+
+        assertEquals(15, floor.roomAround(0.5, TOP, 0.5))
+        assertEquals(2.5, floor.gapTo(3.0, TOP, 0.5), 1e-6)
+    }
+
+    @Test
+    fun `it gets out of a corner instead of pushing on the walls`() {
+        val walk = Walk(0.7, TOP, 0.3, TOP, yaw = 24f)
+        val steps = SpleefWalk(fightDistance = 9.0)
+        var last = -99
+        for (tick in 1..60) {
+            val way = steps.best(walk.copy(), cornerFloor, -6.0, 13.8, whim = 0.0, mayTurn = true, mayJump = tick - last >= 9, level = TOP)
+            assertNull(way.fallsIn, "tick $tick, en ${walk.x} ${walk.z}")
+            if (way.input.jumps && walk.isOnGround) last = tick
+            val turn = way.yaw?.let { SpleefWalk.wrap(it - walk.yaw) } ?: 0f
+            walk.yaw += turn.coerceIn(-28f, 28f)
+            walk.fits = cornerFloor::isClear
+            walk.ground = cornerFloor.under(walk.x, walk.y, walk.z)
+            walk.step(if (abs(turn) > 28f) Walk.Input(0, 0, false) else way.input)
+            if (hypot(walk.x - 0.7, walk.z - 0.3) > 3.5) return
+        }
+        fail("encore dans le coin au bout de trois secondes : ${walk.x} ${walk.z}")
+    }
+
+    @Test
+    fun `a leap into a wall does not count as a way out`() {
+        // Le seul sol libre est au nord ; au sud, il n'y en a que sous un mur
+        val floor = SpleefFloor { _, y, z -> z !in -4..3 && y == 65 || z > 3 && y in 66..90 }
+
+        assertTrue(abs(SpleefWalk.wrap(leap(floor, yaw = 0f).yaw - 180f)) <= 45f)
     }
 
     // --- Sortir d'un trou d'un double saut

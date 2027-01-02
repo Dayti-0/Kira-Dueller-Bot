@@ -74,9 +74,12 @@ class SpleefLeap(private val floor: SpleefFloor, private val level: Double) {
         var z = fromZ
         repeat(MAX_FLIGHT_TICKS) {
             val wasAbove = y >= level
-            x -= sin(heading) * pace
+            val stepX = -sin(heading) * pace
+            val stepZ = cos(heading) * pace
             y += up
-            z += cos(heading) * pace
+            // Au-dessus du sol, un mur l'arrête sans le faire tomber : il glisse le long
+            if (y < level || floor.isClear(x + stepX, y, z)) x += stepX
+            if (y < level || floor.isClear(x, y, z + stepZ)) z += stepZ
             if (up < 0 && y < level) return if (wasAbove) floor.roomAround(x, level, z) else -1
             if (y < level && !floor.isClear(x, y, z)) return -1
             pace *= AIR_DRAG

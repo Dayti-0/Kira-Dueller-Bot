@@ -7,6 +7,7 @@ import best.spaghetcodes.kira.bot.BotMode
 import best.spaghetcodes.kira.bot.Phase
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.stats.Stats
+import best.spaghetcodes.kira.utils.tr
 
 /** Avant un duel en Blitz, il prend un des kits cochés, puis le reconnaît au début du combat. */
 suspend fun Steps.blitzKits() {
@@ -50,6 +51,7 @@ private suspend fun Steps.pickAndFight(
     expect("Il prend le kit ${wanted.title}, $place", 9) { isPicked(duel.kitMenu) }
     expect("Il referme le menu", 2) { mc.currentScreen == null }
     expect("Il reconnaît son kit au début du combat", LONG_WAIT + 5) { duel.state == Duel.State.FIGHTING && Bot.match?.kit == kit }
+    expect("Le panneau affiche ce kit", 2) { Camera.shownKit == tr("kira.kit.${kit.key}") }
     expect("La partie est notée avec son kit", 120) { Stats.recentGames().lastOrNull().let { it !== lastGame && it?.kit == kit.displayName } }
 }
 
