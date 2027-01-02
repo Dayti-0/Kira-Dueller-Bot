@@ -228,8 +228,8 @@ class Standoff(private val bow: BowShooter, private val rod: RodTactics, private
         const val HIDDEN_MS = 3000L
 
         /** Distances où la fuite commence et s'arrête, et temps pendant lequel un arc rangé reste une menace. */
-        const val TOO_CLOSE = 16f
-        const val CLEAR = 24f
+        const val TOO_CLOSE = 20f
+        const val CLEAR = 28f
         const val ARMED_MS = 10_000L
 
         /** Écart, en radians, entre la course et la ligne droite, et temps passé de chaque côté. */

@@ -88,6 +88,12 @@ data class Style(
     /** Il enchaîne les flèches à moitié bandées, même de près. */
     val spam: Boolean = false,
 
+    /** Il ne se bat qu'à l'arc : il recule en tirant, tourne autour des planches qui cachent Kira, et ne prend l'épée qu'au contact. */
+    val shoots: Boolean = false,
+
+    /** Jusqu'où cet archer laisse Kira s'éloigner avant de la suivre. */
+    val range: Double = 24.0,
+
     /** Vrai pour rejouer de vrais adversaires, voir [GhostRival]. [ghost] en choisit un seul, ou -1 pour les prendre tous à tour de rôle. */
     val isGhost: Boolean = false,
     val ghost: Int = -1
@@ -117,6 +123,7 @@ data class Style(
             "planks" -> style.copy(planks = value)
             "stay" -> style.copy(stay = value)
             "bow" -> style.copy(bowFrom = value)
+            "range" -> style.copy(range = value)
             "flee" -> style.copy(flee = value)
             "spam" -> style.copy(spam = value > 0)
             "strength" -> style.copy(strength = value)
@@ -143,6 +150,8 @@ object Styles {
     /** Celui qui attend sur sa tour que la bordure fasse le travail. */
     val percher = Style("tour", rodShare = 0.5, aim = 4.0, tower = 9)
 
+    /** L'archer du Blitz, réglé sur dix duels du 2 janvier : une flèche toutes les 1,4 s, bandée une seconde, en reculant. */
+    val bowman = Style("tireur", rodShare = 0.0, aim = 2.3, lead = 0.9, cps = 9.0, bowFrom = 3.0, shoots = true)
     /** Il tire du bord de sa tour, et n'en descend qu'une fois son carquois vide, comme dans un duel de Blitz perdu le 2 janvier. */
     val sniper = Style("guetteur", rodShare = 0.0, aim = 2.0, lead = 0.9, tower = 8, bowFrom = 0.0)
 
@@ -151,7 +160,7 @@ object Styles {
     /** Les vrais adversaires des duels enregistrés. Rejoués, ils touchent un peu moins souvent qu'en vrai : chaque coup compte davantage. */
     val ghosts = Style("fantomes", cps = 14.0, tap = 0.85, isGhost = true, strength = if (Kit.isClassic) 1.2 else if (Kit.isOp) 1.1 else 1.5, toughness = if (Kit.isOp) 1.0 else 1.2)
     val spammer = Style("mitrailleur", rodShare = 0.15, chain = 0.1, castDistance = 3.8..7.0, aim = 4.0, cps = 9.0, advance = 0.3, retreat = 0.5, bowFrom = 3.8, spam = true)
-    val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, camper, percher, sniper)
+    val all = listOf(ghosts, spammer, builder, rodder, standard, kiter, rusher, archer, dodger, camper, percher, sniper, bowman)
 }
 
 /** Un adversaire qui joue comme un humain : il vise un peu à côté, réagit en retard et voit Kira là où il était. */
@@ -245,7 +254,7 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             isShooting -> (distance / (if (style.spam) 2.0 else 2.8) + style.delayMs * 2 / 50 + 2) * lead
             else -> 1.0
         }
-        if (style.planks > 0) seenSide = findSide()
+        if (style.planks > 0 || style.shoots) seenSide = findSide()
         val across = atan2(him.posZ - me.posZ, him.posX - me.posX) + Math.PI / 2
         val x = him.posX + speedX * ahead - me.posX + cos(across) * (seenSide ?: 0.0)
         val z = him.posZ + speedZ * ahead - me.posZ + sin(across) * (seenSide ?: 0.0)
@@ -313,9 +322,9 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
             }
             Act.BOW -> {
                 hold(Kit.BOW)
-                if (step == 1) drawEnd = if (style.spam) between(10, 19) else 23
+                if (step == 1) drawEnd = if (style.spam) between(10, 19) else if (style.shoots) between(13, 29) else 23
                 holdsUse = step in 2..drawEnd
-                if (step >= drawEnd + 2 || distance < (if (isUp) 0.0 else if (style.spam) 2.8 else 6.0)) { hold(Kit.SWORD); act = Act.FREE; nextDecision = ticks + if (style.spam) between(1, 8) else between(5, 20) }
+                if (step >= drawEnd + 2 || distance < (if (isUp) 0.0 else if (style.spam || style.shoots) 2.8 else 6.0)) { hold(Kit.SWORD); act = Act.FREE; nextDecision = ticks + if (style.spam || style.shoots) between(1, 8) else between(5, 20) }
             }
         }
     }
@@ -350,14 +359,15 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         // Touché, il casse l'enchaînement d'un coup de canne avant que Kira ne revienne
         val hasRod = count(Kit.ROD) > 0
         if (hasRod && me.hurtTime == COUNTER_TIME && distance > COUNTER_RANGE && Chance.nextDouble() < style.counter) { lead = 0.5; return start(Act.CAST) }
-        if (distance < SWORD_RANGE && !style.refuses) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
+        if (style.shoots && !sees && distance > SWORD_RANGE) return
+        if (distance < (if (style.shoots) style.bowFrom else SWORD_RANGE) && !style.refuses) { fightsUntil = maxOf(fightsUntil, ticks + 8); return }
         if (ticks < nextDecision || ticks < fightsUntil && distance < 4.5) return
         nextDecision = ticks + between(2, 6)
         if (hasRod && distance in style.castDistance && Chance.nextDouble() < style.rodShare) {
             lead = style.lead + Chance.nextGaussian() * 0.25
             return start(Act.CAST)
         }
-        if (distance > style.bowFrom && count(Kit.ARROWS) > 0 && Chance.nextDouble() < (if (style.spam) 0.85 else 0.3)) { lead = 0.9 + Chance.nextGaussian() * 0.2; start(Act.BOW) }
+        if (distance > style.bowFrom && count(Kit.ARROWS) > 0 && Chance.nextDouble() < (if (style.spam || style.shoots) 0.85 else 0.3)) { lead = 0.9 + Chance.nextGaussian() * 0.2; start(Act.BOW) }
     }
 
     private fun isComing(distance: Double) = (speedX * (me.posX - him.posX) + speedZ * (me.posZ - him.posZ)) / distance > 0.1
@@ -399,6 +409,12 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
         if (isUp) return (if (style.bowFrom > 0) 0.0 else if (count(Kit.ARROWS) == 0) 1.0 else if (isAtEdge()) 0.0 else 0.3) to 0.0
         if (style.camps) return 0.0 to 0.0
         if (style.refuses) return keepAway(distance)
+        if (style.shoots && distance >= style.bowFrom) {
+            if (!sees) return aroundWall(distance)
+            if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(10, 30) }
+            val isCornered = abs(me.posX) + abs(me.posZ) > EDGE || roomTowards(atan2(me.posZ - him.posZ, me.posX - him.posX)) < 2
+            return (if (distance > style.range) 1.0 else if (distance > minOf(SHOT_FROM, style.range - 4) || isCornered || side == 0) 0.0 else -1.0) to (if (isCornered && side == 0) 1 else side).toDouble()
+        }
         if (ticks >= sideUntil) { side = between(-1, 1); sideUntil = ticks + between(6, 18) }
         if (act == Act.FLEE) return 1.0 to 0.0
         home?.let { return holdHome(it, distance) }
@@ -467,6 +483,9 @@ class Rival(server: Server, self: ServerPlayer, world: WorldClient, private val 
     private companion object {
         /** Distances entre lesquelles reste celui qui refuse le combat. */
         const val KEPT_FROM = 7.5
+
+        /** L'archer recule en deçà. */
+        const val SHOT_FROM = 14.0
         const val KEPT_TO = 9.5
         val WALL = HALF - 1
 

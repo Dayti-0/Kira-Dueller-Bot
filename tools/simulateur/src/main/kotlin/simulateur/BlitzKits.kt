@@ -24,6 +24,9 @@ object BlitzStock {
     private val kira = System.getProperty("kit") ?: "MILKMAN"
     private val rival = System.getProperty("rivalkit") ?: "KNIGHT"
 
+    /** Flèches de l'adversaire. Dans les vrais duels, ceux qui en ont en tirent jusqu'à quinze en vingt secondes. */
+    private val QUIVER = System.getProperty("quiver")?.toInt() ?: 12
+
     private val isBare = System.getProperty("bare") == "true"
 
     /** [armor] : points d'armure. [shield] : part des dégâts que les enchantements laissent passer. */
@@ -76,7 +79,7 @@ object BlitzStock {
         }
         // L'adversaire simulé ne se sert que de son arme et de son arc
         slots[Kit.SWORD] = of(player).items.maxByOrNull(Weapon::strength)
-        if (of(player).items.any { it.item === Items.bow }) { slots[Kit.BOW] = ItemStack(Items.bow); slots[Kit.ARROWS] = ItemStack(Items.arrow, 12) }
+        if (of(player).items.any { it.item === Items.bow }) { slots[Kit.BOW] = ItemStack(Items.bow); slots[Kit.ARROWS] = ItemStack(Items.arrow, QUIVER) }
     }
 
     /** Les deux potions du mode OP, avec leurs durées lues dans les duels enregistrés. */
