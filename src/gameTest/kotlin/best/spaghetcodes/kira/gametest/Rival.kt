@@ -71,6 +71,13 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
     private var hasClimbed = false
     private var fleeTicks = 0
 
+    /** Dans [Scene.AFAR] : ticks du joueur à main nue, un long séjour déjà vu, et courses menées jusqu'à lui. */
+    private var bareTicks = 0
+    private var hasSeenBare = false
+    private var isCharging = false
+    @Volatile var charges = 0
+        private set
+
     /** Encore sur sa tour, dans [Scene.TOWER_ARCHER]. */
     val isOnTower: Boolean
         get() = scene == Scene.TOWER_ARCHER && towerTicks < TOWER_TICKS
@@ -109,6 +116,7 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         when {
             target == null || scene in WAITING -> waitThere()
             rules == Rules.BOW_SPLEEF -> spleef(target)
+            scene == Scene.AFAR -> surprise(target)
             scene == Scene.RUNNER || scene == Scene.POTION -> runAway(target)
             scene == Scene.EATER && (meal > 0 || ticksExisted % SNACK_PERIOD == 0 && getDistanceToEntity(target) < 5) -> snack()
             scene == Scene.FUGITIVE || scene == Scene.KITER -> avoid(target)
@@ -213,6 +221,24 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
         moveStrafing = 0f
         setJumping(false)
         isSprinting = false
+    }
+
+    /** Reste au loin, et accourt quand [target] range son arme. Voir [Scene.AFAR]. */
+    private fun surprise(target: EntityPlayerMP) {
+        val isBare = target.heldItem == null
+        if (isBare) bareTicks++ else if (bareTicks > 0) {
+            hasSeenBare = hasSeenBare || bareTicks >= LONG_STAY
+            bareTicks = 0
+        }
+        if (isBare && hasSeenBare) isCharging = true
+        if (!isCharging) {
+            rest()
+            return stayAway()
+        }
+        fight(target)
+        if (getDistanceToEntity(target) >= CHARGE_END) return
+        isCharging = false
+        charges++
     }
 
     /** S'enfuit dès que [target] est au contact, mange une fois loin, puis revient. */
@@ -441,6 +467,8 @@ class Rival(room: WorldServer, private val rules: Rules, private val scene: Scen
 
         /** Pour [Scene.FLASKS] : assez loin pour que le joueur jette ses potions. */
         private const val AWAY = 17f
+        private const val LONG_STAY = 30
+        private const val CHARGE_END = 3.5f
 
         private val WAITING = setOf(Scene.FLASKS, Scene.WALL, Scene.PLANKS, Scene.SHIELD, Scene.STAIRS, Scene.SHELTER, Scene.SHELTER_LAVA, Scene.PINNED, Scene.CORNERED, Scene.TUNNEL, Scene.PERCHED, Scene.TOWER_HOOK, Scene.BORDER, Scene.LAVA_BARRIER, Scene.WATER, Scene.WATER_MIDDLE, Scene.WATER_WALL, Scene.OWN_SOURCE, Scene.LEDGE, Scene.WATERLESS, Scene.LAVA_WALL, Scene.LAVA_TRAP, Scene.CHASM, Scene.CHASM_FEATHER, Scene.CLINGY)
 

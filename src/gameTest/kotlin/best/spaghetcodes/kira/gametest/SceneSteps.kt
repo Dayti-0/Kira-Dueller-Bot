@@ -136,7 +136,7 @@ suspend fun Steps.taunts() {
     // Son salut du début serait compté parmi les accroupissements
     Kira.settings.greeting = false
     val duel = scene(BotMode.CLASSIC, Scene.RUNNER, seconds = 110) {
-        it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4 && it.airPunches.isNotEmpty()
+        it.taunts.isNotEmpty() && it.retreats >= it.taunts.size + 4
     }
     Kira.settings.greeting = true
     if (duel == null) return
@@ -144,9 +144,15 @@ suspend fun Steps.taunts() {
     val detail = "${taunts.size} fois pour ${duel.retreats} fuites, accroupissements : $taunts"
     Report.check("Il nargue un adversaire qui fuit, mais pas à chaque fois", taunts.isNotEmpty() && taunts.size < duel.retreats, detail)
     Report.check("Un ou deux accroupissements à chaque fois", taunts.all { it in 1..2 }, taunts)
-    // Un duel ordinaire est parfois trop court pour cela : ici, l'adversaire s'éloigne souvent
-    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.isNotEmpty() && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs en ${duel.seconds} s")
-    Report.check("Il reprend son arme avant le contact", duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs")
+}
+
+/** De loin, il reste un moment à main nue. Un adversaire qui accourt à ce moment-là le trouve armé. */
+suspend fun Steps.bareHand() {
+    val duel = scene(BotMode.BOXING, Scene.AFAR, seconds = 75) { it.charges >= 1 } ?: return
+    val stays = duel.bareStays.joinToString { (ticks, before) -> "$ticks ticks dont $before avant de taper" }
+    Report.check("Il reste un moment à main nue, sans taper tout de suite", duel.bareStays.any { (ticks, before) -> ticks >= 30 && before >= 7 }, "[$stays] en ${duel.seconds} s")
+    Report.check("Il tape dans le vide à main nue, de loin", duel.airPunches.size >= 2 && duel.airPunches.all { it >= 9 }, "à ${duel.airPunches.map { "%.0f".format(it) }} blocs")
+    Report.check("Il reprend son arme avant le contact", duel.charges >= 1 && duel.bareTicksNear == 0, "${duel.bareTicksNear} ticks à main nue à moins de 6 blocs, ${duel.charges} adversaire accouru")
 }
 
 /** Un saut à l'instant du coup le fait moins reculer. */
@@ -342,6 +348,9 @@ private const val SWORD = 0
 /** Clics avec un seau montrés dans le compte rendu. */
 private const val SHOWN_CLICKS = 20
 
+/** Secondes qu'une lave reste au sol, au plus et en moyenne : trois, puis le temps que l'adversaire soit loin ou repoussé. */
+private const val LAVA_LEFT = 8f
+
 /** Temps passé l'épée en main avant la touche suivante. */
 private const val STRAY_TICKS = 30
 
@@ -355,7 +364,7 @@ suspend fun Steps.uhcMeals() {
     )
 }
 
-/** Il verse sa lave sous l'adversaire qui mange, et la reprend dans le même geste : laissée au sol, il la lui prendrait. */
+/** Il verse sa lave sous l'adversaire qui mange, l'y laisse trois secondes pendant qu'il le frappe, puis la reprend dès qu'il le peut. */
 suspend fun Steps.uhcLavaTrick() {
     // L'adversaire brûle une quinzaine de secondes à chaque fois, et le bot attend qu'il soit éteint : pas plus de quatre en 90 s
     var full = 0
@@ -370,7 +379,7 @@ suspend fun Steps.uhcLavaTrick() {
     duel.bucketClicks.take(SHOWN_CLICKS).forEach { Report.note("UHC : clic au $it") }
     explain(
         Report.check("UHC : il verse sa lave sous l'adversaire qui mange", duel.lavaPoured >= 2, "${duel.lavaPoured} fois en ${duel.seconds} s"),
-        Report.check("UHC : il la reprend aussitôt", left == full && average <= 1.5, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
+        Report.check("UHC : il la reprend ensuite", left == full && average <= LAVA_LEFT, "%.1f s au sol en moyenne, $left seaux pleins sur $full, ${duel.bucketUses}".format(average))
     )
 }
 

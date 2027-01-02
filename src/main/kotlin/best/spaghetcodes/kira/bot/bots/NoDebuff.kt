@@ -87,7 +87,7 @@ class NoDebuff(match: Match, values: ParamValues) : Strategy(match) {
         if (isBusy) return
         if (prepare(player, distance)) return chase.stop()
 
-        if (!Inventory.isHolding("sword")) Inventory.select("sword")
+        if (Inventory.lacksSword()) Inventory.select("sword")
         if (!player.isSprinting) Movement.startSprinting()
         Mouse.startClicking()
         Movement.startForward()

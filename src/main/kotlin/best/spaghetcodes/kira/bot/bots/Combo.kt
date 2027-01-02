@@ -59,7 +59,7 @@ class Combo(match: Match, values: ParamValues) : Strategy(match) {
         if (action.isRunning) {
             Mouse.stopClicking()
         } else {
-            if (!Inventory.isHolding("sword")) Inventory.select("sword")
+            if (Inventory.lacksSword()) Inventory.select("sword")
             if (distance < 10f) Mouse.startClicking() else Mouse.stopClicking()
             Movement.startForward()
         }

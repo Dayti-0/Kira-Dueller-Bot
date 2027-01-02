@@ -53,6 +53,7 @@ object Scenario {
         ),
         "situations-2" to listOf(
             Chapter("Adversaire qui fuit") { taunts() },
+            Chapter("Un moment à main nue") { bareHand() },
             Chapter("Feu au sol") { fire() },
             Chapter("Coups reçus et donnés") { exchanges() },
             Chapter("Parer sans frapper") { idleGuard() },

@@ -225,6 +225,8 @@ Quatre classes s'en occupent. `FireAvoidance` corrige les touches à chaque pass
 
 `Detour` prend donc le relais quand la lave coupe le chemin vers l'adversaire. `LavaMap` cherche le trajet le moins cher sur les cases alentour, sans dépendre de Minecraft. Une case où la lave va s'étaler compte déjà comme de la lave : son niveau dit jusqu'où elle ira. Un saut au-dessus de la lave coûte plus cher qu'un petit détour, et une case qui longe la lave plus cher qu'une autre. Avant de sauter, `Detour` refait la course et le saut avec `Walk`, et ne s'élance que s'il retombe de l'autre côté sans la toucher.
 
+La lave du bot, elle, sert à attaquer. `Buckets` la verse sous un adversaire qui mange, ou contre le mur où il est collé, et l'y laisse trois secondes au moins : l'adversaire y avance à peine, et le bot a déjà repris l'épée. Il ne la reprend qu'une fois l'adversaire loin ou repoussé. Versée par un trou dans des planches ou pour un piège, elle est reprise tout de suite si besoin, car elle coulerait jusqu'au bot. Essayé contre les fantômes, sans rien gagner : verser sur un adversaire qui bande son arc, qui pare, qui vient d'être touché ou qui a l'épée ou la canne en main. Le geste laisse le bot une demi-seconde sans frapper, et l'eau de l'adversaire éteint vite le feu.
+
 ## La bordure du monde
 
 Elle se resserre en fin de duel, et certains serveurs enlèvent un cœur par seconde à celui qui la touche. `SafeZone` est le rectangle où rester : la bordure telle qu'elle sera dans deux secondes, moins une marge. `WorldUtils.roomTowards` la compte comme un mur d'un bloc d'épaisseur, donc toutes les classes qui cherchent de la place la voient. `BorderGuard` passe après la stratégie et `FireAvoidance` : il refait la marche des six prochains ticks, et si elle sort de cette zone, garde les touches qui mènent le plus près de là où la stratégie voulait aller. La marge est de deux blocs et demi, car un coup fait reculer de trois. Elle tombe à un bloc quand l'adversaire est du côté de la bordure, pour pouvoir l'y coincer. Quand le joueur est près de la bordure ou dehors, le jeu rend des blocs de pierre invisibles à la place de tout ce qui est dehors : `WorldUtils.collisions` les écarte, sinon le bot poussé dehors se croirait muré de tous côtés et resterait sur place.
@@ -272,6 +274,8 @@ Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son dem
 
 `Flair` réunit les autres gestes faits pour le style : le salut, les coups dans le vide à main nue, le tour complet en sautant. Il ne les commence que si le bot a les mains libres et si l'adversaire est loin. Pendant ce tour, `Movement.keepCourse` change de touches à mesure que le regard tourne : le bot continue de courir tout droit. Les tours d'après victoire sont dans `Celebration`. `Whim` tire au sort si le bot en a envie : aucun de ces gestes n'a lieu à chaque occasion.
 
+À main nue, il reste de deux à cinq secondes : il attend un peu, tape, souffle, recommence. L'arme revient dans le tick où le combat en a besoin : adversaire à 11 blocs, arc ou flèche en face, canne, arc ou repas à sortir. Il ne commence que s'il a environ deux secondes devant lui, d'après la vitesse à laquelle les deux joueurs se rapprochent. `Inventory.putAway` dit que l'arme est rangée exprès : les stratégies qui la reprennent à chaque tick demandent `Inventory.lacksSword`.
+
 ## Ajouter un réglage
 
 1. Une propriété dans `Settings`, et sa valeur d'origine dans `DefaultSettings`.
@@ -311,10 +315,12 @@ Les adversaires inventés ne jouent pas comme de vrais joueurs : contre eux, le 
 
 - `tools/duels/fantomes.py` relit un duel du côté de l'adversaire : ce qu'il voyait à chaque tick, et ce qu'il faisait de ses touches, de sa souris et de ses objets. Les touches n'y sont pas notées : elles se déduisent de ses pas. `tools/duels/terrains.py` refait le terrain à partir des cases où les joueurs ont marché.
 - `GhostRival` cherche à chaque instant, dans ces duels, le moment qui ressemble le plus à ce qu'il voit : distance, vitesses, coups récents, objets en main, vies. Il refait alors les gestes qui ont suivi, puis cherche de nouveau quand la suite ne se ressemble plus. Il préfère son propre duel, et prend dans ceux des autres ce qui lui manque.
-- Un réflexe trop bref pour se retrouver ainsi est écrit à la main : manger une tête, éteindre son feu, verser sa lave sous les pieds du bot, viser à l'arc, relancer sa course avant un coup.
+- Un réflexe trop bref pour se retrouver ainsi est écrit à la main : manger une tête, éteindre son feu, verser sa lave sous les pieds du bot, contourner une lave par terre, viser à l'arc, relancer sa course avant un coup.
 - Les gestes ne disent pas tout du niveau. Chaque fantôme inflige et encaisse donc autant de dégâts, par rapport aux autres, que dans son vrai duel.
 
 Les fantômes se trouvent dans `fantomes-uhc.gz`, sans aucun nom de joueur. Pour en refaire avec d'autres duels : `python3 tools/duels/fantomes.py fantomes.gz duels/*UHC_*.csv`, puis `-Dghosts=fantomes.gz`. `-Dstyle=ghost=12` rejoue toujours le même.
+
+Le bot a toujours repris sa lave aussitôt dans les duels enregistrés : rien n'y dit ce que feraient les adversaires d'une lave laissée par terre. Ils la contournent donc tous, sauf avec `-Dcareful=0`, et `-Dthieves=0.05` leur donne une chance sur vingt, à chaque tick, de la prendre s'ils ont un seau vide.
 
 `tools/duels/comparer.py` met côte à côte les vrais duels et les simulés, pour savoir si l'on peut croire le simulateur :
 

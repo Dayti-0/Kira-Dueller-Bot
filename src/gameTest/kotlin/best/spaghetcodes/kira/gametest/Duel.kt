@@ -316,6 +316,11 @@ class Duel(
     /** Ticks passés à main nue à portée de l'adversaire, ou presque. */
     @Volatile var bareTicksNear = 0
         private set
+
+    /** Chaque séjour à main nue où il a tapé : sa durée, et ce qui s'est passé avant le premier coup, en ticks. */
+    val bareStays = CopyOnWriteArrayList<Pair<Int, Int>>()
+    private var bareFor = 0
+    private var firstPunchAt = 0
     private var lastSwing = NO_SWING
     private var wasBowing = false
     private var lastSeenYaw = 0f
@@ -421,6 +426,8 @@ class Duel(
     val ignitions = CopyOnWriteArrayList<Int>()
 
     /** Fois où l'adversaire a fui, et fois où il a mangé. */
+    val charges: Int
+        get() = rival.charges
     val retreats: Int
         get() = rival.retreats
     val rivalMeals: Int
@@ -849,9 +856,17 @@ class Duel(
     /** Les gestes faits pour le style, vus du serveur. */
     private fun countFlair() {
         if (won == null && player.heldItem == null) {
+            bareFor++
             // Le bras repart de zéro à chaque coup
-            if (player.isSwingInProgress && (lastSwing == NO_SWING || player.swingProgressInt < lastSwing)) airPunches += distance
+            if (player.isSwingInProgress && (lastSwing == NO_SWING || player.swingProgressInt < lastSwing)) {
+                airPunches += distance
+                if (firstPunchAt == 0) firstPunchAt = bareFor
+            }
             if (distance < 6) bareTicksNear++
+        } else {
+            if (firstPunchAt > 0) bareStays += bareFor to firstPunchAt
+            bareFor = 0
+            firstPunchAt = 0
         }
         lastSwing = if (player.isSwingInProgress) player.swingProgressInt else NO_SWING
         val isBowing = player.isSneaking && player.rotationPitch > 40
