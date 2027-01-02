@@ -122,8 +122,14 @@ class PreviewTest {
         val stopped = Canvas(atlas)
         stopped.begin(WIDTH, HEIGHT, scale)
         val content = HudContent.of(false, BotMode.CLASSIC, WinLoss(12, 23), 3_912_000, 0, hasDetails = true, stopReason = tr("kira.stop.losses"))
-        HudPanel.draw(stopped, HudPanel.place(WIDTH / scale, HEIGHT / scale, settings, hasReason = true), content)
+        HudPanel.draw(stopped, HudPanel.place(WIDTH / scale, HEIGHT / scale, settings, content.extraLines), content)
         save("hud-stopped", stopped.list)
+
+        val blitz = Canvas(atlas)
+        blitz.begin(WIDTH, HEIGHT, scale)
+        val withKit = HudContent.of(true, BotMode.BLITZ, WinLoss(4, 0), 120_000, 0, hasDetails = true, pingMs = 193, kit = BlitzKit.FISHERMAN)
+        HudPanel.draw(blitz, HudPanel.place(WIDTH / scale, HEIGHT / scale, settings, withKit.extraLines), withKit)
+        save("hud-blitz", blitz.list)
 
         val ui = Ui(Canvas(atlas), MenuRobot.MemoryClipboard).apply { isAnimated = false }
         ui.begin(WIDTH, HEIGHT, SCALE, now = 1L)
