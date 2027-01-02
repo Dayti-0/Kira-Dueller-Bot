@@ -334,14 +334,16 @@ Ces modes n'ont que six et deux duels enregistrés. Leurs adversaires sont dans 
 
 Comparés avec le Kira du jour des vrais duels, et toujours par minute :
 
-| | 6 vrais Classic | 384 simulés | 2 vrais OP | 92 simulés |
+| | 6 vrais Classic | 198 simulés | 2 vrais OP | 89 simulés |
 |---|---|---|---|---|
-| Durée | 24 s | 22 s | 73 s | 53 s |
-| Coups d'épée reçus par le bot | 9 | 8 | 17 | 23 |
-| Flèches reçues par le bot | 5,4 | 5,3 | 0,4 | 1,3 |
-| Hameçons reçus par le bot | 7,5 | 9 | 11,5 | 11 |
-| Coups d'épée reçus par l'adversaire | 16 | 17 | 32 | 35 |
-| Hameçons reçus par l'adversaire | 7 | 7 | 5 | 10 |
+| Durée | 24 s | 23 s | 73 s | 55 s |
+| Vie perdue par le bot | 31 | 35 | 31 | 45 |
+| Vie perdue par l'adversaire | 47 | 50 | 64 | 73 |
+| Coups d'épée reçus par le bot | 9 | 9 | 17 | 23 |
+| Flèches reçues par le bot | 5,4 | 4,9 | 0,4 | 1,3 |
+| Hameçons reçus par le bot | 7,5 | 10 | 11,5 | 11 |
+| Coups d'épée reçus par l'adversaire | 16 | 18,5 | 32,5 | 37 |
+| Hameçons reçus par l'adversaire | 7 | 7,5 | 5 | 10 |
 
 Le Classic est donc crédible. L'OP l'est pour les gestes, mais deux duels, tous deux gagnés, ne disent pas à quel point les adversaires y sont forts : n'y croire que les écarts nets, et les vérifier avec plusieurs valeurs de `-Dstyle=strength=…`.
 
