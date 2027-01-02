@@ -272,6 +272,8 @@ Deux choses changent vraiment les mouvements du bot. `SlowTurn` ralentit son dem
 
 `Flair` réunit les autres gestes faits pour le style : le salut, les coups dans le vide à main nue, le tour complet en sautant. Il ne les commence que si le bot a les mains libres et si l'adversaire est loin. Pendant ce tour, `Movement.keepCourse` change de touches à mesure que le regard tourne : le bot continue de courir tout droit. Les tours d'après victoire sont dans `Celebration`. `Whim` tire au sort si le bot en a envie : aucun de ces gestes n'a lieu à chaque occasion.
 
+À main nue, il reste de deux à cinq secondes : il attend un peu, tape, souffle, recommence. L'arme revient dans le tick où le combat en a besoin : adversaire à 11 blocs, arc ou flèche en face, canne, arc ou repas à sortir. Il ne commence que s'il a environ deux secondes devant lui, d'après la vitesse à laquelle les deux joueurs se rapprochent. `Inventory.putAway` dit que l'arme est rangée exprès : les stratégies qui la reprennent à chaque tick demandent `Inventory.lacksSword`.
+
 ## Ajouter un réglage
 
 1. Une propriété dans `Settings`, et sa valeur d'origine dans `DefaultSettings`.
