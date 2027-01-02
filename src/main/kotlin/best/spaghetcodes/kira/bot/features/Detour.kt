@@ -241,8 +241,19 @@ class Detour {
         if (leap < 0) isBackingUp = false
         else if (corner === walked.lastOrNull() || isBackingUp || isRunUp(player, path[leap])) return approachLeap(player, path[leap])
         val next = (corner ?: walked.firstOrNull { !isNear(player, it.to) } ?: return).to
-        val straight = Vec3(next.centerX - player.posX, 0.0, next.centerZ - player.posZ)
+        val target = if (corner == null) offTheWall(map, player, next) else next
+        val straight = Vec3(target.centerX - player.posX, 0.0, target.centerZ - player.posZ)
         head(player, opponent, sway(straight).takeIf { isFree(map, player, it) } ?: straight, distance)
+    }
+
+    /**
+     * Le courant plaque le bot contre le coin d'une planche : viser la case suivante l'y laisserait. Il se recentre
+     * d'abord sur sa case, d'où le passage est libre.
+     */
+    private fun offTheWall(map: LavaMap, player: EntityPlayer, next: LavaMap.Cell): LavaMap.Cell {
+        if (!player.isInWater || !map.isWallOnWay(player.posX, player.posZ, next.centerX, next.centerZ, 0.0)) return next
+        val own = LavaMap.Cell(floor(player.posX).toInt(), floor(player.posZ).toInt())
+        return if (hypot(own.centerX - player.posX, own.centerZ - player.posZ) < CENTERED) next else own
     }
 
     /** Rien à éviter sur les premiers pas dans cette direction, de longueur 1. */
@@ -425,6 +436,9 @@ class Detour {
 
         /** Blocs libres qu'il faut pour s'écarter du chemin. */
         const val SWAY_ROOM = 1.5
+
+        /** À moins de ce nombre de blocs du milieu de sa case, il est au milieu. */
+        const val CENTERED = 0.15
 
         /** De plus près, l'adversaire peut frapper : le garder dans le viseur. */
         const val WATCH_DISTANCE = 6f
