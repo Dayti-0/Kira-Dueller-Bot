@@ -5,6 +5,7 @@ import best.spaghetcodes.kira.bot.pause
 import best.spaghetcodes.kira.bot.player.Aim
 import best.spaghetcodes.kira.bot.player.Inventory
 import best.spaghetcodes.kira.bot.player.Mouse
+import best.spaghetcodes.kira.bot.player.Movement
 import best.spaghetcodes.kira.bot.waitUntil
 import best.spaghetcodes.kira.core.mc
 import best.spaghetcodes.kira.utils.Clock
@@ -55,6 +56,9 @@ const val EFFECT_DELAY_MS = 600L
 /**
  * Mange ou boit jusqu'au bout ce que [select] met en main, puis reprend l'épée.
  * Recommence une fois si le serveur n'a pas pris le clic, ou si un autre objet est passé en main. Renvoie faux si rien n'a été consommé.
+ *
+ * Une tête en or se mange d'un clic : l'épée revient aussitôt, sans attendre la réponse du serveur. À l'appelant de
+ * recommencer plus tard si la vie n'est pas remontée.
  */
 suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
     Mouse.stopClicking()
@@ -62,6 +66,11 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
     for (attempt in 1..2) {
         Mouse.releaseRight()
         if (!select()) break
+        if (isEatenAtOnce()) {
+            bite()
+            isDone = true
+            break
+        }
         pause(80..130)
         // Autre chose a pu prendre sa place : tenu sur l'épée, le clic la garderait levée au lieu de manger
         if (!select()) break
@@ -69,11 +78,9 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
         // Lu avant de manger : le serveur peut finir le repas un rien plus tôt que le jeu
         val effects = effectTimes()
         val food = foodLevel()
-        // Une tête en or se mange d'un clic : le tenir plus longtemps en mangerait une deuxième
-        val isInstant = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
         val startedAt = Clock.now()
-        Mouse.rightClick(if (isInstant) CLICK_MS else HOLD_MS)
-        if (waitUntil(if (isInstant) ANSWER_TIMEOUT_MS else START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
+        Mouse.rightClick(HOLD_MS)
+        if (waitUntil(START_TIMEOUT_MS) { isUsingItem() || stack.isConsumed() }) {
             // Bouton toujours enfoncé, le jeu entame aussitôt la suivante : c'est le compte qui dit que c'est fini
             var lastUseAt = Clock.now()
             waitUntil(HOLD_MS) {
@@ -83,19 +90,31 @@ suspend fun ScriptScope.consume(select: () -> Boolean): Boolean {
             }
             // Le geste a pu être coupé avant la fin : seul un objet en moins prouve qu'il a servi
             isDone = stack.isConsumed()
-            if (isDone && !isInstant) {
-                Mouse.releaseRight()
+            if (isDone) {
+                // C'était la dernière : plus rien à mâcher, et le bot repartirait à pleine vitesse
+                if (mc.thePlayer?.heldItem == null) Movement.clearAll()
                 // Sans effet, le serveur a gardé la pomme : le bot devra recommencer
                 isDone = waitUntil(EFFECT_TIMEOUT_MS) { hadEffect(effects, food) }
                 break
             }
-            if (isDone || Inventory.takenBackAt < startedAt) break
+            if (Inventory.takenBackAt < startedAt) break
         }
     }
     Mouse.releaseRight()
     Inventory.select("sword")
     return isDone
 }
+
+/**
+ * Un clic, et l'épée. Attendre la réponse du serveur, la tête en main, laissait le bot désarmé pendant 0,4 s, le plus
+ * souvent au contact.
+ */
+private suspend fun ScriptScope.bite() {
+    Mouse.rightClick(RandomUtils.randomIntInRange(70, 95))
+    yield(BITE_MS)
+}
+
+private fun isEatenAtOnce(): Boolean = mc.thePlayer?.heldItem?.maxItemUseDuration == 0
 
 /** Le serveur a compté le repas : un effet s'ajoute ou repart du début, ou bien la faim remonte. */
 private fun hadEffect(effects: Map<Int, Int>, food: Int): Boolean =
@@ -131,17 +150,16 @@ private const val HOLD_MS = 2600
 private const val START_TIMEOUT_MS = 300
 
 /**
- * Le jeu compte le repas fini de lui-même, au moment où le serveur le finit aussi. Reprendre l'épée dans la foulée
- * l'annulait une fois sur vingt, et presque toujours quand la connexion ralentit : le changement d'objet arrivait un
- * rien trop tôt. Garder l'objet en main jusqu'à l'effet coûte un aller-retour ; au-delà, l'effet ne viendra plus.
+ * Le jeu compte le repas fini de lui-même, 32 ticks après le clic. Le serveur compte les siens depuis qu'il a reçu ce
+ * clic : arrivé en retard, quand la connexion ralentit, il finit plus tard que le jeu. Relâcher le bouton ou changer
+ * d'objet d'ici là annulait le repas, une pomme sur quinze dans les duels enregistrés. Le bouton reste donc tenu
+ * jusqu'à l'effet, comme chez un joueur : le jeu entame la suivante, que le relâchement arrête sans la perdre. Cela
+ * coûte un aller-retour ; au-delà, l'effet ne viendra plus.
  */
 private const val EFFECT_TIMEOUT_MS = 700
 
 /** Bouton tenu, le jeu reprend l'objet en quatre ticks : au-delà, le repas est vraiment coupé. */
 private const val MAX_BREAK_MS = 250
 
-/** Assez pour ne pas se perdre entre deux ticks, trop peu pour que le jeu clique deux fois. */
-private const val CLICK_MS = 120
-
-/** Le serveur seul sait que la tête est mangée : le temps d'un aller-retour. */
-private const val ANSWER_TIMEOUT_MS = 700
+/** Le clic part au tick d'après, et l'épée au suivant. */
+private const val BITE_MS = 100L
