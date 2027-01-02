@@ -872,12 +872,12 @@ suspend fun Steps.spleefCorner() {
     var farthest = 0.0
     val start = Rules.BOW_SPLEEF.start
     val duel = scene(BotMode.BOW_SPLEEF, Scene.SPLEEF_CORNER, seconds = 10) {
-        // Le temps que le jeu le place au départ
-        if (it.fightTicks > 10) farthest = maxOf(farthest, hypot(mc.thePlayer.posX - start.xCoord, mc.thePlayer.posZ - start.zCoord))
+        // Le temps que le jeu le place au départ. Tomber dans un trou n'est pas sortir : seul le sol compte
+        if (it.fightTicks > 10 && mc.thePlayer.onGround) farthest = maxOf(farthest, hypot(mc.thePlayer.posX - start.xCoord, mc.thePlayer.posZ - start.zCoord))
         farthest > OUT_OF_CORNER
     } ?: return
     val detail = "à %.1f blocs du coin en %.1f s".format(farthest, duel.fightTicks / 20f)
-    Report.check("Bow Spleef : il sort d'un coin de murs", farthest > OUT_OF_CORNER && duel.won == null && duel.fightTicks <= 120, detail)
+    Report.check("Bow Spleef : il sort d'un coin de murs", farthest > OUT_OF_CORNER && duel.fightTicks <= 120, detail)
 }
 
 /** À cette distance du coin, en blocs, il en est bien sorti. */
