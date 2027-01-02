@@ -48,6 +48,10 @@ class Mount {
     val isRiding: Boolean
         get() = (mc.thePlayer?.ridingEntity as? EntityHorse)?.isHorseSaddled == true
 
+    /** Le bot est sur la bête, même sans selle. Un salut l'en ferait descendre, et un tour sur lui-même la ferait tourner. */
+    val isMounted: Boolean
+        get() = mc.thePlayer?.ridingEntity is EntityHorse
+
     /** Vrai si la bête est encore dans son œuf, et que le bot a le temps de s'en occuper. Un seul essai par duel. */
     fun isWanted(distance: Float): Boolean = !isTried && distance >= START_DISTANCE && eggSlot() >= 0
 
@@ -63,17 +67,15 @@ class Mount {
         Movement.clearAll()
         val deadline = Clock.now() + MAX_MS
         if (hatch()) while (!isRiding && Clock.now() < deadline && distance() > LEAVE_DISTANCE) if (!advance()) break
+        // Sans selle, elle va où elle veut
+        if (isMounted && !isRiding) dismount()
         // Pour relire le duel : certains serveurs donnent la bête toute prête, d'autres non
         DuelRecorder.note(if (isRiding) "en-selle" else "sans-monture")
         KiraLog.info("${if (isRiding) "En selle" else "Pas de monture"} : ${describe()}")
         stop()
     }
 
-    fun leave() = gesture.run {
-        Movement.startSneaking()
-        waitUntil(CLIMB_MS) { mc.thePlayer?.ridingEntity == null }
-        Movement.stopSneaking()
-    }
+    fun leave() = gesture.run { dismount() }
 
     /** À appeler à chaque passage. Tant que l'adversaire n'est pas visible, [Aim] ne tourne pas la tête. */
     fun tick(player: EntityPlayer, seesOpponent: Boolean) {
@@ -128,6 +130,8 @@ class Mount {
         val needsSaddle = !steed.isHorseSaddled
         val slot = if (needsSaddle) Inventory.find { it.item === Items.saddle } else -1
         if (needsSaddle && slot < 0) return false
+        // De sur son dos, il ne la vise pas
+        if (needsSaddle && isMounted) dismount()
         if (needsSaddle) Inventory.selectSlot(slot) else Inventory.select("sword")
         lookAt(player, steed)
         // La touche ne sert que de loin : sinon il pousserait la bête devant lui
@@ -136,6 +140,12 @@ class Mount {
         Mouse.rightTap()
         if (needsSaddle) saddle(player, steed) else waitUntil(CLIMB_MS) { player.ridingEntity != null }
         return true
+    }
+
+    private suspend fun ScriptScope.dismount() {
+        Movement.startSneaking()
+        waitUntil(CLIMB_MS) { !isMounted }
+        Movement.stopSneaking()
     }
 
     /** Un clic avec la selle ouvre la fenêtre de la bête : le bot l'y met, comme un joueur. */
