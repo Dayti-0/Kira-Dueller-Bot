@@ -189,6 +189,7 @@ Sur un grand terrain, il compare dix virages et prend celui qui laisse le plus d
 
 - **L'élan**, de 0 à 1, monte pendant l'attaque et redescend le reste du temps. `CadenceCurve` en déduit la cadence : `départ + (cible − départ) × (1 − (1 − élan)^1,5)`.
 - **Les clics** partent quand l'intégrale de la cadence atteint 1. La moyenne est donc juste, alors que le jeu n'agit que tous les 50 ms. Le retard n'est jamais rattrapé : au plus un clic par tick.
+- **L'avance.** Quand l'adversaire est au bout de l'épée et n'est plus protégé, le clic part tout de suite, sans attendre la cadence, et recommence à chaque tick jusqu'à ce que le coup porte. `ClickReserve` compte ces clics : au plus trois d'avance, et la moyenne reste à la cadence réglée. Avec une cadence de départ de 1, c'est le plus gros gain trouvé en simulation : 79 % de victoires au lieu de 74 % contre les vrais adversaires rejoués en UHC, et 7 à 16 points de plus dans les autres modes, contre des adversaires inventés.
 
 `Mouse` s'en sert si le réglage « Accélération progressive » est activé et si `Simulation.isActive`, c'est-à-dire dès que le joueur est connecté à un monde, en solo comme sur n'importe quel serveur. Sinon, il garde la cadence sans accélération.
 
@@ -197,7 +198,7 @@ Sur un grand terrain, il compare dix virages et prend celui qui laisse le plus d
 En 1.8, un coup donné en courant repousse presque deux fois plus loin, mais le serveur coupe alors la course de l'attaquant. Le jeu du joueur n'en sait rien : tant qu'il n'a pas lâché « avancer », les coups suivants ne repoussent plus.
 
 - **`Strategy.zTap`** attend 100 ms après l'annonce du coup, lâche « avancer » 50 ms, puis réappuie. En Combo, un seul tick et sans attendre, car les coups s'enchaînent. En NoDebuff et en Bow, jamais : repousser l'adversaire l'aide plus que le bot. Le réglage `wTapChance` dit combien de fois sur cent il a lieu.
-- **`HitSelect`** connaît la protection de l'adversaire et garde les clics utiles : ceux qui arrivent après elle, ceux qui la traversent, et ceux qui font moins reculer le bot (en 1.8, frapper en courant réduit la vitesse à 60 %).
+- **`HitSelect`** connaît la protection de l'adversaire et garde les clics utiles : ceux qui arrivent après elle ou un peu avant (elle dure parfois huit ticks au lieu de dix, et mieux vaut trop tôt que trop tard), ceux qui la traversent, et ceux qui font moins reculer le bot (en 1.8, frapper en courant réduit la vitesse à 60 %).
 - **Un coup qui traverse la protection** (un critique après un coup normal, ou l'épée après la canne) blesse sans repousser et sans que le serveur l'annonce, mais il coupe la course. `HitSelect.onClick` le devine, et `Strategy.onSprintLost` relance aussitôt.
 
 ## Bloquer à l'épée

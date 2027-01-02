@@ -23,7 +23,7 @@ class HitSelectTest {
         assertTrue(isUseful())
         hit()
         assertFalse(isUseful())
-        time += 340
+        time += 240
         assertFalse(isUseful())
         time += 10
         assertTrue(isUseful())

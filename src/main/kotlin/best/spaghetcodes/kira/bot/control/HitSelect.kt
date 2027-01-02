@@ -54,8 +54,11 @@ class HitSelect(private val delay: HitDelay, private val protectionMs: Long = PR
         /** En Combo, l'adversaire n'est protégé que deux ticks. */
         const val COMBO_PROTECTION_MS = 0L
 
-        /** L'heure exacte n'est connue qu'à un tick près : mieux vaut frapper un peu trop tôt que trop tard. */
-        private const val EARLY_MS = 50L
+        /**
+         * La protection dure parfois huit ticks au lieu de dix, et l'heure exacte n'est connue qu'à un tick près. Un clic trop
+         * tôt est repris au tick suivant ; un clic trop tard laisse l'adversaire frapper le premier.
+         */
+        private const val EARLY_MS = 150L
 
         /** Le bot vient d'être touché, et recule encore vite. */
         private const val RECOILING = 5
